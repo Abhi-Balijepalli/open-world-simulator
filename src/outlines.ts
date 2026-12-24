@@ -30,7 +30,9 @@ async function archive(file: File) {
           size += entry.originalSize
           if (size > 700 * mb || (/json$/i.test(entry.name) && entry.originalSize > 160 * mb)) {
             reject(
-              Error('Archive exceeds browser memory limits. Export a smaller area or use a shapefile.'),
+              Error(
+                'Archive exceeds browser memory limits. Export a smaller area or use a shapefile.',
+              ),
             )
             return false
           }
@@ -46,17 +48,27 @@ async function archive(file: File) {
 // Seattle State Plane North (US survey feet) and UTM Zone 10N.
 const statePlane =
   '+proj=lcc +lat_1=48.7333333333333 +lat_2=47.5 +lat_0=47 +lon_0=-120.8333333333333 +x_0=500000 +y_0=0 +datum=NAD83 +units=us-ft'
+// The 2023 city ZIP uses NAD83(HARN) State Plane North, US survey feet.
+// EPSG operation 1901 has coordinate-frame rotations in arcseconds. Proj4's
+// +towgs84 uses position vectors, so the three rotation signs are reversed.
+const harn = statePlane.replace(
+  '+datum=NAD83',
+  '+ellps=GRS80 +towgs84=-0.991,1.9072,0.5129,0.0257899075194932,0.0096500989602704,0.0116599432323421,0',
+)
 function projection(crs: string) {
   const code = crs.match(/EPSG(?::|\/)+(?:0\/)?(\d+)$/i)?.[1]
   if (code === '4326' || /CRS84$/i.test(crs)) return (point: Point) => point
+  const cityHarn = /^PROJCS\s*\[\s*"NAD_1983_HARN_StatePlane_Washington_North_FIPS_4601_Feet"/i
   const source =
-    code === '2285' || code === '2926'
-      ? statePlane
-      : code === '26910'
-        ? '+proj=utm +zone=10 +datum=NAD83 +units=m'
-        : code
-          ? 'EPSG:' + code
-          : crs
+    code === '2926' || cityHarn.test(crs)
+      ? harn
+      : code === '2285'
+        ? statePlane
+        : code === '26910'
+          ? '+proj=utm +zone=10 +datum=NAD83 +units=m'
+          : code
+            ? 'EPSG:' + code
+            : crs
   try {
     const transform = proj4(source, 'EPSG:4326')
     return (point: Point) => transform.forward([point[0], point[1]])

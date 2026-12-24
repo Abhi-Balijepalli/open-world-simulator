@@ -1,6 +1,40 @@
+import { streetNames } from './streets.ts'
+import { footprints } from './footprints.ts'
+
 export type Outlines = [number, number[][]][]
 export type Layer = { name: string; buildings: Outlines }
 const el = (id: string) => document.getElementById(id)!
+
+// Accept historical full spellings while always returning a present-day SDOT
+// name. The Seattle archive also spells out alleys, trails and driveways.
+const words: Record<string, string> = {
+  STREET: 'ST',
+  AVENUE: 'AVE',
+  ROAD: 'RD',
+  BOULEVARD: 'BLVD',
+  PLACE: 'PL',
+  DRIVE: 'DR',
+  LANE: 'LN',
+  COURT: 'CT',
+  HIGHWAY: 'HWY',
+  NORTH: 'N',
+  SOUTH: 'S',
+  EAST: 'E',
+  WEST: 'W',
+  ALLEY: 'AL',
+  TRAIL: 'TRL',
+  DRIVEWAY: 'DRWY',
+}
+const abbreviated = (name: string) =>
+  (name.match(/[A-Z0-9]+/g) ?? []).map((w) => words[w] || w).join(' ')
+export function resolveStreetName(input: string) {
+  const name = input.trim().toUpperCase()
+  if (streetNames.includes(name)) return name
+  const short = abbreviated(name)
+  // SDOT uses some road types as proper names, e.g. COURT PL and S LANE ST.
+  const matches = streetNames.filter((s) => abbreviated(s) === short)
+  return matches.length === 1 ? matches[0] : name
+}
 
 // A single atomic replacement retains the last good layer if parsing or storage fails.
 export function stored(write?: Layer | null) {
@@ -59,15 +93,18 @@ export function localMenu(current: Layer | undefined) {
       candidate = undefined
       apply.hidden = true
       result.textContent = 'Reading Seattle outlines on this device…'
-      const { importOutlines } = await import('./outlines')
-      const buildings = await importOutlines(file)
-      if (!buildings.length) throw new Error('No outlines inside the flight area.')
+      const [{ importOutlines }, { matchHeights }] = await Promise.all([
+        import('./outlines'),
+        import('./heights'),
+      ])
+      const rows = await importOutlines(file)
+      const { buildings, matched, parts } = matchHeights(rows, footprints)
       candidate = { name: file.name, buildings }
+      const supplied = rows.filter(([height]) => height > 0).length
       result.textContent =
-        buildings.length.toLocaleString() +
-        ' outlines found. ' +
-        buildings.filter((b) => b[0] > 0).length.toLocaleString() +
-        ' have usable heights. Applying restarts your flight.'
+        `${rows.length.toLocaleString()} outlines • ${supplied.toLocaleString()} supplied heights • ` +
+        `${matched.toLocaleString()} matched heights • ${parts.toLocaleString()} retained tower parts. ` +
+        `${(rows.length - supplied - matched).toLocaleString()} use generated heights. Applying restarts your flight.`
       apply.hidden = false
     })
   archive.onchange = () =>
