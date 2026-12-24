@@ -1,3 +1,4 @@
+import { trafficCameraDistance } from './urbanTraffic'
 import { lightPilot } from './pilotLighting'
 import { optics } from './optics'
 import { viewpoints, destinations as sites } from './viewpoints'
@@ -555,7 +556,8 @@ function tick(now: number) {
     p,
     dt,
     first || scenic,
-    physics.cameraDistance,
+    (eye, desired) =>
+      Math.min(physics.cameraDistance(eye, desired), trafficCameraDistance(eye, desired, elapsed)),
     controls.orbit ? Math.min(controls.distance, 3.07) : controls.distance,
     controls.shake && !scenic && !actor?.previewing,
     controls.orbit,

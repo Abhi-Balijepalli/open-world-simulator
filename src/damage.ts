@@ -56,6 +56,7 @@ export function damage(scene: T.Scene, buildings: Building[], sun: T.Directional
     b.hp = 3 * integrity(b, hits)
     removeShell(i)
     b.paint(0)
+    colliders[i].fixtures = undefined
     const settled = restore && !b.hp
     const g = settled ? rubbleGeometry(b) : shellGeometry(b, hits)
     const mesh = new T.Mesh(g, settled ? interior : [b.wall, b.roof, interior])
@@ -236,6 +237,7 @@ export function damage(scene: T.Scene, buildings: Building[], sun: T.Directional
       for (const i of shells.keys()) {
         buildings[i].hp = 3
         buildings[i].paint(3)
+        colliders[i].fixtures = buildings[i].fixtures
         colliders[i].h = buildings[i].h
         removeShell(i)
         journal.events.delete(keys[i])

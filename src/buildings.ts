@@ -1,3 +1,4 @@
+import type { RoofFixture } from './roofscape'
 import { districtLighting } from './skylineLight'
 import { wheelStation } from './waterfront'
 import { plazaDetails, plazaDistrict } from './plaza'
@@ -17,6 +18,7 @@ export type Building = Block & {
   roof: T.Material
   ring: Point[]
   hp: number
+  fixtures?: RoofFixture[]
   paint: (hp: number) => void
 }
 
@@ -55,7 +57,15 @@ class Batch {
   faces: number[][] = [[], [], [], [], [], [], []]
   geometry = new T.BufferGeometry()
   originalY!: Float32Array
-  add(ring: Point[], h: number, style: number, base: number, x: number, z: number) {
+  add(
+    ring: Point[],
+    h: number,
+    style: number,
+    base: number,
+    x: number,
+    z: number,
+    fixtures: RoofFixture[],
+  ) {
     const begin = this.positions.length / 3
     const seed = Math.floor(x * 253447 + z * 12413)
     const rand = random(seed)
@@ -93,7 +103,7 @@ class Batch {
           this.colors.push(wall[0] * shade, wall[1] * shade, wall[2] * shade)
         this.faces[style].push(j, j + 1, j + 2, j, j + 2, j + 3)
       }
-      details(this, ring, x, z, base, h, style, seed, begin)
+      details(this, ring, x, z, base, h, style, seed, begin, fixtures)
     }
     const end = this.positions.length / 3
     return (hp: number) => {
@@ -187,7 +197,8 @@ export function skyline(scene: T.Scene, local?: import('./local').Outlines) {
     const key = [Math.floor(x / 740), Math.floor(z / 740)].join()
     if (!batches.has(key)) batches.set(key, new Batch())
     const base = terrainHeight(x, z)
-    const paint = batches.get(key)!.add(ring, h, style, base, x, z)
+    const fixtures: RoofFixture[] = []
+    const paint = batches.get(key)!.add(ring, h, style, base, x, z, fixtures)
     buildings.push({
       x,
       z,
@@ -199,6 +210,7 @@ export function skyline(scene: T.Scene, local?: import('./local').Outlines) {
       roof: materials[4],
       ring,
       hp: 3,
+      fixtures: fixtures.length ? fixtures : undefined,
       paint,
     })
   }

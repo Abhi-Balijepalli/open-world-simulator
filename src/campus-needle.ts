@@ -12,6 +12,8 @@ export function needle(scene: T.Scene) {
   frame(g)
   crown(g)
   const root = g.finish()
+  // Include the physical aviation beacon above the metal mast cap.
+  root.getObjectByName('Space Needle light')!.userData.campusSolid = true
   needleFinishes(root)
   deckGlass(root)
   return lifts(root)

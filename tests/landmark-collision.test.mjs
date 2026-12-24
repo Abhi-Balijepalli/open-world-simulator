@@ -112,10 +112,10 @@ test('Space Needle crown, open waist, lobby and mast use production mesh geometr
   const y = campus.needle.base
   const hit = m.scan(new T.Ray(v(0, y + 300, 0), v(0, -1, 0)), 1000)
   assert.equal(hit.name, 'Space Needle')
-  near(300 - hit.distance, 183.825)
+  near(300 - hit.distance, 184.4)
   const p = { ...spawn(), x: 0, y: y + 150, z: 0, vy: -400 }
   m.collide(p, v(0, y + 190, 0))
-  near(p.y, y + 183.825 + sole)
+  near(p.y, y + 184.4 + sole)
   assert.equal(p.grounded, true)
   const cross = (x, h) => m.sweep(v(x, y + h, -40), v(x, y + h, 40))
   assert.equal(cross(12, 80).name, '')

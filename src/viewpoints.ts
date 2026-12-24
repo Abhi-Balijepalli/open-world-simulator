@@ -48,7 +48,7 @@ export const viewpoints = [
     -87.974,
     terrainHeight(-87.974, 124.947) + sole,
     124.947,
-    -2.63844,
+    -1.902081, // Along the sidewalk toward John Street.
     -0.08,
   ),
   pose('Broad Street crossing', -121, terrainHeight(-121, 111) + sole, 111, 0, -0.04),

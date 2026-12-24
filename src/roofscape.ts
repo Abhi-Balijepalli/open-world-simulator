@@ -1,5 +1,6 @@
 import { inside, random, type Point } from './world.ts'
 
+export type RoofFixture = { base: number; h: number; ring: Point[] }
 type Geometry = { positions: number[]; uv: number[]; colors: number[]; faces: number[][] }
 type Solid = (
   x: number,
@@ -63,6 +64,7 @@ export function roofscape(
   uz: number,
   start: number | undefined,
   solid: Solid,
+  fixtures?: RoofFixture[],
 ) {
   const rnd = random(seed ^ 0x3913f12b)
   const ring = outline.map((p) => ({
@@ -163,6 +165,19 @@ export function roofscape(
     [1, 1],
     [1, -1],
   ]
+  // Keep one simple contact volume per housing, aligned to the same
+  // facade as its render vertices. Include the flashing at the top.
+  function support(u: number, v: number, w: number, d: number, rise: number, base = 0) {
+    fixtures?.push({
+      base: top + base,
+      h: rise - base,
+      ring: rect.map(([a, b]) => {
+        const rx = u + a * w * 0.5,
+          rz = v + b * d * 0.5
+        return { x: x + ux * rx - uz * rz, z: z + uz * rx + ux * rz }
+      }),
+    })
+  }
   function panel(u: number, v: number, y: number, w: number, d: number, color: RGB) {
     const i = g.positions.length / 3
     for (const [a, b] of rect) vertex(u + a * w * 0.5, v + b * d * 0.5, y, color)
@@ -193,6 +208,7 @@ export function roofscape(
   function plant(p: Pad) {
     const { x: u, z: v, w, d } = p
     const rise = h > 54 ? 4.1 : 2.25 + rnd() * 0.85
+    support(u, v, w - 0.25, d - 0.25, rise + 0.14)
     const cladding = 0.14 + rnd() * 0.23
     box(u, v, 0.01, w - 0.25, d - 0.25, rise, cladding, 1.07)
     box(u, v, rise, w, d, 0.14, 0.39 + rnd() * 0.26)
@@ -204,6 +220,7 @@ export function roofscape(
         box(u - w * 0.18, v - d * 0.5 + 0.04, 0.31 + rise * 0.54 * t, w * 0.44, 0.11, 0.057, 0.27)
     }
     if (h > 45 || rnd() < 0.36) {
+      support(u - w * 0.19, v, w * 0.42, d * 0.47, rise + 0.92, rise + 0.14)
       box(u - w * 0.19, v, rise + 0.14, w * 0.42, d * 0.47, 0.78, 0.18)
       if (h > 55 && rnd() < 0.45) box(u - w * 0.24, v, rise + 0.92, 0.14, 0.14, 4 + rnd() * 5, 0.25)
     }
@@ -212,6 +229,8 @@ export function roofscape(
   function cooling(p: Pad, n: number) {
     const { x: u, z: v, w, d } = p
     const rise = 0.85 + rnd() * 0.65
+    support(u, v - 0.39, w - 0.19, d - 1.02, rise + 0.22)
+    support(u, v + d * 0.5 - 0.4, w - 0.33, 0.66, 0.71)
     // A common equipment curb, ribbed housing, circular exhaust wells and
     // a return-air trunk alongside the bank.
     box(u, v, 0.015, w, d, 0.19, 0.074)
@@ -239,6 +258,7 @@ export function roofscape(
   function garden(p: Pad) {
     const foliage = random(seed ^ 0x48765)
     const { x: u, z: v, w, d } = p
+    support(u, v, w, d, 0.245)
     box(u, v, 0.024, w, d, 0.21, 0.23, 0.7)
     panel(u, v, 0.245, w - 0.35, d - 0.36, [0.36, 0.26, 0.18])
     if (near)
@@ -246,6 +266,7 @@ export function roofscape(
         panel(u + (w * k) / 8, v, 0.252, 0.043, d - 2.56, [0.09, 0.063, 0.038])
     for (const s of [-1, 1]) {
       const row = v + s * (d * 0.5 - 0.71)
+      support(u, row, w - 0.54, 1.16, 0.7, 0.245)
       box(u, row, 0.25, w - 0.54, 1.16, 0.43, 0.18, 0.89)
       panel(u, row, 0.7, w - 0.72, 1.04, [0.082, 0.148, 0.043])
       // Clipped hedges. Each mound tapers to a brighter irregular crest.
@@ -268,6 +289,11 @@ export function roofscape(
     box(u, v, 0.024, w, d, 0.32, 0.09, 1.2)
     const n = Math.max(2, Math.floor(w / 2.1))
     const ridge = 0.35 + d * 0.23
+    // Approximate the pitched skylight with five strips, including the ridge.
+    for (let j = -2; j <= 2; j++) {
+      const eave = Math.max(0, Math.abs(j) - 0.5) * 0.4
+      support(u, v + j * d * 0.2, w, d * 0.2, ridge + 0.045 - eave * (ridge - 0.34))
+    }
     const glass: RGB = [0.12, 0.21, 0.29]
     // Two sloping glazed faces with raised aluminium mullions.
     function span(mid: number, width: number, tint: RGB, offset: number) {

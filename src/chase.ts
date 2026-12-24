@@ -7,6 +7,7 @@ export function chase(camera: T.PerspectiveCamera) {
     offset = new T.Vector3()
   let distance = 4.6,
     roll = 0,
+    streetHeight = 0,
     lastYaw = 0
   return (
     p: Player,
@@ -33,14 +34,40 @@ export function chase(camera: T.PerspectiveCamera) {
     }
     pivot.set(p.x, p.y, p.z)
     camera.position.copy(pivot)
+    streetHeight = T.MathUtils.damp(streetHeight, p.grounded ? 1 : 0, 12, dt)
     if (first) {
       // The water shader and the instruments must agree during shallow dives.
       camera.position.y = p.y < 0 ? Math.min(-0.1, p.y + 0.64) : p.y + 0.64
       return true
     }
-    offset.set(0, center - 0.15 * high, follow + 0.55 * high).applyQuaternion(camera.quaternion)
-    end.copy(pivot).add(offset)
-    const limit = clearance(pivot, end)
+    // A short ground camera needs room for both the helmet and the boots.
+    const height = center - 0.15 * high - Math.max(0, center - 0.33) * streetHeight
+    const length = follow + 0.55 * high
+    const probe = () => {
+      offset.set(0, height, length).applyQuaternion(camera.quaternion)
+      end.copy(pivot).add(offset)
+      return clearance(pivot, end)
+    }
+    let limit = probe()
+    if (orbit && limit < follow * 0.82) {
+      // Only inspection can change azimuth independently of the controls.
+      // Check both shoulders before shortening the shot against an obstruction.
+      const desired = camera.rotation.y
+      let best = desired
+      for (let i = 1; i <= 6 && limit < follow * 0.98; i++) {
+        for (const side of [1, -1]) {
+          camera.rotation.y = desired + (side * i * Math.PI) / 6
+          const free = probe()
+          if (free > limit + 0.03) {
+            best = camera.rotation.y
+            limit = free
+          }
+          if (limit >= follow * 0.98) break
+        }
+      }
+      camera.rotation.y = best
+      offset.set(0, height, length).applyQuaternion(camera.quaternion)
+    }
     distance = Math.min(limit, T.MathUtils.damp(distance, limit, 9, dt))
     camera.position.addScaledVector(offset, distance / offset.length())
     const { x, z } = camera.position

@@ -1,7 +1,8 @@
+import type { RoofFixture } from './roofscape.ts'
 import { clamp, inside, sole, type Player, type Block, type Point } from './world.ts'
 
 type Position = Point & { y: number }
-type Outline = Block & { ring: Point[]; base: number; hp: number }
+type Outline = Block & { ring: Point[]; base: number; hp: number; fixtures?: RoofFixture[] }
 type Contact = { t: number; nx: number; ny: number; nz: number; index: number }
 export type Strike = Position & { joules: number }
 export const footHeight = sole
@@ -10,7 +11,7 @@ export const radius = 0.34
 // Sweep an upright cylinder through the complete step. Test roof, segment interiors
 // and round corner contacts separately, so glancing hits retain their tangent.
 function sweep(
-  b: Outline,
+  b: RoofFixture,
   i: number,
   a: Position,
   end: Position,
@@ -112,7 +113,12 @@ export function collisionGrid(buildings: Outline[]) {
         for (const i of cell) {
           if (i === ignore || seen[i] === query || !buildings[i].hp) continue
           seen[i] = query
-          sweep(buildings[i], i, from, to, r, feet, hit)
+          const building = buildings[i]
+          sweep(building, i, from, to, r, feet, hit)
+          // All fixtures fit inside their host footprint. Reuse its grid
+          // cell and damage identifier for the pilot, debris and camera.
+          if (building.fixtures && Math.max(from.y, to.y) >= building.base + building.h - 5)
+            for (const part of building.fixtures) sweep(part, i, from, to, r, feet, hit)
         }
       },
     )

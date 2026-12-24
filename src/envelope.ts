@@ -1,5 +1,5 @@
 import { random, terrainHeight, type Point } from './world.ts'
-import { roofscape } from './roofscape.ts'
+import { roofscape, type RoofFixture } from './roofscape.ts'
 
 // A rectilinear detail is expanded directly into its district buffer. This
 // keeps parapets and plant rooms on the same damage and culling boundaries as
@@ -34,6 +34,7 @@ export function details(
   style: number,
   seed: number,
   roofStart?: number,
+  fixtures?: RoofFixture[],
 ) {
   const range = x * x + z * z
   if (range > 1700 ** 2 && h < 48) return
@@ -148,5 +149,5 @@ export function details(
   if (longest < 6) return
   ux = directionX
   uz = directionZ
-  roofscape(g, ring, x, z, top, h, style, seed, ux, uz, roofStart, solid)
+  roofscape(g, ring, x, z, top, h, style, seed, ux, uz, roofStart, solid, fixtures)
 }
