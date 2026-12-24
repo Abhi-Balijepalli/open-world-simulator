@@ -1,5 +1,7 @@
 import * as T from 'three'
-import { terrainHeight } from './world'
+import { pavementHeight } from './urbanSurface'
+import type { StreetEmitter } from './streetParticles'
+import type { Frame } from './urbanKit'
 import { dark, Fleet, ivory, steel, StreetKit } from './urbanKit'
 
 type V = [number, number, number]
@@ -742,17 +744,86 @@ export function brakeBar() {
 const wheelPose = new T.Matrix4(),
   local = new T.Matrix4()
 const mounting = new T.Euler(0, 0, 0, 'YXZ')
-export function mountWheels(fleet: Fleet, chassis: T.Matrix4, spin: number, still: boolean) {
+export const wheelbase = rear - focal
+const track = 0.844,
+  offset = 0.034,
+  tread = track - offset
+
+// Fit the chassis to the two axles. The four samples include the rendered
+// asphalt, concrete ramps and parking aprons as well as underlying grade.
+export function vehiclePose(matrix: T.Matrix4, p: Frame, sign: number) {
+  const dx = p.dx * sign,
+    dz = p.dz * sign
+  const at = (side: number, z: number) =>
+    pavementHeight(p.x - dx * z - dz * side * tread, p.z - dz * z + dx * side * tread)
+  const fl = at(-1, focal),
+    fr = at(1, focal),
+    bl = at(-1, rear),
+    br = at(1, rear)
+  const nose = (fl + fr) * 0.5,
+    tail = (bl + br) * 0.5
+  mounting.set(
+    Math.atan2(nose - tail, wheelbase),
+    Math.atan2(-dx, -dz),
+    Math.atan2(fr + br - fl - bl, 4 * tread),
+  )
+  return matrix
+    .makeRotationFromEuler(mounting)
+    .setPosition(p.x, (nose * rear - tail * focal) / wheelbase, p.z)
+}
+
+// Distance drives rotation and emission. A closed route wraps the spline
+// parameter, while the wheel keeps rolling through the join.
+export class TireTravel {
+  private previous: number
+  private distance = 0
+  spin: number
+  speed = 0
+  constructor(at: number) {
+    this.previous = at
+    this.spin = -at / axle
+  }
+  advance(at: number, length: number, dt: number) {
+    const moved = at - this.previous + (at < this.previous ? length : 0)
+    this.previous = at
+    this.speed = dt > 0 ? moved / dt : 0
+    this.spin = (this.spin - moved / axle) % (2 * Math.PI)
+    this.distance += moved
+  }
+  strength(steer: number, braking: boolean) {
+    const load = Math.min(1, (braking ? 0.65 : 0) + Math.abs(steer) * 1.7)
+    const spacing = 1.65 - 0.8 * load
+    if (this.speed < 0.4 || this.distance < spacing) return 0
+    this.distance %= spacing
+    return Math.min(1, this.speed * (0.038 + 0.065 * load))
+  }
+}
+
+type Spray = { emit: StreetEmitter; speed: number; strength: number }
+export function mountWheels(
+  fleet: Fleet,
+  chassis: T.Matrix4,
+  spin: number,
+  still: boolean,
+  steer = 0,
+  spray?: Spray,
+) {
+  const m = chassis.elements
   for (const s of [-1, 1])
     for (const z of [focal, rear]) {
-      mounting.set(s * spin, s < 0 ? Math.PI : 0, 0)
-      local.makeRotationFromEuler(mounting).setPosition(0.844 * s, axle, z)
+      mounting.set(s * spin, (s < 0 ? Math.PI : 0) + (z === focal ? steer : 0), 0)
+      local.makeRotationFromEuler(mounting).setPosition(track * s, axle, z)
       wheelPose.multiplyMatrices(chassis, local)
-      // Each wheel tracks the actual DEM independently. The chassis
-      // remains rigid on crests while the suspension takes up the offset.
+      // The tread center lies 34 mm inside the hub. Locate its contact on
+      // the actual paving, then move the axle along the chassis normal.
       const a = wheelPose.elements
-      a[13] = terrainHeight(a[12], a[14]) + axle + 0.033
+      const x = a[12] - a[0] * offset - m[4] * axle
+      const pz = a[14] - a[2] * offset - m[6] * axle
+      const y = pavementHeight(x, pz)
+      a[13] = y + a[1] * offset + m[5] * axle
       if (still) fleet.park(wheelPose)
       else fleet.move(wheelPose)
+      if (spray && z === rear)
+        spray.emit('tire', x, y, pz, -m[8] * spray.speed, -m[10] * spray.speed, spray.strength)
     }
 }

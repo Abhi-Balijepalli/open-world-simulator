@@ -1,14 +1,33 @@
 import * as T from 'three'
-import { Fleet, heading, steel, StreetKit, type Frame } from './urbanKit'
+import { Fleet, steel, StreetKit, type Frame } from './urbanKit'
 import { parkingRows, lotEast, stallWidth, type Road } from './urbanNetwork'
 import { cos30 } from './elevation'
 import { circuits, advance } from './urbanRoutes'
 import { cameraSweep, type CarBody } from './trafficCamera'
-import { random, terrainHeight } from './world'
-import { walkCycle, stride, kneeFlex } from './urbanStride'
+import { random } from './world'
+import { pavementHeight } from './urbanSurface'
+import type { StreetEmitter } from './streetParticles'
+import {
+  walkCycle,
+  walkPose,
+  shoeContact,
+  heelStrike,
+  stride,
+  kneeFlex,
+  femur,
+  shin,
+} from './urbanStride'
 
 import { coupePanels } from './urbanCoupe'
-import { automobile, rollingWheel, mountWheels, brakeBar } from './urbanVehicles'
+import {
+  automobile,
+  rollingWheel,
+  mountWheels,
+  brakeBar,
+  vehiclePose,
+  TireTravel,
+  wheelbase,
+} from './urbanVehicles'
 import { companion, dress, profile, wardrobe, denim } from './urbanWalkers'
 
 const tire = 0x17191d
@@ -107,18 +126,57 @@ function trousers(fabric: number, shoeColor: number) {
     1.01,
     0.853,
   )
-  shoe.oval(shoeColor, 0, 0.004, -0.032, 0.134, 0.122, 0.285, 0.691)
+  // Roll the vamp back toward the ankle. The outsole remains flat from
+  // the heel to the ball of the foot, matching the contact samples.
+  shoe.add(
+    profile(
+      [
+        [0.064, -0.054, 0.142, -0.036],
+        [0.066, -0.024, 0.142, -0.036],
+        [0.061, -0.004, 0.129, -0.028],
+        [0.055, 0.031, 0.096, 0.006],
+        [0.049, 0.064, 0.064, 0.009],
+        [0.048, 0.071, 0.049, 0.011],
+      ],
+      12,
+    ),
+    shoeColor,
+    0,
+    0,
+    0,
+    1,
+    1,
+    1,
+    0.73,
+  )
   shoe.add(
     profile(
       [
         [0.006, -0.081, 0.015],
         [0.065, -0.079, 0.143],
-        [0.068, -0.049, 0.147],
-        [0.055, -0.04, 0.127],
+        [0.068, -0.067, 0.147],
       ],
-      10,
+      12,
     ),
-    0x979894,
+    0x292929,
+    0,
+    0,
+    -0.037,
+    1,
+    1,
+    1,
+    0.9,
+  )
+  shoe.add(
+    profile(
+      [
+        [0.068, -0.067, 0.147],
+        [0.068, -0.05, 0.147],
+        [0.065, -0.045, 0.138],
+      ],
+      12,
+    ),
+    0x99968c,
     0,
     0,
     -0.037,
@@ -128,7 +186,7 @@ function trousers(fabric: number, shoeColor: number) {
     0.82,
   )
   for (let i = 0; i < 3; i++)
-    shoe.box(steel, 0, 0.056 - i * 0.006, -0.05 - i * 0.019, 0.081, 0.005, 0.006)
+    shoe.box(steel, 0, 0.057 - i * 0.014, -0.043 - i * 0.022, 0.075, 0.005, 0.007)
   return [
     new Fleet('Trouser legs', thigh),
     new Fleet('Lower legs', calf),
@@ -192,7 +250,7 @@ export function trafficCameraDistance(eye: T.Vector3, desired: T.Vector3, elapse
   return probe(eye, desired, elapsed)
 }
 
-export function cityTraffic(scene: T.Scene, roads: Road[], walks: Road[]) {
+export function cityTraffic(scene: T.Scene, roads: Road[], walks: Road[], emit?: StreetEmitter) {
   const routes = circuits(roads),
     rand = random(82323)
   const palette = [0xdedfdc, 0x202529, 0xcd6828, 0x853329, 0x264360, 0x4780a7]
@@ -211,16 +269,16 @@ export function cityTraffic(scene: T.Scene, roads: Road[], walks: Road[]) {
   const feet = new T.Matrix4(),
     pose = new T.Matrix4(),
     rotation = new T.Euler(0, 0, 0, 'YXZ')
-  const carShadow = new T.Vector3(3.1, 1, 6.6),
-    footShadow = new T.Vector3(0.918, 1, 1.07)
-  function ground(p: Frame, sign: number, lift: number) {
-    const { x, z, dx, dz } = p
-    const pitch =
-      Math.atan2(terrainHeight(x + dx, z + dz) - terrainHeight(x - dx, z - dz), 2) * sign
-    const roll = Math.atan2(terrainHeight(x - dz, z + dx) - terrainHeight(x + dz, z - dx), 2) * sign
-    rotation.set(pitch, heading(p, sign), roll)
-    return pose.makeRotationFromEuler(rotation).setPosition(x, terrainHeight(x, z) + lift, z)
+  const carShadow = new T.Vector3(3.1, 1, 6.6)
+  const shadowPose = (m: T.Matrix4) => {
+    const [x, z] = [m.elements[12], m.elements[14]]
+    return pose
+      .copy(m)
+      .scale(carShadow)
+      .setPosition(x, pavementHeight(x, z) + 0.014, z)
   }
+  const soleShadow = new T.Vector3()
+  const legRotation = new T.Euler(0, 0, 0, 'ZXY')
   const pedestrians: {
     road: Road
     side: number
@@ -232,7 +290,7 @@ export function cityTraffic(scene: T.Scene, roads: Road[], walks: Road[]) {
   const stationary: { chassis: T.Matrix4; shadow: T.Matrix4; kind: CarBody }[] = []
   let lastVariant = -1
   function park(frame: Frame, sign: number) {
-    const m = ground(frame, sign, 0.036)
+    const m = vehiclePose(new T.Matrix4(), frame, sign)
     const variant = Math.floor(rand() * parked.length)
     // Keep the deterministic seed while avoiding matching parked pairs.
     const previous = stationary.at(-1)?.chassis.elements
@@ -244,8 +302,8 @@ export function cityTraffic(scene: T.Scene, roads: Road[], walks: Road[]) {
     parked[lastVariant].park(m)
     mountWheels(wheels, m, frame.x, true)
     stationary.push({
-      chassis: m.clone(),
-      shadow: m.clone().scale(carShadow),
+      chassis: m,
+      shadow: shadowPose(m).clone(),
       kind: vehicleKind(lastVariant, true),
     })
   }
@@ -317,7 +375,7 @@ export function cityTraffic(scene: T.Scene, roads: Road[], walks: Road[]) {
   for (const group of parked) group.mount(scene)
   for (const group of [...visitors.flat(), ...legs.flat()])
     group.mount(scene, pedestrians.length * 2)
-  const shadow = occlusion(scene, capacity + pedestrians.length + stationary.length)
+  const shadow = occlusion(scene, capacity + 2 * pedestrians.length + stationary.length)
   const dir = new T.Vector3(),
     pedestrianScale = new T.Vector3()
   const rel = new T.Matrix4(),
@@ -330,6 +388,7 @@ export function cityTraffic(scene: T.Scene, roads: Road[], walks: Road[]) {
       pos: new T.Vector3(),
       chassis: new T.Matrix4(),
       ready: false,
+      travel: new TireTravel(car.at),
     })),
   )
   // Chase runs before display. Share one traffic step between them and build
@@ -341,6 +400,7 @@ export function cityTraffic(scene: T.Scene, roads: Road[], walks: Road[]) {
     lastTime = t
     for (const route of routes) advance(route, t, dt)
     for (const item of moving) {
+      item.travel.advance(item.car.at, item.route.length, dt)
       item.route.curve.getPointAt(item.car.at / item.route.length, item.pos)
       item.ready = false
     }
@@ -349,7 +409,7 @@ export function cityTraffic(scene: T.Scene, roads: Road[], walks: Road[]) {
     if (!item.ready) {
       const { route, car, pos } = item
       route.curve.getTangentAt(car.at / route.length, dir)
-      item.chassis.copy(ground({ x: pos.x, z: pos.z, dx: dir.x, dz: dir.z }, 1, 0.038))
+      vehiclePose(item.chassis, { x: pos.x, z: pos.z, dx: dir.x, dz: dir.z }, 1)
       item.ready = true
     }
     return item.chassis
@@ -367,10 +427,23 @@ export function cityTraffic(scene: T.Scene, roads: Road[], walks: Road[]) {
     }
     return sweep.distance
   }
+  let displayed: number | undefined
   return (t: number, camera: T.Camera, quality: number) => {
     advanceTraffic(t)
+    const previous = displayed ?? t
+    const dt = t - previous
+    displayed = t
     const scale = [0.5, 0.75, 1, 1.45][quality]
     const { x, y, z } = camera.position
+    // Measure the actual contact in three dimensions. A pilot high above a
+    // busy junction should never fill the nearby particle pool.
+    const contact: StreetEmitter | undefined =
+      emit && dt > 0 && dt <= 0.25
+        ? (kind, px, py, pz, vx, vz, strength) => {
+            if ((px - x) ** 2 + (py - y) ** 2 + (pz - z) ** 2 < 70 ** 2)
+              emit(kind, px, py, pz, vx, vz, strength)
+          }
+        : undefined
     const near = (px: number, py: number, pz: number, radius: number) =>
       (px - x) ** 2 + ((py - y) * 0.65) ** 2 + (pz - z) ** 2 < (radius * scale) ** 2
     for (const group of parked) group.refresh(camera, quality, true)
@@ -385,53 +458,101 @@ export function cityTraffic(scene: T.Scene, roads: Road[], walks: Road[]) {
       if (!near(pos.x, 22, pos.z, 343)) continue
       const m = chassis(item)
       motorists[car.paint].move(m)
-      mountWheels(wheels, m, -car.at / 0.339, false)
+      // Tangents a wheelbase apart give the steering angle on bends.
+      const { route, travel } = item
+      route.curve.getTangentAt(((car.at + wheelbase) % route.length) / route.length, dir)
+      const a = m.elements
+      const steer = T.MathUtils.clamp(
+        Math.atan2(a[8] * dir.z - a[10] * dir.x, -a[8] * dir.x - a[10] * dir.z),
+        -0.48,
+        0.48,
+      )
+      const strength = travel.strength(steer, car.braking)
+      const spray =
+        contact && strength > 0 ? { emit: contact, speed: travel.speed, strength } : undefined
+      mountWheels(wheels, m, travel.spin, false, steer, spray)
       if (car.braking) brakes.move(m)
-      shadow.setMatrixAt(shadow.count++, pose.copy(m).scale(carShadow))
+      shadow.setMatrixAt(shadow.count++, shadowPose(m))
     }
-    for (const { road, delay, side, index, speed, height } of pedestrians) {
-      const from = road.begin.inset + 6
-      const span = road.length - road.end.inset - 6 - from
-      const travel = (delay + speed * t) % (2 * span),
-        sign = travel < span ? 1 : -1
-      const turnDistance = Math.min(travel, Math.abs(span - travel), 2 * span - travel)
-      const lateral = road.walkLift ? side * sign * Math.min(1, turnDistance / 1.12) : side
-      const frame = road.frame(from + (sign === 1 ? travel : 2 * span - travel), lateral)
+    for (const person of pedestrians) {
+      const { delay, index, speed, height } = person
+      const distance = delay + speed * t
+      const frame = walkPose(person, distance)
       if (!near(frame.x, 23, frame.z, 168)) continue
       const [torso, arms] = visitors[index]
       const [thighs, calves, shoes] = legs[index % legs.length]
       const { fit } = wardrobe[index]
-      const lift = road.walkLift ? road.walkLift + 0.005 : 0.156
-      const py = terrainHeight(frame.x, frame.z) + lift
-      const phase = (delay + speed * t) / (stride * height) + (index % 2) * 0.33
-      const hip = walkCycle(phase).hip
-      shadow.setMatrixAt(shadow.count++, ground(frame, sign, lift + 0.009).scale(footShadow))
-      const slope = rotation.x
-      const pivot = 0.5 * Math.PI * Math.max(0, 1 - turnDistance / 0.81) ** 2
-      const yaw =
-        heading(frame, sign) +
-        pivot * Math.sign(span - travel) * (travel < span * 0.5 || travel > 1.5 * span ? -1 : 1)
+      const py = pavementHeight(frame.x, frame.z)
+      const phase = distance / (stride * height) + (index % 2) * 0.33
+      const previousPhase = (delay + speed * previous) / (stride * height) + (index % 2) * 0.33
+      const { yaw, dx, dz } = frame
+      const width = height * fit
+      const close = (frame.x - x) ** 2 + (py - y) ** 2 + (frame.z - z) ** 2 < 72 ** 2
+      const contacts = [-1, 1].map((s) => {
+        const step = phase + (s < 0 ? 0.5 : 0)
+        const foot = shoeContact(person, distance, step, s * 0.097 * width, pavementHeight)
+        const x = foot.x - frame.x,
+          z = foot.z - frame.z
+        const forward = (x * dx + z * dz) / height
+        const across = (z * dx - x * dz) / width - 0.097 * s
+        const level = (foot.y - py) / height
+        const reach =
+          level + Math.sqrt(Math.max(0, (femur + shin - 0.002) ** 2 - forward ** 2 - across ** 2))
+        return { s, step, foot, forward, across, level, reach }
+      })
+      // Lower the pelvis slightly on steep grades so neither leg stretches
+      // beyond the sum of its bones during double support.
+      const hip = Math.min(walkCycle(phase).hip, contacts[0].reach, contacts[1].reach)
       feet
         .makeRotationY(yaw)
-        .scale(pedestrianScale.set(height * fit, height, height))
+        .scale(pedestrianScale.set(width, height, height))
         .setPosition(frame.x, py, frame.z)
       const twist = 0.063 * Math.cos(2 * Math.PI * phase)
       rel
         .makeRotationFromEuler(rotation.set(-0.053, twist, 0.011 * Math.sin(phase * 2 * Math.PI)))
         .setPosition(0.014 * Math.sin(phase * 2 * Math.PI), hip - 0.885, 0.044)
       torso.move(shoulders.multiplyMatrices(feet, rel))
-      for (const s of [-1, 1]) {
-        const { forward, ankle, swing } = walkCycle(phase + (s < 0 ? 0.5 : 0))
-        const level = ankle + forward * Math.tan(slope)
-        const gait = kneeFlex(hip - level, forward)
-        rel.makeRotationX(gait.thigh).setPosition(0.097 * s, hip, 0)
-        thighs.move(pose.multiplyMatrices(feet, rel))
-        rel.makeRotationX(gait.calf).setPosition(0.097 * s, hip - gait.kneeDown, -gait.kneeForward)
-        calves.move(pose.multiplyMatrices(feet, rel))
+      for (const { s, step, foot, forward, across, level } of contacts) {
+        const lean = Math.atan2(across, hip - level)
+        const gait = kneeFlex(Math.hypot(hip - level, across), forward)
         rel
-          .makeRotationX(slope - 0.51 * Math.sin(2 * swing * Math.PI) * Math.sin(Math.PI * swing))
-          .setPosition(0.097 * s, level, -forward)
-        shoes.move(pose.multiplyMatrices(feet, rel))
+          .makeRotationFromEuler(legRotation.set(gait.thigh, 0, lean))
+          .setPosition(0.097 * s, hip, 0)
+        thighs.move(pose.multiplyMatrices(feet, rel))
+        rel
+          .makeRotationFromEuler(legRotation.set(gait.calf, 0, lean))
+          .setPosition(
+            0.097 * s + gait.kneeDown * Math.sin(lean),
+            hip - gait.kneeDown * Math.cos(lean),
+            -gait.kneeForward,
+          )
+        calves.move(pose.multiplyMatrices(feet, rel))
+        pose
+          .makeRotationFromEuler(rotation.set(foot.pitch, foot.yaw, foot.roll))
+          .scale(pedestrianScale)
+          .setPosition(foot.x, foot.y, foot.z)
+        shoes.move(pose)
+        // Split the contact shadow between the two feet. Each patch stays
+        // on its own grade and fades as the corresponding foot lifts.
+        const weight = T.MathUtils.clamp(1.8 - ((foot.y - foot.base) * 10) / height, 0.12, 1)
+        pose
+          .makeRotationFromEuler(rotation.set(foot.grade, foot.yaw, foot.roll))
+          .setPosition(foot.x, foot.base + 0.009, foot.z)
+        shadow.setMatrixAt(
+          shadow.count++,
+          pose.scale(soleShadow.set(width * 0.47 * weight, 1, height * 0.72 * weight)),
+        )
+        if (close && contact && heelStrike(step, previousPhase + (s < 0 ? 0.5 : 0))) {
+          contact(
+            'foot',
+            foot.heelX,
+            foot.heel,
+            foot.heelZ,
+            foot.dx * speed,
+            foot.dz * speed,
+            Math.min(1, speed * height * 0.49),
+          )
+        }
         rel
           .makeRotationFromEuler(rotation.set(-0.107 - 0.79 * forward, 0, s * 0.082))
           .setPosition(0.203 * s, 1.329, 0)
