@@ -5,6 +5,15 @@ type Geometry = { positions: number[]; uv: number[]; colors: number[]; faces: nu
 type Tint = [number, number, number]
 
 export function towerHeight(x: number, z: number, h: number, w: number, d: number) {
+  // At 8th & Howell a single outline would extrude the entire convention
+  // podium to hotel height, obscuring the nested 42/46/152/160 m parts.
+  if (
+    h === 158 &&
+    Math.hypot(x - 656.5, z - 1106.4) < 2 &&
+    Math.abs(w - 80.7) < 2 &&
+    Math.abs(d - 121.1) < 2
+  )
+    return 38
   // The parent outline includes a wing south of the actual tower. Extruding it
   // to its OSM height covers the nested parts and their sloping curtain wall.
   if (
@@ -51,6 +60,14 @@ const slope = [
 ]
 
 function tower(x: number, z: number, h: number) {
+  if (z > 1100 && z < 2250 && x > 0 && x < 700) {
+    if (h === 201 && Math.hypot(x - 337.2, z - 2157.4) < 1.5) return 'f5'
+    if (h === 220 && Math.hypot(x - 424.2, z - 2214.8) < 1.5) return 'municipal'
+    if ([202, 214, 226, 235, 243].includes(h) && Math.hypot(x - 563, z - 1618) < 30) return 'union'
+    if ([159, 167, 179].includes(h) && Math.hypot(x - 26, z - 1648) < 31) return 'russell'
+    if ([152, 160].includes(h) && Math.hypot(x - 652, z - 1131) < 4) return 'hyatt'
+    if ([37, 156, 157].includes(h) && Math.hypot(x - 323, z - 1686) < 2) return 'yamasaki'
+  }
   if (z < 1600 || z > 2460 || x < 88 || x > 350) return
   if (Math.abs(x - 120.5) < 1.5 && Math.abs(z - 1777.5) < 1.5 && [174, 212, 234, 236].includes(h))
     return 'third'
@@ -106,10 +123,12 @@ export function towerDetails(
       { x: cx + w / 2, z: cz - d / 2 },
     ]
   }
-  function roof(pts: Point[], y: number, tint: Tint, material = 4) {
+  type Height = number | ((p: Point) => number)
+  const elevation = (y: Height, p: Point) => (typeof y === 'number' ? y : y(p))
+  function roof(pts: Point[], y: Height, tint: Tint, material = 4) {
     const start = g.positions.length / 3
     for (const p of pts) {
-      g.positions.push(p.x, y + base, p.z)
+      g.positions.push(p.x, elevation(y, p) + base, p.z)
       g.colors.push(...tint)
       g.uv.push(p.x, p.z)
     }
@@ -120,7 +139,7 @@ export function towerDetails(
       g.faces[material].push(start + a, start + c, start + b)
     }
   }
-  function skin(pts: Point[], lo: number, hi: number, color: Tint, mat = 5, upper = pts) {
+  function skin(pts: Point[], lo: Height, hi: Height, color: Tint, mat = 5, upper = pts) {
     let along = 0
     for (let i = 0; i < pts.length; i++) {
       const next = (i + 1) % pts.length
@@ -131,23 +150,27 @@ export function towerDetails(
       const w = Math.hypot(a.x - b.x, a.z - b.z)
       if (w < 0.001) continue
       const start = g.positions.length / 3
+      const ya = elevation(lo, a),
+        yb = elevation(lo, b),
+        yc = elevation(hi, c),
+        yd = elevation(hi, d)
       g.positions.push(
         a.x,
-        lo + base,
+        ya + base,
         a.z,
         b.x,
-        lo + base,
+        yb + base,
         b.z,
         c.x,
-        hi + base,
+        yc + base,
         c.z,
         d.x,
-        hi + base,
+        yd + base,
         d.z,
       )
-      const shade = lo < 0 ? 0.62 : 1
+      const shade = ya < 0 ? 0.62 : 1
       for (const v of [shade, shade, 1, 1]) g.colors.push(color[0] * v, color[1] * v, color[2] * v)
-      g.uv.push(along, lo, along + w, lo, along + w, hi, along, hi)
+      g.uv.push(along, ya, along + w, yb, along + w, yc, along, yd)
       along += w
       g.faces[mat].push(start, start + 1, start + 2, start, start + 2, start + 3)
     }
@@ -188,6 +211,228 @@ export function towerDetails(
           color,
         )
     }
+  }
+
+  // Square-section mullions can bridge different floor plans and still use
+  // the district's opaque metal batch.
+  function strut(a: Point, b: Point, lo: number, hi: number, size: number, tint: Tint = steel) {
+    skin(rect(a.x, a.z, size, size), lo, hi, tint, 5, rect(b.x, b.z, size, size))
+  }
+
+  if (id === 'f5') {
+    // At Fifth and Columbia the tower reaches wider floors above a narrow
+    // hotel. Each face folds about its diagonal, rising to the NW roof edge.
+    const planes = [
+      rect(x + 2.5, z, 29, 34),
+      rect(x + 2.5, z, 29, 34),
+      rect(x + 1, z, 36.5, 35.5),
+      loop,
+      loop.map((p) => ({ x: p.x + (p.z > z ? 1.2 : -2.4), z: p.z + (p.x > x ? 1.5 : -0.8) })),
+    ]
+    const slope = (p: Point) => 192 - 0.35 * (p.x - x) - 0.185 * (p.z - z)
+    const heights: Height[] = [floor, 22, 79, 143, slope]
+    const palette: Tint[] = [
+      [0.42, 0.53, 0.65],
+      [0.85, 1.11, 1.28],
+      [0.69, 0.94, 1.16],
+      [1, 1.2, 1.36],
+    ]
+    // Keep the NW corner as the first vertex on every level.
+    const nw = loop.findIndex((p) => p.x < x && p.z < z)
+    for (let k = 3; k < 5; k++) planes[k] = planes[k].slice(nw).concat(planes[k].slice(0, nw))
+    for (let k = 0; k < 4; k++) {
+      const lower = planes[k],
+        upper = planes[k + 1]
+      const lo = heights[k],
+        hi = heights[k + 1]
+      skin(lower, lo, hi, palette[k], 0, upper)
+      for (let i = 0; i < 4; i++) {
+        const a = lower[i],
+          b = upper[i],
+          c = upper[(i + 1) % 4]
+        strut(a, b, elevation(lo, a), elevation(hi, b), 0.39)
+        if (k) strut(a, c, elevation(lo, a), elevation(hi, c), 0.69, ivory)
+      }
+    }
+    const cap = planes[4]
+    roof(cap, slope, [0.3, 0.43, 0.54], 5)
+    skin(scale(cap, 1.012), (p) => slope(p) - 0.6, slope, steel)
+    for (let j = -4; j <= 4; j++) {
+      const cx = x + j * 3.7
+      const ridge = rect(cx, z, 0.19, 33)
+      skin(ridge, slope, (p) => slope(p) + 0.21, steel)
+      roof(ridge, (p) => slope(p) + 0.21, steel, 5)
+    }
+    return true
+  }
+
+  if (id === 'municipal') {
+    const stone: Tint = [0.58, 0.49, 0.44],
+      tint: Tint = [0.61, 0.71, 0.81]
+    skin(loop, floor, 181, tint, 0)
+    for (let y = 15; y < 181; y += 4.1) rim(loop, y, 0.75, stone, 1.008)
+    fins(loop, 10, 181, stone, 5.45, 0.45)
+    for (const sign of [-1, 1]) {
+      box(x + sign * 34, z, 2.7, 8, 0, 181, stone)
+      box(x + sign * 35.4, z, 1, 4, 0, 181, black)
+    }
+    rim(loop, 182, 2, steel, 1.033)
+    // Continuous glazed barrel vault. The visible ribs follow the crown,
+    // which climbs 24 m from the eaves to a narrow service deck.
+    let prev = loop,
+      y = 181
+    for (let i = 1; i <= 9; i++) {
+      const angle = (i * Math.PI) / 18
+      const top = 181 + 24 * Math.sin(angle)
+      const upper = loop.map((p) => ({
+        x: x + (p.x - x) * (1 - 0.08 * Math.sin(angle)),
+        z: z + (p.z - z) * (0.135 + 0.865 * Math.cos(angle)),
+      }))
+      skin(prev, y, top, [0.155, 0.36, 0.46], 5, upper)
+      for (let j = 0; j < loop.length; j++) {
+        const next = (j + 1) % loop.length
+        const point = (arr: Point[], t: number) => ({
+          x: arr[j].x * (1 - t) + arr[next].x * t,
+          z: arr[j].z * (1 - t) + arr[next].z * t,
+        })
+        const steps = Math.abs(loop[j].x - loop[next].x) > 30 ? 10 : 3
+        for (let n = 0; n < steps; n++)
+          strut(point(prev, n / steps), point(upper, n / steps), y, top, 0.32, black)
+      }
+      rim(upper, top, 0.24, black, 1.014)
+      prev = upper
+      y = top
+    }
+    roof(prev, y, steel, 5)
+    box(x, z, 37, 5, 205, 208, steel)
+    for (let j = -4; j <= 4; j++) box(x + 3.93 * j, z, 2.2, 4, 208, 208.6, black)
+    // Asymmetric rooftop equipment at the western end of the ridge.
+    box(x - 21, z, 11, 10, 202, 215, steel)
+    for (let i = 0; i < 5; i++) box(x - 21, z, 11.3, 10.3, 205 + i * 2, 205.63 + i * 2, black)
+    for (const s of [-1, 1]) box(x - 21, z + s * 3, 0.44, 0.44, 215, 220, steel)
+    return true
+  }
+
+  if (id === 'union') {
+    const tint: Tint = [0.64, 0.92, 1.24],
+      enamel: Tint = [0.74, 0.77, 0.76]
+    if (h === 243) {
+      // Eastern sail rises to a single corner. Carry the curve round the
+      // mapped plan instead of extruding the entire service floor to its peak.
+      const slope = (p: Point) => 230 + 0.022 * Math.max(0, p.x - x + 5) ** 2
+      skin(loop, floor, 222, tint, 0)
+      // Subdivide both long edges for the dip above the equipment well.
+      const shell: Point[] = []
+      loop.forEach((a, i) => {
+        const b = loop[(i + 1) % loop.length]
+        const steps = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 3.8)
+        for (let j = 0; j < steps; j++)
+          shell.push({ x: a.x + ((b.x - a.x) * j) / steps, z: a.z + ((b.z - a.z) * j) / steps })
+      })
+      skin(shell, 222, slope, enamel)
+      const inner = scale(shell, 0.946)
+      skin(shell, slope, (p) => slope(p) + 0.04, steel, 5, inner)
+      skin(inner.reverse(), 228, slope, enamel)
+      roof(loop, 228, steel, 5)
+      for (let j = -2; j <= 2; j++) {
+        box(x + 5 * j, z, 3.7, 12, 228, 229.3, ivory)
+        box(x + 5 * j, z, 3.3, 11.5, 229.3, 229.4, black)
+      }
+      // The mast is on the west bay, 17 m above the 226 m main roof.
+      box(x - 31.7, z, 0.36, 0.36, 226, 243, ivory)
+    } else if (h === 235) {
+      // The rounded mechanical penthouse at the west end.
+      const top = scale(loop, 0.97)
+      skin(loop, floor, 226, tint, 0)
+      skin(loop, 226, 232, enamel, 5, top)
+      roof(top, 232, enamel, 5)
+      box(x - 5, z, 5.6, 8, 232, 233.4, steel)
+    } else {
+      skin(loop, floor, h, tint, 0)
+      roof(loop, h, steel)
+      fins(loop, 2, h, [0.36, 0.31, 0.27], 6.5, 0.31)
+      if (h !== 226) {
+        for (let y = 10; y < h; y += 4.05) rim(loop, y, 1.88, enamel, 1.04)
+      } else {
+        for (let y = 18; y < h; y += 16.2) rim(loop, y, 0.29, steel)
+        // A short cylindrical bay hangs off the flat west facade.
+        const drum = Array.from({ length: 12 }, (_, i) => ({
+          x: x - 26.6 + 2.5 * Math.cos((i * Math.PI) / 6),
+          z: z - 2.5 * Math.sin((i * Math.PI) / 6),
+        }))
+        skin(drum, 208, 226, black)
+        roof(drum, 226, enamel, 5)
+        for (let y = 208; y <= 226; y += 3) rim(drum, y, 0.51, enamel, 1.004)
+      }
+      rim(loop, h, 1, enamel)
+    }
+    return true
+  }
+
+  if (id === 'russell') {
+    // Three parallel blades along the museum block. Mechanical louvres
+    // continue above the glass, with a recessed roof behind a thin crest.
+    const tint: Tint = h === 179 ? [0.75, 0.95, 1.06] : [0.92, 1.23, 1.34]
+    const eave = h === 179 ? 165 : h - 1
+    skin(loop, floor, eave, tint, 0)
+    for (let y = 30; y < eave; y += 4.06) rim(loop, y, 0.36, steel, 1.008)
+    fins(loop, 24, eave, steel, 3.2, 0.19)
+    if (h === 179) {
+      skin(loop, eave, h - 2, steel)
+      for (let i = 0; i < 10; i++) rim(loop, eave + 1 + i * 1.04, 0.28, black, 1.01)
+      fins(loop, eave, h, ivory, 3.04, 0.31)
+      rim(loop, h, 0.57, ivory)
+      roof(loop, h - 2, black, 5)
+      for (let j = -4; j <= 4; j++) box(x, z + j * 6.35, 7, 4.3, h - 2, h - 1.6, steel)
+    } else {
+      rim(loop, h, 1.04, steel)
+      roof(loop, h, steel)
+    }
+    return true
+  }
+
+  if (id === 'hyatt') {
+    const glass: Tint = [0.62, 0.92, 1.07]
+    skin(loop, floor, h, glass, 0)
+    roof(loop, h, steel)
+    if (h === 152) {
+      for (let y = 45; y < h; y += 3.43) rim(loop, y, 0.59, steel)
+      fins(loop, 41, h, [0.27, 0.32, 0.35], 3.45, 0.24)
+    } else {
+      skin(scale(loop, 1.01), 153, 160, steel)
+      for (let i = 0; i < 6; i++) rim(loop, 154 + i, 0.34, black, 1.022)
+    }
+    rim(loop, h, 1, ivory)
+    return true
+  }
+
+  if (id === 'yamasaki') {
+    if (h === 37) {
+      // Flare the concrete core into the cantilevered office slab.
+      let prev = scale(loop, 0.93)
+      skin(prev, floor, 8, ivory)
+      for (let i = 1; i <= 8; i++) {
+        const next = scale(loop, 0.93 + 1.12 * (i / 8) ** 2)
+        skin(prev, 8 + (i - 1) * 3.625, 8 + i * 3.625, ivory, 5, next)
+        prev = next
+      }
+      roof(prev, h, ivory)
+    } else if (h === 156) {
+      // The pedestal and office floor come from separate, slightly offset
+      // polygons. Return the underside into the concrete to close the joint.
+      skin(scale(loop, 0.72), 36.5, 36.63, ivory, 5, scale(loop, 1.012))
+      skin(loop, 37, h, [0.4, 0.54, 0.68], 0)
+      fins(loop, 37, h, ivory, 1.85, 0.55)
+      rim(loop, 38, 1.38, ivory)
+      rim(loop, h, 2.4, ivory)
+      roof(loop, h, steel)
+    } else {
+      skin(loop, 37, h, steel)
+      roof(loop, h, steel)
+      box(x, z, 24, 20, h, h + 2, black)
+      for (let j = -3; j <= 3; j++) box(x + 3.5 * j, z, 2.1, 17, h + 2, h + 2.6, steel)
+    }
+    return true
   }
 
   if (id === 'columbia') {
