@@ -51,7 +51,8 @@ export const viewpoints = [
     -1.902081, // Along the sidewalk toward John Street.
     -0.08,
   ),
-  pose('Broad Street crossing', -121, terrainHeight(-121, 111) + sole, 111, 0, -0.04),
+  // South approach to the crossing immediately east of John Street.
+  pose('Broad Street crossing', 10.95, terrainHeight(10.95, 90.808) + sole, 90.808, 2.794, -0.115),
   pose('Space Needle crown', -48, 195, -66, -0.625, 0.045),
   overlook(campus.museum, 246, 65, 107),
   overlook(campus.arena, -301, -160, 124),
@@ -75,5 +76,13 @@ export const viewpoints = [
     -0.22,
     -0.14,
     'Columbia Center',
+  ),
+  pose(
+    'Broad Street low pass',
+    -143.876,
+    terrainHeight(-143.876, 136.205) + 2.9,
+    136.205,
+    -1.899,
+    -0.165,
   ),
 ]
