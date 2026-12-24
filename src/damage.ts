@@ -266,8 +266,9 @@ export function damage(scene: T.Scene, buildings: Building[], sun: T.Directional
       }
       return true
     },
-    use(camera: T.Camera, tool: number) {
-      const target = sight(camera, false)
+    use(camera: T.Camera, tool: number, endpoint?: T.Vector3) {
+      const target = sight(camera, true)
+      if (endpoint) ray.at(target?.distance ?? 220, endpoint)
       if (!target) return 'No structure in range'
       const { distance, index, name } = target
       if (name)

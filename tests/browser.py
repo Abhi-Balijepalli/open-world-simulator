@@ -150,7 +150,7 @@ def exercise(page: Page, url: str) -> None:
     expect(page.locator("#view span")).to_have_text("Helmet view")
     key("2")
     expect(page.locator("#toolName")).to_have_text("Impact wave")
-    key("f")
+    key("Enter")
     expect(page.locator("#energy")).not_to_have_text("100%")
     print("Impact wave •", page.locator("#notice").text_content(), flush=True)
 
@@ -238,7 +238,7 @@ def exercise(page: Page, url: str) -> None:
     expect(page.locator("#hud")).to_be_hidden()
     key("]")
     page.mouse.wheel(0, 70)
-    key("f")
+    key("Enter")
     key("y")
     expect(page.locator("#hud")).to_be_visible()
     expect(page.locator("#energy")).to_have_text("100%")

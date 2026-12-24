@@ -1,3 +1,5 @@
+import { flightToggle } from './flightToggle'
+import { pilotWeapons } from './pilotWeapons'
 import { streetParticles } from './streetParticles'
 import { pilotProbe } from './pilotProbe'
 import { renderBackend } from './renderBackend'
@@ -39,7 +41,7 @@ import {
 } from 'lucide'
 import { chase } from './chase'
 import { clamp, move, spawn, land, grid, terrainHeight, sole } from './world'
-import { city, box, detailLevel } from './scenery'
+import { city, detailLevel } from './scenery'
 import { environment } from './atmosphere'
 import { localSuit } from './localSuit'
 import { chart, compass, track } from './navigation'
@@ -101,7 +103,8 @@ const canopy = vegetation(scene, buildings)
 const particles = streetParticles(scene, backend.device)
 const streetscape = urban(scene, particles.emit)
 const mist = cityLight(scene)
-const flash = box(camera, new T.MeshBasicMaterial({ color: 0x8bffef }), 0, 0, -45, 0.08, 0.08, 89)
+const lift = flightToggle(pavementHeight)
+const weapons = pilotWeapons(scene, camera, physics, say)
 
 const nativeFrame = backend.nativeScene?.(scene)
 const p = spawn(),
@@ -112,7 +115,6 @@ let first = false,
   tool = 0,
   charge = 100,
   elapsed = 0,
-  shot = 0,
   noticeUntil = 0
 const panel = el('panel') as HTMLDialogElement
 const pref = el('quality') as HTMLSelectElement
@@ -211,7 +213,11 @@ function say(message: string) {
 let priorHud = false
 function sceneryCamera(on: boolean) {
   if (scenic === on) return
-  if (on) priorHud = el('hud').hidden
+  if (on) {
+    priorHud = el('hud').hidden
+    lift.reset()
+    weapons.reset()
+  }
   el('hud').hidden = on || priorHud
   controls.orbit = 0
   scenic = on
@@ -250,6 +256,8 @@ function playClip() {
   if (first) view()
   sceneryCamera(false)
   if (!actor.previewing) controls.orbit = Math.PI + 0.28
+  weapons.reset()
+  lift.reset()
   actor.play(name)
   say(name + '  •  ← → orbit  •  N next  •  Move to fly')
 }
@@ -272,7 +280,7 @@ function select(i: number) {
 }
 slots.forEach((b, i) => (b.onclick = () => select(i)))
 function fire() {
-  if (shot > 0 || panel.open || scenic) return
+  if (!weapons.ready || panel.open || scenic) return
   if (controls.orbit || personal.active()?.previewing) {
     exitPreview()
     controls.orbit = 0
@@ -284,18 +292,25 @@ function fire() {
     return
   }
   charge -= cost
-  if (tool !== 2) personal.active()?.shoot(tool === 1)
-  shot = 0.21
-  ;(flash.material as T.MeshBasicMaterial).color.set([0x82ffec, 0xffb555, 0x80baff][tool])
-  flash.scale.x = flash.scale.y = tool === 1 ? 0.18 : 0.045
-  say(physics.use(camera, tool))
+  weapons.shoot(personal.active(), tool)
+}
+function deploy() {
+  if (scenic || panel.open) return
+  exitPreview()
+  controls.orbit = 0
+  weapons.deploy(personal.active())
+}
+function resetPilot() {
+  personal.reset()
+  lift.reset()
+  weapons.reset()
+  keys.clear()
+  controls.orbit = 0
 }
 function home() {
-  personal.reset()
-  controls.orbit = 0
+  resetPilot()
   Object.assign(p, spawn())
   charge = 100
-  shot = 0
   target = 0
   clearStreet()
   panel.close()
@@ -342,14 +357,12 @@ sites.forEach((s, i) => {
 const starts = el('viewpoint') as HTMLSelectElement
 for (const { name } of viewpoints) starts.add(new Option(name))
 el('visit').onclick = () => {
-  personal.reset()
-  controls.orbit = 0
+  resetPilot()
   const view = viewpoints[starts.selectedIndex]
   clearStreet()
   Object.assign(p, view.player)
   if (p.grounded) p.y = pavementHeight(p.x, p.z) + sole
   target = view.target
-  keys.clear()
   panel.close()
   lastChart = -1
   say(view.name)
@@ -422,7 +435,8 @@ window.onkeydown = (e) => {
     return
   }
   if (panel.open) return
-  if (e.code === 'Space') e.preventDefault()
+  if (e.code === 'Space' || e.code === 'Enter') e.preventDefault()
+  if (/^(Key[QBG]|Space|ControlLeft)$/.test(e.code)) lift.reset()
   keys.add(e.code)
   if (/^(Key[WASDQYGBFC]|Space|ControlLeft)$/.test(e.code)) exitPreview()
   if (e.code === 'KeyN' && personal.active()) {
@@ -459,7 +473,9 @@ window.onkeydown = (e) => {
     else el('hud').hidden = !el('hud').hidden
   }
   if (e.code === 'KeyR') home()
-  if (e.code === 'KeyF') fire()
+  if (e.code === 'KeyF' && !scenic) lift.toggle(p, e.shiftKey)
+  if (e.code === 'Enter') fire()
+  if (e.code === 'KeyJ') deploy()
   if (/^Digit[123]$/.test(e.code)) select(Number(e.code.slice(-1)) - 1)
 }
 window.onkeyup = (e) => keys.delete(e.code)
@@ -467,14 +483,34 @@ window.onblur = () => keys.clear()
 document.onvisibilitychange = () => {
   if (document.hidden && !panel.open) openPage('Paused')
 }
-canvas.onclick = async () => {
-  if (document.pointerLockElement === canvas) fire()
-  else
-    try {
-      await canvas.requestPointerLock()
-    } catch {
-      say('Use arrows to look and F to fire')
-    }
+canvas.onmousedown = (e) => {
+  if (e.button === 0 && document.pointerLockElement === canvas) {
+    keys.add('Primary')
+    fire()
+  }
+}
+window.addEventListener('mouseup', () => keys.delete('Primary'))
+document.addEventListener('pointerlockchange', () => keys.delete('Primary'))
+canvas.onclick = async (event) => {
+  if (document.pointerLockElement === canvas) return
+  const pilot = personal.active()
+  if (pilot?.model.visible && !scenic) {
+    const pointer = new T.Vector2(
+      (event.offsetX / canvas.clientWidth) * 2 - 1,
+      1 - (event.offsetY / canvas.clientHeight) * 2,
+    )
+    const ray = new T.Raycaster()
+    ray.setFromCamera(pointer, camera)
+    const pods = pilot.model
+      .getObjectsByProperty('name', 'Pod_L')
+      .concat(pilot.model.getObjectsByProperty('name', 'Pod_R'))
+    if (ray.intersectObjects(pods, true).length) return deploy()
+  }
+  try {
+    await canvas.requestPointerLock()
+  } catch {
+    say('Use arrows to look and Enter to fire')
+  }
 }
 document.onmousemove = (e) => {
   if (document.pointerLockElement !== canvas) return
@@ -505,14 +541,16 @@ function tick(now: number) {
     return
   }
   elapsed += dt
-  shot = Math.max(0, shot - dt)
+  if (keys.has('Enter') || keys.has('Primary')) fire()
   if (elapsed > noticeUntil) el('notice').textContent = ''
   const turn = (key('ArrowRight') - key('ArrowLeft')) * dt * 1.45
   if (personal.active()?.previewing) controls.orbit -= turn
   else p.yaw += turn
   p.yaw = (p.yaw + Math.PI * 2) % (Math.PI * 2)
   p.pitch = clamp(p.pitch + (key('ArrowUp') - key('ArrowDown')) * dt, -1.51, 1.51)
-  const boost = !!(key('ShiftLeft') || key('ShiftRight'))
+  const vertical = key('Space') - Number(keys.has('KeyQ') || keys.has('ControlLeft'))
+  if (vertical || key('KeyB') || key('KeyG')) lift.reset()
+  const boost = !lift.active && !!(key('ShiftLeft') || key('ShiftRight'))
   const wasWet = p.y < 0,
     oldY = p.y
   const wasGrounded = p.grounded
@@ -525,11 +563,12 @@ function tick(now: number) {
   const steps = Math.ceil(dt * 120)
   for (let i = 0; i < steps; i++) {
     previous.set(p.x, p.y, p.z)
+    const assisted = lift.active
     move(
       p,
-      key('KeyW') - key('KeyS'),
-      key('KeyD') - key('KeyA'),
-      key('Space') - Number(keys.has('KeyQ') || keys.has('ControlLeft')),
+      assisted ? 0 : forward,
+      assisted ? 0 : strafe,
+      assisted ? lift.vertical(p, dt / steps) : vertical,
       boost,
       dt / steps,
       braking,
@@ -574,21 +613,12 @@ function tick(now: number) {
     hit,
     crouch: !!key('KeyC'),
   }
+  const recoil = weapons.prepare(actor, dt)
   if (actor) {
-    actor.animate(elapsed, dt, motion, first || close, tool, charge, shot / 0.21)
+    actor.animate(elapsed, dt, motion, first || close, tool, charge, recoil)
     if (scenic) actor.hide()
   }
-  flash.visible = shot > 0.1 && !scenic
-  if (flash.visible) {
-    const origin =
-      first || close || !actor
-        ? new T.Vector3(0.44, -0.26, -1.1)
-        : camera.worldToLocal(actor.shotPoint.clone())
-    const end = new T.Vector3(0, 0, -170)
-    flash.position.lerpVectors(origin, end, 0.5)
-    flash.scale.z = origin.distanceTo(end)
-    flash.quaternion.setFromUnitVectors(new T.Vector3(0, 0, 1), end.sub(origin).normalize())
-  }
+  weapons.update(dt, first || close)
   lighting(elapsed, camera, pref.selectedIndex, climate.selectedIndex, wet)
   weather(elapsed, camera, pref.selectedIndex === 3)
   streetscape(elapsed, camera, pref.selectedIndex)
@@ -648,6 +678,8 @@ if (import.meta.env.DEV && new URLSearchParams(location.search).has('qa')) {
       renderer,
       lens,
       physics,
+      launchers: weapons.launchers,
+      lift,
       particles,
       buildings,
       p,

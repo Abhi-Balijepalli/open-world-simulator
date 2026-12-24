@@ -25,12 +25,14 @@ export function flightMixer(model: T.Object3D, clips: T.AnimationClip[]) {
   const actions = new Map<string, T.AnimationAction>()
   for (const clip of clips) {
     let source = clip
-    if (clip.name === 'Fire_L' || clip.name === 'Fire_R') {
+    if (clip.name === 'Fire_L' || clip.name === 'Fire_R' || clip.name === 'DualFire') {
       // Apply recoil relative to the clip's relaxed first frame. Retain the
       // active flight or walking pose on the legs and hips.
       source = T.AnimationUtils.makeClipAdditive(clip.clone(), 0, clip)
       source.tracks = source.tracks.filter((t) =>
-        /^(Chest|Spine|Head|Neck|Clavicle|Shoulder|UpperArm|Forearm|Hand|Palm)/.test(t.name),
+        /^(Chest|Spine|Head|Neck|Clavicle|Shoulder|UpperArm|Forearm|Hand|Palm|Thumb|Index|Middle|Ring|Pinky)/.test(
+          t.name,
+        ),
       )
     }
     const a = mixer.clipAction(source)
@@ -69,10 +71,13 @@ export function flightMixer(model: T.Object3D, clips: T.AnimationClip[]) {
     event = next.reset().play().setEffectiveWeight(0)
   }
   function shoot(left: boolean) {
-    const next = actions.get(left ? 'Fire_L' : 'Fire_R')
+    const next = actions.get('DualFire') ?? actions.get(left ? 'Fire_L' : 'Fire_R')
     if (!next) return
     fire?.stop()
     fire = next.reset().play().setEffectiveWeight(1)
+    // The paired release is authored at frame 9 at 30 Hz. Match the
+    // supplied demo's 224 ms lead and keep the unmodified preview speed.
+    if (next.getClip().name === 'DualFire') fire.setEffectiveTimeScale(0.3 / 0.224)
   }
   // Preview the authored clip unmodified, including any newly exported
   // action with an unknown name. Keep the live mixer bindings separate.

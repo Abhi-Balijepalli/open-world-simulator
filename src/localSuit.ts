@@ -87,7 +87,7 @@ function character(camera: T.PerspectiveCamera, asset: GLTF) {
     return origin
   })
   const feet = [new T.Vector3(), new T.Vector3()]
-  const shotPoint = new T.Vector3()
+  const palms = [new T.Vector3(), new T.Vector3()]
   let left = false
   const localMatrix = new T.Matrix4()
   function animate(
@@ -104,27 +104,33 @@ function character(camera: T.PerspectiveCamera, asset: GLTF) {
     const pose = mixer.tick(dt, p)
     rig.position.set(p.x, p.y, p.z)
     rig.rotation.set(pose.pitch, -p.yaw, pose.roll, 'YXZ')
+    rig.updateMatrixWorld(true)
+    for (let i = 0; i < 2; i++) {
+      feet[i].setFromMatrixPosition(markers[i].matrixWorld)
+      palms[i].setFromMatrixPosition(markers[2 + i].matrixWorld)
+    }
     if (first) {
-      if (p.grounded) for (let i = 0; i < 2; i++) markers[i].getWorldPosition(feet[i])
       hands.update(time, tool, charge, shot, p.speed)
       return
     }
-    rig.updateMatrixWorld(true)
     localMatrix.copy(rig.matrixWorld).invert()
     boots.forEach((holder, i) => {
-      feet[i].setFromMatrixPosition(markers[i].matrixWorld)
       holder.position.copy(feet[i]).applyMatrix4(localMatrix)
       holder.rotation.x = pose.cruise * Math.PI * 0.5
     })
     exhaust.burn(time, pose.airPower, pose.sprint)
-    shotPoint.setFromMatrixPosition(markers[left ? 2 : 3].matrixWorld)
   }
   return {
     model: rig,
     feet,
     hands: hands.group,
     animate,
-    shotPoint,
+    palms,
+    muzzles: hands.muzzles,
+    dual: asset.animations.some((a) => a.name === 'DualFire'),
+    get activePalm() {
+      return left ? 0 : 1
+    },
     shoot(wave: boolean) {
       left = wave ? !left : false
       mixer.shoot(left)
