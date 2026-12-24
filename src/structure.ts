@@ -1,0 +1,190 @@
+import { clamp, inside, type Block, type Point } from './world.ts'
+
+type Position = Point & { y: number }
+type Outline = Block & { ring: Point[]; base: number; hp: number }
+type Contact = { t: number; nx: number; ny: number; nz: number; index: number }
+export type Strike = Position & { joules: number }
+export const footHeight = 1.02
+export const radius = 0.34
+
+// Sweep an upright cylinder through the complete step. Test roof, segment interiors
+// and round corner contacts separately, so glancing hits retain their tangent.
+function sweep(
+  b: Outline,
+  i: number,
+  a: Position,
+  end: Position,
+  r: number,
+  feet: number,
+  hit: Contact,
+) {
+  const roof = b.base + b.h + feet
+  if (Math.min(a.y, end.y) > roof + 1e-5 || Math.max(a.y, end.y) < b.base - 5) return
+  const dx = end.x - a.x,
+    dy = end.y - a.y,
+    dz = end.z - a.z
+  if (a.y >= roof - 1e-5 && dy <= 0 && end.y <= roof + 1e-5) {
+    const t = a.y > roof + 1e-5 && dy ? clamp((roof - a.y) / dy, 0, 1) : 1
+    // A player already standing on the roof can walk off the edge.
+    const q = t === 1 ? end : { x: a.x + t * dx, z: a.z + t * dz }
+    if (t <= hit.t && inside(b.ring, q)) {
+      hit.t = t
+      hit.nx = hit.nz = 0
+      hit.ny = 1
+      hit.index = i
+      return
+    }
+  }
+  const step2 = dx * dx + dz * dz
+  if (step2 < 1e-14) return
+  for (let n = 0; n < b.ring.length; n++) {
+    const p = b.ring[n],
+      next = b.ring[(n + 1) % b.ring.length]
+    const ex = next.x - p.x,
+      ez = next.z - p.z,
+      length2 = ex * ex + ez * ez
+    if (length2 < 1e-10) continue
+    const x = a.x - p.x,
+      z = a.z - p.z
+    const side = (x * ez - z * ex < 0 ? -1 : 1) / Math.sqrt(length2)
+    const nx = ez * side,
+      nz = -ex * side
+    const dot = dx * nx + dz * nz
+    if (dot < -1e-9) {
+      const t = Math.max(0, (r - x * nx - z * nz) / dot)
+      if (t <= hit.t && a.y + t * dy < roof) {
+        const u = (x + t * dx) * ex + (z + t * dz) * ez
+        if (u >= 0 && u <= length2) {
+          hit.t = t
+          hit.nx = nx
+          hit.ny = 0
+          hit.nz = nz
+          hit.index = i
+        }
+      }
+    }
+    const approach = x * dx + z * dz
+    if (approach >= 0) continue
+    const disc = approach * approach - step2 * (x * x + z * z - r * r)
+    if (disc <= 0) continue
+    const t = Math.max(0, (-approach - Math.sqrt(disc)) / step2)
+    if (t > hit.t || a.y + t * dy >= roof) continue
+    const cx = x + t * dx,
+      cz = z + t * dz,
+      length = Math.hypot(cx, cz)
+    if (length < 1e-7) continue
+    hit.t = t
+    hit.nx = cx / length
+    hit.ny = 0
+    hit.nz = cz / length
+    hit.index = i
+  }
+}
+
+// Buildings straddling cells must be tested only once per query.
+export function collisionGrid(buildings: Outline[]) {
+  const cells = new Map<number, number[]>()
+  const seen = new Uint32Array(buildings.length)
+  let query = 0
+  function visit(x0: number, x1: number, z0: number, z1: number, fn: (id: number) => void) {
+    for (let x = Math.floor(x0 / 64); x <= Math.floor(x1 / 64); x++)
+      for (let z = Math.floor(z0 / 64); z <= Math.floor(z1 / 64); z++) fn(x * 65536 + z)
+  }
+  buildings.forEach((b, i) =>
+    visit(b.x - b.w / 2, b.x + b.w / 2, b.z - b.d / 2, b.z + b.d / 2, (id) => {
+      if (!cells.has(id)) cells.set(id, [])
+      cells.get(id)!.push(i)
+    }),
+  )
+  return (from: Position, to: Position, r = radius, feet = footHeight) => {
+    const hit: Contact = { t: 1, nx: 0, ny: 0, nz: 0, index: -1 }
+    query++
+    visit(
+      Math.min(from.x, to.x) - r,
+      Math.max(from.x, to.x) + r,
+      Math.min(from.z, to.z) - r,
+      Math.max(from.z, to.z) + r,
+      (id) => {
+        const cell = cells.get(id)
+        if (!cell) return
+        for (const i of cell) {
+          if (seen[i] === query || !buildings[i].hp) continue
+          seen[i] = query
+          sweep(buildings[i], i, from, to, r, feet, hit)
+        }
+      },
+    )
+    return hit
+  }
+}
+
+// Approximate structure as a closed ring of load-bearing columns. Each gap
+// transfers half its dead load to each end. Recheck the surviving columns
+// after every redistribution, including the gap spanning the first vertex.
+export function redistribute(strength: number[]) {
+  const n = strength.length
+  let live = strength.map((_, i) => i)
+  while (live.length) {
+    const next = live.filter((c, i) => {
+      const left = live[i - 1] ?? live.at(-1)! - n
+      const right = live[i + 1] ?? live[0] + n
+      return strength[c] >= (0.425 * (right - left)) / 2
+    })
+    if (next.length === live.length) break
+    live = next
+  }
+  return live
+}
+
+export function integrity(b: Outline, hits: Strike[]) {
+  const lengths = b.ring.map((a, i) => {
+    const q = b.ring[(i + 1) % b.ring.length]
+    return Math.hypot(a.x - q.x, a.z - q.z)
+  })
+  const perimeter = lengths.reduce((sum, n) => sum + n, 0)
+  const count = clamp(Math.ceil(perimeter / 6), 6, 64)
+  const capacity = new Array<number>(count).fill(1)
+  for (const p of hits) {
+    let nearest = Infinity,
+      arc = 0,
+      along = 0
+    for (let i = 0; i < b.ring.length; i++) {
+      const a = b.ring[i],
+        q = b.ring[(i + 1) % b.ring.length]
+      const dx = q.x - a.x,
+        dz = q.z - a.z
+      const u = clamp(((p.x - a.x) * dx + (p.z - a.z) * dz) / (lengths[i] ** 2 || 1), 0, 1)
+      const d = (a.x + u * dx - p.x) ** 2 + (a.z + u * dz - p.z) ** 2
+      if (d < nearest) {
+        nearest = d
+        arc = along + lengths[i] * u
+      }
+      along += lengths[i]
+    }
+    const center = Math.round((arc * count) / (perimeter || 1))
+    // Fracture work in the load path. Lower floors carry more vertical load.
+    const severity = (p.joules / 800000) * (1 - 0.3 * clamp((p.y - b.base) / b.h, 0, 1))
+    for (let i = 0; i < count; i++) {
+      const gap = Math.abs(i - center)
+      capacity[i] -= severity / (1 + 2 * Math.min(gap, count - gap) ** 2)
+    }
+  }
+  const live = redistribute(capacity)
+  return live.reduce((sum, i) => sum + capacity[i], 0) / count
+}
+
+// Match damage to geometry, independent of tile order. Quantize to centimeters.
+export function structureKey(b: Outline) {
+  let hash = 0
+  for (const p of b.ring) {
+    hash = Math.imul(hash ^ Math.round(p.x * 100), 16777619)
+    hash = Math.imul(hash ^ Math.round(p.z * 100), 16777619)
+  }
+  return [
+    Math.round(b.x * 100),
+    Math.round(b.z * 100),
+    Math.round(b.h * 100),
+    Math.round(b.base * 100),
+    hash,
+  ].join('/')
+}
