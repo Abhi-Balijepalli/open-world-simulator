@@ -18,15 +18,30 @@ const blend = (a: number, b: number, t: number) => a + (b - a) * t
 // Each row joins the same landmarks of the next section. Normals remain
 // smooth inside the patch. Separate patches preserve shut lines and creases.
 function skin(rows: V[][], back = false) {
-  const xyz = rows.flat(2),
-    idx: number[] = []
+  // Reuse collapsed endpoints at patch corners. Emitting the whole quad
+  // there creates a zero-area face and a normal with no valid direction.
+  const xyz: number[] = [],
+    idx: number[] = [],
+    grid: number[] = []
   const n = rows[0].length
-  for (let r = 0; r < rows.length - 1; r++)
-    for (let i = 0; i < n - 1; i++) {
-      const a = r * n + i,
-        b = a + 1
-      if (back) idx.push(a, a + n, b, b, a + n, b + n)
-      else idx.push(a, b, a + n, b, b + n, a + n)
+  for (let j = 0; j < rows.length; j++)
+    for (let i = 0; i < n; i++) {
+      const p = rows[j][i]
+      const same = (q: V) => p[0] === q[0] && p[1] === q[1] && p[2] === q[2]
+      const k = grid.length
+      if (i && same(rows[j][i - 1])) grid.push(grid[k - 1])
+      else if (j && same(rows[j - 1][i])) grid.push(grid[k - n])
+      else {
+        grid.push(xyz.length / 3)
+        xyz.push(...p)
+      }
+      if (!i || !j) continue
+      const a = grid[k - n - 1],
+        b = grid[k - n],
+        c = grid[k - 1],
+        d = grid[k]
+      if (a !== b && a !== c) back ? idx.push(a, c, b) : idx.push(a, b, c)
+      if (d !== b && d !== c) back ? idx.push(b, c, d) : idx.push(b, d, c)
     }
   const g = new T.BufferGeometry()
   g.setIndex(idx)
@@ -90,8 +105,8 @@ function distantCar(color: number, utility: boolean, parked: boolean) {
     sections([
       [-1.17, 0.805 + w, 0.877 + w, 0.817, 0.772],
       [utility ? -0.58 : -0.31, 0.818 + w, h - 0.056, 0.815, 0.682],
-      [utility ? 1.49 : 0.864, 0.84 + w, h - 0.023, 0.813, 0.685],
-      [utility ? 1.982 : 1.786, 0.91 + w, 1.004 + w, 0.814, 0.756],
+      [utility ? 1.34 : 0.704, 0.84 + w, h - 0.023, 0.813, 0.685],
+      [utility ? 1.933 : 1.795, 0.91 + w, 1.004 + w, 0.814, 0.756],
     ]),
     glass,
     0,
@@ -126,18 +141,36 @@ function distantCar(color: number, utility: boolean, parked: boolean) {
 // actual wheel opening. Sportback and utility variants share axle hardpoints.
 export function automobile(color: number, utility: boolean, parked: boolean) {
   const c = new StreetKit()
+  const lens = new T.SphereGeometry(0.5, 8, 5)
+  const oval = (
+    tint: number,
+    x: number,
+    y: number,
+    z: number,
+    width: number,
+    h: number,
+    d: number,
+    roughness: number,
+    finish = 0,
+  ) => c.add(lens, tint, x, y, z, width, h, d, roughness, finish)
   const base = utility ? 0.244 : 0.177,
     roof = utility ? 1.707 : 1.434
   const front = -2.147,
-    tail = 2.113
+    tail = 2.012
   const gap = utility ? 0.111 : 0
   const hull = (mesh: T.BufferGeometry, shade = color, rough = 0.218, id = paintID) =>
     c.add(mesh, shade, 0, 0, 0, 1, 1, 1, rough, id)
   const width = (z: number) =>
-    0.918 +
+    0.914 -
     0.023 * Math.cos(((z + 0.025) * Math.PI) / 1.383) -
     0.155 * Math.max(0, Math.abs(z) - 1.743) ** 1.64 * 3
-  const waist = (z: number) => 0.898 + 0.041 * z + gap - 0.146 * Math.max(0, -z - 1.46) ** 1.62
+  const waist = (z: number) =>
+    0.885 +
+    0.043 * z +
+    gap -
+    0.129 * Math.max(0, -z - 1.46) ** 1.62 +
+    0.054 * Math.exp(-((z - 1.49) ** 2) / 0.21) -
+    0.043 * Math.max(0, z - 1.66) ** 1.2
   const edge = (z: number) => waist(z) - 0.021
   const taper = (z: number) => 0.032 * Math.max(0, Math.abs(z) - 1.4)
   const shoulder = (z: number) => width(z) - 0.057 - taper(z)
@@ -152,7 +185,7 @@ export function automobile(color: number, utility: boolean, parked: boolean) {
     stations.push(center + radius + 0.012)
     if (center === focal) stations.push(-0.822, -0.492, -0.203, 0.088, 0.32, 0.58, 0.841)
   }
-  stations.push(1.81, 1.926, 2.011, 2.083, tail)
+  stations.push(1.81, 1.868, 1.926, 1.981, tail)
   const wheelLine = (z: number) => width(z) + 0.024
   for (const side of [-1, 1]) {
     const panel = (z: number): V[] => {
@@ -201,8 +234,8 @@ export function automobile(color: number, utility: boolean, parked: boolean) {
     for (const z of [-0.958, 0.17, 1.19]) {
       const seam: V[][] = rows(6, (u) => {
         const pos = z - (z > 1 ? 0.19 : 0.031) * (1 - u)
-        const x = width(pos) + 0.011
-        const y = blend(z > 1 ? 0.687 : base + 0.081, edge(pos) - 0.017, u)
+        const x = width(pos) + 0.009
+        const y = blend(z > 1 ? 0.681 : base + 0.081, edge(pos) - 0.017, u)
         return [
           [side * x, y, pos],
           [side * x, y, pos + 0.011],
@@ -212,9 +245,26 @@ export function automobile(color: number, utility: boolean, parked: boolean) {
     }
     for (const z of [0.005, 0.914]) {
       const y = waist(z) - 0.126
-      c.oval(dark, (width(z) + 0.009) * side, y, z, 0.016, 0.046, 0.198, 0.44)
-      c.oval(alloy, (width(z) + 0.02) * side, y + 0.005, z, 0.026, 0.022, 0.149, 0.196, chromeID)
+      oval(dark, (width(z) + 0.009) * side, y, z, 0.016, 0.046, 0.198, 0.44)
+      oval(alloy, (width(z) + 0.02) * side, y + 0.005, z, 0.026, 0.022, 0.149, 0.196, chromeID)
     }
+    // The crease below the shoulder turns up over the quarter panel.
+    hull(
+      skin(
+        rows(17, (t) => {
+          const z = blend(-0.969, 1.794, t)
+          const y = waist(z) - 0.083 + 0.016 * t
+          return [
+            [side * (width(z) + 0.006), y, z],
+            [side * (width(z) + 0.01), y + 0.013, z],
+          ]
+        }),
+        side < 0,
+      ),
+      color,
+      0.147,
+      paintID,
+    )
     c.box(
       black,
       0.897 * side,
@@ -229,8 +279,10 @@ export function automobile(color: number, utility: boolean, parked: boolean) {
       0,
       side * 0.136,
     )
-    c.oval(color, 0.979 * side, waist(-0.824) + 0.09, -0.807, 0.234, 0.111, 0.161, 0.24, paintID)
-    c.oval(steel, 0.982 * side, waist(-0.824) + 0.084, -0.747, 0.175, 0.081, 0.046, 0.093, chromeID)
+    oval(color, 1.01 * side, waist(-0.824) + 0.104, -0.796, 0.263, 0.142, 0.177, 0.24, paintID)
+    oval(black, 1.012 * side, waist(-0.824) + 0.103, -0.741, 0.236, 0.138, 0.096, 0.276)
+    c.box(0xffc987, 1.104 * side, waist(-0.824) + 0.083, -0.853, 0.068, 0.013, 0.026, 0.19)
+    oval(steel, 1.013 * side, waist(-0.824) + 0.104, -0.701, 0.195, 0.109, 0.022, 0.093, chromeID)
   }
   // Hood and boot crowns, including longitudinal press lines above the lamps.
   const bonnet = (z: number, t: number): V => [
@@ -246,14 +298,57 @@ export function automobile(color: number, utility: boolean, parked: boolean) {
   )
   for (const sign of [-1, 1]) {
     const z = sign < 0 ? front : tail
-    const face = (x: number, h: number, lift = 0): V => [
-      shoulder(z) * x,
-      blend(base, edge(z) + 0.051 * (1 - x * x), h),
-      z + sign * (0.094 * (1 - x * x) + lift),
+    // A low painted valance rises to a recessed license pocket, then
+    // folds back below the light housings. The outer boundary matches each
+    // corresponding side-panel vertex, including the rolled lower sill.
+    const profile = [
+      [0, -0.054, 2.075],
+      [0.083, -0.017, 2.164],
+      [0.16, -0.012, 2.19],
+      [0.21, -0.009, 2.234],
+      [0.253, -0.007, 2.246],
+      [0.297, -0.006, 2.226],
+      [0.337, -0.004, 2.172],
+      [0.39, -0.003, 2.164],
+      [0.55, 0.002, 2.174],
+      [0.607, 0.005, 2.192],
+      [0.632, 0.006, 2.211],
+      [0.68, 0.007, 2.197],
+      [0.75, 0.005, 2.201],
+      [0.837, 0.003, 2.19],
+      [0.874, 0.002, 2.201],
+      [0.955, -0.009, 2.163],
+      [1, shoulder(z) - width(z), utility ? 2.116 : 2.148],
     ]
+    const face = (x: number, h: number, lift = 0): V => {
+      const y = blend(base, edge(z) + 0.051 * (1 - x * x), h)
+
+      const k = profile.findIndex(([v]) => v >= h)
+      const [low, w0, d0] = profile[Math.max(0, k - 1)],
+        [high, w1, d1] = profile[k]
+      const t = k ? (h - low) / (high - low) : 0
+      const depth = blend(d0, d1, t)
+      const side = width(z) + blend(w0, w1, t)
+      const round = 1 - 0.32 * x * x - 0.68 * x ** 6
+      if (sign < 0) {
+        const prow =
+          0.071 + 0.051 * Math.sin(Math.PI * h) - 0.045 * Math.exp(-((h - 0.44) ** 2) / 0.016)
+        return [side * x, y, z - round * prow - lift]
+      }
+      const pocket =
+        0.051 *
+        Math.max(
+          0,
+          Math.min(1, (0.462 - Math.abs(x)) / 0.18, (h - 0.305) / 0.09, (0.627 - h) / 0.092),
+        )
+      const flare = utility ? 0.018 * Math.sin(Math.PI * h) : 0
+      return [side * x, y, z + round * (depth - z + flare - pocket) + lift]
+    }
     hull(
       skin(
-        rows(5, (u) => sample(12, (v) => face(2 * v - 1, u))),
+        sign < 0
+          ? profile.map(([h]) => sample(12, (v) => face(2 * v - 1, h)))
+          : profile.map(([h]) => sample(20, (v) => face(2 * v - 1, h))),
         sign < 0,
       ),
     )
@@ -265,44 +360,6 @@ export function automobile(color: number, utility: boolean, parked: boolean) {
         sign > 0,
       ),
     )
-    for (const side of [-1, 1]) {
-      const half = shoulder(z),
-        widthAt = width(z),
-        top = edge(z)
-      const arc = [
-        [widthAt - 0.054, base],
-        [widthAt - 0.017, blend(base, top, 0.083)],
-        [widthAt - 0.009, blend(base, top, 0.21)],
-        [widthAt + 0.007, blend(base, top, 0.68)],
-        [widthAt + 0.002, blend(base, top, 0.874)],
-        [widthAt - 0.009, blend(base, top, 0.955)],
-        [half, top],
-      ]
-      hull(
-        skin(
-          arc.map(([x, y]): V[] => [
-            [half * side, y, z],
-            [x * side, y, z],
-          ]),
-          sign !== side,
-        ),
-      )
-      const tipZ = sign === 1 ? 2.096 : -2.131
-      const tint = sign === 1 ? 0x981818 : 0xdabca3
-      c.box(
-        tint,
-        0.784 * side,
-        blend(base, top, 0.748),
-        tipZ,
-        0.205,
-        0.073,
-        0.055,
-        0.173,
-        parked ? 0 : 2,
-        0,
-        side * sign * 0.67,
-      )
-    }
     const feature = (
       left: number,
       right: number,
@@ -315,7 +372,7 @@ export function automobile(color: number, utility: boolean, parked: boolean) {
     ) => {
       hull(
         skin(
-          rows(1, (h) =>
+          rows(high - low > 0.13 ? 5 : 1, (h) =>
             sample(10, (t) => face(blend(left, right, t), blend(low, high, h), depth)),
           ),
           sign < 0,
@@ -325,45 +382,146 @@ export function automobile(color: number, utility: boolean, parked: boolean) {
         mode,
       )
     }
-    feature(-1, 1, 0.009, 0.166, black, 0.57, 0, 0.007)
-    feature(-0.86, 0.86, 0.112, 0.144, alloy, 0.24, chromeID, 0.014)
+    feature(-1, 1, 0.009, 0.166, black, 0.57, 0, 0.013)
+    feature(-0.86, 0.86, 0.112, 0.144, alloy, 0.24, chromeID, 0.023)
     if (sign === -1) {
       feature(-0.691, 0.691, 0.146, utility ? 0.62 : 0.429, black, 0.41, 0, 0.012)
       for (let j = 0; j < (utility ? 5 : 3); j++)
         feature(-0.611, 0.611, 0.18 + 0.07 * j, 0.195 + 0.07 * j, steel, 0.25, chromeID, 0.019)
-      if (!utility) feature(-0.86, 0.86, 0.71, 0.745, ivory, 0.182, parked ? 0 : 1, 0.009)
+      if (!utility) feature(-0.83, 0.83, 0.717, 0.739, ivory, 0.182, parked ? 0 : 1, 0.017)
+      else {
+        feature(-0.455, 0.455, 0.704, 0.827, black, 0.211, 0, 0.012)
+        for (const y of [0.729, 0.79])
+          feature(-0.456, 0.456, y, y + 0.012, steel, 0.195, chromeID, 0.019)
+      }
+      oval(alloy, ...face(0, 0.756, 0.032), 0.103, 0.077, 0.025, 0.175, chromeID)
+      oval(black, ...face(0, 0.756, 0.045), 0.072, 0.05, 0.018, 0.163)
     } else {
-      feature(-0.924, 0.924, 0.677, 0.82, 0x35141c, 0.22, 0, 0.009)
-      feature(-0.96, 0.96, 0.76, 0.798, 0xad1716, 0.18, parked ? 0 : 2, 0.016)
-      feature(-0.32, 0.32, 0.328, 0.611, black, 0.28, 0, 0.005)
+      feature(-0.294, 0.294, 0.377, 0.55, 0x242532, 0.27, 0, 0.019)
+      feature(-0.34, 0.34, 0.595, 0.616, alloy, 0.204, chromeID, 0.014)
+      feature(-0.736, 0.736, 0.318, 0.33, black, 0.37, 0, 0.012)
+      feature(
+        -0.88,
+        0.88,
+        0.243,
+        0.263,
+        utility ? 0x252a31 : color,
+        0.274,
+        utility ? 0 : paintID,
+        0.018,
+      )
+      const mark = face(0, 0.771, 0.025)
+      oval(alloy, ...mark, 0.094, 0.071, 0.027, 0.176, chromeID)
+      oval(0x192731, 0, mark[1], mark[2] + 0.013, 0.066, 0.05, 0.021, 0.216)
+      // Wrap the whole lamp housing around the quarter. The SUV carries
+      // an upright outer return, the saloon a tapering twin ribbon.
+      const lamp = (
+        s: number,
+        a: number,
+        b: number,
+        lo: number,
+        hi: number,
+        depth: number,
+        tint: number,
+        mode: number,
+      ) => {
+        const line = rows(2, (u) =>
+          sample(11, (v) => {
+            const t = blend(a, b, v)
+            const kick = utility ? 0.032 * t + 0.037 * t * t : 0.119 * t - 0.018 * t * t
+            const y = blend(lo, hi, u) + kick
+            const x = s * (0.165 + 0.835 * Math.min(1, t))
+            if (t <= 1) return face(x, y, depth)
+            const z = tail + depth - (t - 1) * 1.1
+            return [s * (width(z) + 0.011 + depth * 0.28), blend(base, edge(z), y), z]
+          }),
+        )
+        hull(skin(line, s < 0), tint, 0.185, mode)
+      }
+      for (const s of [-1, 1]) {
+        const stop = parked ? 0 : 2
+        lamp(s, 0.01, 1.143, 0.663, 0.832, 0.018, 0x251a22, 0)
+        lamp(s, 0.043, 1.125, 0.683, 0.814, 0.027, 0xba151b, 0)
+        lamp(s, 0.063, 1.12, 0.768, 0.805, 0.041, 0xff3626, stop)
+        lamp(s, utility ? 0.52 : 0.147, 1.098, 0.695, 0.724, 0.042, 0xe9251d, stop)
+        lamp(s, 0.216, 0.4, 0.732, 0.753, 0.041, ivory, 0)
+        if (utility) {
+          lamp(s, 0.836, 0.965, 0.573, 0.697, 0.017, 0x24191f, 0)
+          lamp(s, 0.858, 0.941, 0.593, 0.775, 0.029, 0xee2e21, stop)
+        } else lamp(s, 0.863, 0.943, 0.699, 0.793, 0.046, 0xf02318, stop)
+        feature(
+          s > 0 ? 0.695 : -0.881,
+          s > 0 ? 0.881 : -0.695,
+          0.195,
+          0.225,
+          0xd52019,
+          0.25,
+          0,
+          0.018,
+        )
+        for (const x of [0.36, 0.435]) {
+          const q = face(s * x, 0.27, 0.019)
+          c.box(black, ...q, 0.013, 0.014, 0.014)
+        }
+        // Hatch gap follows the compound curvature above the bumper.
+        hull(
+          skin(
+            profile
+              .slice(6)
+              .map(([h]) =>
+                sample(1, (v) => face(s * (0.728 - 0.103 * (h - 0.32) + 0.008 * v), h, 0.012)),
+              ),
+            s < 0,
+          ),
+          black,
+          0.398,
+          0,
+        )
+      }
     }
     for (const side of [-1, 1]) {
       const start = side < 0 ? -0.996 : 0.496,
         end = side < 0 ? -0.496 : 0.996
-      feature(start, end, 0.656, 0.838, black, 0.229, 0, 0.019)
-      const tint = sign < 0 ? 0xf1faff : 0xb91b18
-      for (const y of [0.694, 0.781])
-        feature(start, end, y, y + 0.041, tint, 0.14, parked ? 0 : sign < 0 ? 1 : 2, 0.028)
       if (sign < 0) {
+        feature(start, end, 0.656, 0.838, black, 0.229, 0, 0.019)
+        const tint = 0xf1faff
+        feature(
+          side > 0 ? 0.91 : -0.987,
+          side > 0 ? 0.987 : -0.91,
+          0.693,
+          0.792,
+          0xff9d41,
+          0.223,
+          parked ? 0 : 1,
+          0.043,
+        )
+        for (const y of [0.694, 0.781])
+          feature(start, end, y, y + 0.041, tint, 0.14, parked ? 0 : 1, 0.028)
         // The projector and the running-light sprite in headlights.ts
         // are concentric at driver eye level.
-        c.oval(0xe8f3ff, 0.593 * side, 0.606, -2.214, 0.152, 0.062, 0.032, 0.154, parked ? 0 : 1)
+        oval(0xe8f3ff, 0.593 * side, 0.606, -2.214, 0.152, 0.062, 0.032, 0.154, parked ? 0 : 1)
         feature(start + 0.011, end - 0.018, 0.23, 0.54, dark, 0.46, 0, 0.013)
         const q = face(side * 0.789, 0.419, 0.042)
-        c.oval(0xffebb9, ...q, 0.085, 0.089, 0.03, 0.23, parked ? 0 : 1)
+        oval(0xffebb9, ...q, 0.085, 0.089, 0.03, 0.23, parked ? 0 : 1)
       } else {
-        const q = face(side * 0.667, 0.087, 0.017)
-        c.oval(steel, ...q, 0.207, 0.071, 0.053, 0.21, chromeID)
-        c.oval(black, q[0], q[1], q[2] + 0.022, 0.169, 0.049, 0.041, 0.41)
+        const q = face(side * 0.667, 0.087, 0.052)
+        oval(steel, ...q, 0.207, 0.071, 0.053, 0.21, chromeID)
+        oval(black, q[0], q[1], q[2] + 0.022, 0.169, 0.049, 0.041, 0.41)
       }
     }
-    const numberPlate = face(0, sign === 1 ? 0.46 : 0.273, 0.035)
+    const numberPlate = face(0, sign === 1 ? 0.46 : 0.273, sign === 1 ? 0.035 : 0.054)
     c.box(ivory, ...numberPlate, 0.334, 0.153, 0.012, 0.41)
     const [x, y, depth] = numberPlate
     c.box(0x385677, x, y + 0.044, depth + 0.009 * sign, 0.302, 0.014, 0.006)
     // Procedural plate glyphs, all fabricated for these vehicle models.
-    for (let k = 0; k < 6; k++) {
-      const glyph = [0x79, 0x39, 0x06, 0x5b, 0x6d, 0x66][k]
+    const digits = [0x3f, 0x06, 0x5b, 0x4f, 0x66, 0x6d, 0x7d, 0x07, 0x7f, 0x6f]
+    const glyphs = [
+      0x79,
+      0x39,
+      ...Array.from(String(1000 + (color % 9000)), (d) => digits[Number(d)]),
+    ]
+    for (let k = 0; k < glyphs.length; k++) {
+      const glyph = glyphs[k]
       const px = x + sign * (k - 2.5) * 0.043
       for (let i = 0; i < 7; i++) {
         if (!(glyph & (1 << i))) continue
@@ -395,14 +553,14 @@ export function automobile(color: number, utility: boolean, parked: boolean) {
   const leading = (u: number) =>
     blend(utility ? -1.21 : -1.18, utility ? -0.594 : -0.313, u) - 0.044 * Math.sin(Math.PI * u)
   const trailing = (u: number) =>
-    blend(utility ? 1.986 : 1.822, utility ? 1.49 : 0.864, u) + 0.051 * Math.sin(Math.PI * u)
+    blend(utility ? 1.933 : 1.795, utility ? 1.336 : 0.701, u) + 0.106 * Math.sin(Math.PI * u)
   const pane = (u: number, t: number, foam = 0): V => {
     const z = blend(leading(u), trailing(u), t)
     const x =
       blend(0.831, utility ? 0.733 : 0.653, u) +
-      0.019 * Math.sin(Math.PI * u) -
-      0.046 * (2 * t - 1) ** 4
-    const h = blend(waist(z) - 0.025, roof - 0.059 + 0.054 * Math.sin(Math.PI * t), u)
+      0.032 * Math.sin(Math.PI * u) -
+      0.076 * (2 * t - 1) ** 4
+    const h = blend(waist(z) - 0.025, roof - 0.098 + 0.093 * Math.sin(Math.PI * t), u)
     return [x + foam, h, z]
   }
   for (const side of [-1, 1]) {
@@ -418,7 +576,7 @@ export function automobile(color: number, utility: boolean, parked: boolean) {
     ) => {
       const geom = rows(b - a > 0.4 ? 9 : 2, (u) =>
         sample(4, (v) => {
-          const angle = a === 0.856 ? blend(0.912, 0.791, v) : a
+          const angle = a === 0.856 ? blend(0.932, utility ? 0.852 : 0.72, v) : a
           const [x, y, z] = pane(blend(lo, hi, v), blend(angle, b, u), d)
           return [x * side, y, z]
         }),
@@ -433,7 +591,9 @@ export function automobile(color: number, utility: boolean, parked: boolean) {
     patch(0.856, 1, 0, 1, 0.015, color, 0.21, paintID)
     if (utility) {
       patch(0.696, 0.731, 0.057, 1, 0.009, black, 0.29, 0)
-      c.box(steel, 0.632 * side, roof + 0.028, 0.436, 0.047, 0.056, 1.501, 0.202, chromeID)
+      for (const z of [-0.3, 1.042])
+        oval(black, 0.632 * side, roof - 0.009, z, 0.084, 0.103, 0.193, 0.46)
+      c.box(steel, 0.632 * side, roof + 0.042, 0.373, 0.047, 0.043, 1.502, 0.202, chromeID)
     }
   }
   for (const end of [0, 1]) {
@@ -502,10 +662,10 @@ export function automobile(color: number, utility: boolean, parked: boolean) {
     ),
   )
   if (utility) {
-    c.oval(color, 0, roof - 0.036, 1.532, 1.436, 0.099, 0.217, 0.204, paintID)
-    c.box(0xbd1711, 0, roof - 0.051, 1.631, 0.612, 0.022, 0.019, 0.161, parked ? 0 : 2)
+    oval(color, 0, roof - 0.066, 1.391, 1.381, 0.102, 0.341, 0.204, paintID)
+    c.box(0xbd1711, 0, roof - 0.087, 1.549, 0.612, 0.022, 0.019, 0.161, parked ? 0 : 2)
   } else {
-    c.oval(color, 0, 1.02, 2.043, 1.454, 0.072, 0.174, 0.218, paintID)
+    oval(color, 0, 1.029, 2.04, 1.41, 0.064, 0.202, 0.218, paintID)
     c.box(0xad1511, 0, 1.049, 1.855, 0.501, 0.016, 0.021, 0.161, parked ? 0 : 2)
   }
   return new Fleet(
