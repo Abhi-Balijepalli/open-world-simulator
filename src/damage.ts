@@ -11,7 +11,7 @@ import {
   structureKey,
   type Strike,
 } from './structure'
-import { crush, fractureRadius, shellGeometry } from './fracture'
+import { crush, fractureRadius, shellGeometry, rubbleHeight, rubbleGeometry } from './fracture'
 import type { SecondaryContact } from './particles'
 
 export function damage(scene: T.Scene, buildings: Building[], sun: T.DirectionalLight) {
@@ -53,16 +53,16 @@ export function damage(scene: T.Scene, buildings: Building[], sun: T.Directional
     b.hp = 3 * integrity(b, hits)
     removeShell(i)
     b.paint(0)
-    const g = shellGeometry(b, hits)
-    const mesh = new T.Mesh(g, [b.wall, b.roof, interior])
+    const settled = restore && !b.hp
+    const g = settled ? rubbleGeometry(b) : shellGeometry(b, hits)
+    const mesh = new T.Mesh(g, settled ? interior : [b.wall, b.roof, interior])
     mesh.name = 'Fractured exterior'
     mesh.castShadow = mesh.receiveShadow = true
     shells.set(i, mesh)
     scene.add(mesh)
     if (b.hp === 0) {
-      const deform = crush(b, g)
-      if (restore) colliders[i].h = deform(Infinity).height
-      else falling.set(i, { age: 0, band: 0, deform })
+      if (restore) colliders[i].h = rubbleHeight(b)
+      else falling.set(i, { age: 0, band: 0, deform: crush(b, g) })
     }
     sun.shadow.needsUpdate = true
   }
@@ -154,7 +154,10 @@ export function damage(scene: T.Scene, buildings: Building[], sun: T.Directional
         }
       }
       if (settled) {
-        shells.get(i)!.geometry.computeBoundingSphere()
+        const shell = shells.get(i)!
+        shell.geometry.dispose()
+        shell.geometry = rubbleGeometry(b)
+        shell.material = interior
         falling.delete(i)
       }
     }

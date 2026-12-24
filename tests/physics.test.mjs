@@ -184,3 +184,16 @@ test('damage saves round-trip and a malformed snapshot is preserved, with a one-
   assert.ok(invalid.warning())
   assert.equal(invalid.warning(), '')
 })
+
+import { rubbleGeometry, rubbleHeight } from '../src/fracture.ts'
+test('settled slabs reproduce deterministically at the new collision height', () => {
+  const b = rectangle()
+  const g = rubbleGeometry(b)
+  g.computeBoundingBox()
+  assert.ok(g.getAttribute('position').count > 20)
+  assert.ok(Math.abs(g.boundingBox.max.y - b.base - rubbleHeight(b)) < 0.25)
+  assert.deepEqual(
+    g.getAttribute('position').array,
+    rubbleGeometry(b).getAttribute('position').array,
+  )
+})

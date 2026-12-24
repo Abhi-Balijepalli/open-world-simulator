@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { type Strike } from './structure.ts'
-import { clamp, type Point } from './world.ts'
+import { clamp, random, terrainHeight, type Point } from './world.ts'
 
 type Shell = { x: number; z: number; base: number; h: number; ring: Point[] }
 type Polygon = T.Vector2[]
@@ -124,7 +124,12 @@ export function shellGeometry(b: Shell, hits: Strike[]) {
     if (w < 0.001) continue
     // Separate floor bands buckle as the load path fails from the bottom up.
     const bands: Polygon[] = []
-    for (let y = -6; y < b.h; y += 4) {
+    const bottom = Math.min(
+      -2,
+      terrainHeight(p.x, p.y) - b.base - 2,
+      terrainHeight(q.x, q.y) - b.base - 2,
+    )
+    for (let y = bottom; y < b.h; y += 4) {
       const end = Math.min(y + 4, b.h)
       bands.push([
         new T.Vector2(0, y),
@@ -161,7 +166,7 @@ export function crush(b: Shell, g: T.BufferGeometry) {
     col = g.getAttribute('color')
   const initial = pos.array.slice(),
     initialColor = col.array.slice()
-  const ratio = Math.min(0.19, 6 / b.h)
+  const ratio = rubbleHeight(b) / b.h
   const drop = b.h * (1 - ratio)
   return (seconds: number) => {
     const displacement = Math.min(drop, 4.905 * seconds ** 2)
@@ -186,4 +191,82 @@ export function crush(b: Shell, g: T.BufferGeometry) {
     if (displacement === drop) g.computeVertexNormals()
     return { height: b.h - displacement, settled: displacement === drop }
   }
+}
+
+export function rubbleHeight(b: Shell) {
+  return Math.min(0.19 * b.h, 6)
+}
+
+// Replace the moving floor stack with a single static mesh. Split the existing
+// roof triangulation along its longest edges, so slabs stay within concave lots.
+export function rubbleGeometry(b: Shell) {
+  const rand = random(Math.round(b.x * 577 + b.z * 47))
+  const ring = b.ring.map((p) => new T.Vector2(p.x, -p.z))
+  const lift = rubbleHeight(b),
+    top = b.base + lift
+  const positions: number[] = [],
+    colors: number[] = []
+  const triangle = (a: T.Vector3, b: T.Vector3, c: T.Vector3, shade: number) => {
+    for (const p of [a, b, c]) {
+      positions.push(p.x, p.y, p.z)
+      colors.push(shade, shade, shade)
+    }
+  }
+  function slab(a: T.Vector2, b: T.Vector2, c: T.Vector2, depth: number) {
+    const ab = a.distanceToSquared(b),
+      bc = b.distanceToSquared(c),
+      ca = c.distanceToSquared(a)
+    const longest = Math.max(ab, bc, ca)
+    if (longest > 27 && depth < 10 && positions.length < 16800) {
+      const [p, q, r] = longest === ab ? [a, b, c] : longest === bc ? [b, c, a] : [c, a, b]
+      const m = p.clone().lerp(q, 0.37 + rand() * 0.26)
+      slab(p, m, r, depth + 1)
+      slab(m, q, r, depth + 1)
+      return
+    }
+    const base = top - Math.min(0.5, lift * 0.9)
+    const bottom = [a, b, c].map((v) => new T.Vector3(v.x, base, -v.y))
+    const surface = bottom.map(
+      (v) => new T.Vector3(v.x, top + Math.min(0.38, lift * 0.6) * (rand() - 0.57), v.z),
+    )
+    triangle(surface[0], surface[1], surface[2], 0.3 + rand() * 0.95)
+    for (let j = 0; j < 3; j++) {
+      const k = (j + 1) % 3
+      triangle(bottom[j], surface[j], surface[k], 0.22)
+      triangle(bottom[j], surface[k], bottom[k], 0.29)
+    }
+  }
+  for (const [a, b, c] of T.ShapeUtils.triangulateShape(ring, []))
+    slab(ring[a], ring[b], ring[c], 0)
+  for (let i = 0; i < ring.length; i++) {
+    const a = ring[i],
+      c = ring[(i + 1) % ring.length]
+    const width = Math.max(1, Math.ceil(a.distanceTo(c) / 2.2))
+    const bottom = Math.min(b.base, terrainHeight(a.x, -a.y), terrainHeight(c.x, -c.y)) - 2
+    const offset = new T.Vector2(c.y - a.y, a.x - c.x)
+      .normalize()
+      .multiplyScalar(T.ShapeUtils.isClockWise(ring) ? -1 : 1)
+    const at = (j: number, spread: number, y: number) => {
+      const point = a
+        .clone()
+        .lerp(c, j / width)
+        .addScaledVector(offset, spread)
+      return new T.Vector3(point.x, y, -point.y)
+    }
+    let foot = at(0, 0, bottom),
+      peak = at(0, 0, top)
+    for (let j = 1; j <= width; j++) {
+      const nextFoot = at(j, j === width ? 0 : rand() * Math.min(3, lift), bottom)
+      const nextPeak = at(j, 0, top)
+      triangle(foot, peak, nextPeak, 0.36 + rand() * 0.45)
+      triangle(foot, nextFoot, nextPeak, 0.15 + rand() * 0.35)
+      foot = nextFoot
+      peak = nextPeak
+    }
+  }
+  const geometry = new T.BufferGeometry()
+  geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
+  geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+  geometry.computeVertexNormals()
+  return geometry
 }
