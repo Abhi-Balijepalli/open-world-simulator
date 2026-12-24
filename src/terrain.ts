@@ -1,3 +1,4 @@
+import { terrainIndices, terrainStride } from './terrainLod'
 import grassURL from '../assets/materials/leafy_grass_diff_1k.jpg'
 import pavingURL from '../assets/infrastructure/roads/concrete_floor_02_diff_1k.jpg'
 import { footprints } from './footprints'
@@ -203,6 +204,31 @@ function gridMesh(scene: T.Scene, g: Region, inner?: Region) {
       const m = new T.Mesh(geo, mat)
       m.name = '3DEP ' + g.name
       m.userData.terrain = true
+      if (inner) {
+        geo.computeBoundingSphere()
+        const { center, radius } = geo.boundingSphere!
+        // Precompute once to avoid rebuilding or uploading index buffers in
+        // flight. The normal buffer always comes from the full DEM above.
+        const original = geo.index!
+        const vertices = pos.array as Float32Array
+        const half = terrainIndices(nx, nz, indices, vertices, 2, g.name === 'city')
+        const quarter = terrainIndices(nx, nz, indices, vertices, 4, g.name === 'city')
+        const fineCount = original.count,
+          halfCount = half.length,
+          quarterCount = quarter.length
+        const packed = new Uint16Array(fineCount + halfCount + quarterCount)
+        packed.set(original.array)
+        packed.set(half, fineCount)
+        packed.set(quarter, fineCount + halfCount)
+        geo.setIndex(new T.BufferAttribute(packed, 1))
+        geo.setDrawRange(0, fineCount)
+        m.userData.updateTerrain = (eye: T.Vector3, quality: number) => {
+          const step = terrainStride(g.name, eye.distanceTo(center) - radius, quality)
+          if (step === 1) geo.setDrawRange(0, fineCount)
+          else if (step === 2) geo.setDrawRange(fineCount, halfCount)
+          else geo.setDrawRange(fineCount + halfCount, quarterCount)
+        }
+      }
       m.receiveShadow = !inner || g.name === 'city'
       scene.add(m)
     }
