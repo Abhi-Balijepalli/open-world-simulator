@@ -113,8 +113,8 @@ function tile(width: number, seed: number) {
           float folds=.69+.12*cos(paneUV.y*93.);
           float shelf=step(.51,hit.y)*step(hit.y,.58)*step(.09,hit.z);
           float shelving=step(hit.y,.59)*step(.1,hit.z)*step(.5,bright);
-          float partition=step(.043,fract(hit.x*3.+.2))*step(.07,fract(hit.z*5.+.3));
-          surface*=1.-shop*(shelf*.79+shelving*.15+.17*(1.-partition));
+          float divider=step(.043,fract(hit.x*3.+.2))*step(.07,fract(hit.z*5.+.3));
+          surface*=1.-shop*(shelf*.79+shelving*.15+.17*(1.-divider));
           surface=mix(surface*(1.-desk*.8)*frame,folds,shade);
           interior=mix(surface,.55,aa);
           diffuseColor.rgb*=mix(1.,.24+surface*.68,glazing*(1.-aa));

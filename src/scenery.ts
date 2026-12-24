@@ -79,64 +79,29 @@ export function city(scene: T.Scene, local?: import('./local').Outlines) {
   return buildings
 }
 
-// Keep canonical instance indices for damage. Draw only nearby instances on
-// lower-power devices, refreshing this list as the camera crosses the city.
+// Batches retain stable face indices through a strike or repair. Suppress
+// small facade details outside their visual range while keeping tower crowns.
 export function detailLevel(scene: T.Scene) {
   const districts = scene.children.filter((o) => o.userData.district) as T.Mesh[]
-  const batches: {
-    source: T.InstancedMesh
-    draw: T.InstancedMesh
-    range: number
-    version: number
-  }[] = []
-  scene.traverse((obj) => {
-    if (!(obj instanceof T.InstancedMesh) || obj.instanceMatrix.count < 4000) return
-    const facades = Array.isArray(obj.material)
-    const draw = new T.InstancedMesh(obj.geometry, obj.material, obj.instanceMatrix.count)
-    draw.visible = false
-    draw.frustumCulled = false
-    batches.push({
-      source: obj,
-      draw,
-      range: facades ? 2400 : 820,
-      version: -1,
-    })
-  })
-  for (const { draw } of batches) scene.add(draw)
+  const terrain = scene.children.filter((o) => o.userData.updateTerrain)
   const last = new T.Vector3(Infinity, Infinity, Infinity)
-  const m = new T.Matrix4(),
-    tint = new T.Color()
-  return (low: boolean, eye: T.Vector3) => {
+  let prev = -1
+  return (quality: number, eye: T.Vector3) => {
+    if (quality === prev && eye.distanceToSquared(last) < 24 ** 2) return
+    prev = quality
+    last.copy(eye)
+    for (const tile of terrain) tile.userData.updateTerrain(eye, quality)
+    const range = [2100, 3200, 4600, 7800][quality]
+    const fine = [320, 660, 1160, 2200][quality]
     for (const tile of districts) {
-      const center = tile.geometry.boundingSphere!.center
-      tile.visible = !low || Math.hypot(eye.x - center.x, eye.z - center.z) < 2650
-    }
-    const moved = last.distanceTo(eye) > 125
-    if (moved) last.copy(eye)
-    for (const entry of batches) {
-      const { source, draw, range } = entry
-      if (!low) {
-        source.visible = true
-        draw.visible = false
-        continue
-      }
-      const version = source.instanceMatrix.version + source.instanceColor!.version
-      if (!source.visible && !moved && entry.version === version) continue
-      entry.version = version
-      source.visible = false
-      draw.visible = true
-      draw.count = 0
-      for (let n = 0; n < source.count; n++) {
-        source.getMatrixAt(n, m)
-        const a = m.elements
-        const distance = (a[12] - eye.x) ** 2 + (a[14] - eye.z) ** 2
-        if (distance > range ** 2 && a[5] < 95) continue
-        source.getColorAt(n, tint)
-        draw.setColorAt(draw.count, tint)
-        draw.setMatrixAt(draw.count++, m)
-      }
-      draw.instanceMatrix.needsUpdate = true
-      if (draw.instanceColor) draw.instanceColor.needsUpdate = true
+      const g = tile.geometry
+      const { center, radius } = g.boundingSphere!
+      const d = Math.hypot(eye.x - center.x, eye.z - center.z)
+      tile.visible = d < range + radius || eye.y > 1500
+      const farDetail = Math.hypot(d, eye.y - center.y) > fine + radius
+      const trim = g.groups.find((group) => group.materialIndex === 5)
+      const crown = g.groups.some((group) => group.materialIndex === 6)
+      g.setDrawRange(0, farDetail && !crown && trim ? trim.start : Infinity)
     }
   }
 }

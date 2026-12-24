@@ -131,7 +131,7 @@ function resize() {
   })
   renderer.shadowMap.enabled = quality > 0
   sun.shadow.needsUpdate = true
-  lod(quality === 0, camera.position)
+  lod(quality, camera.position)
   renderer.setPixelRatio(
     [0.7, 1, Math.min(1.35, devicePixelRatio), Math.min(2, Math.max(1.5, devicePixelRatio))][
       quality
@@ -438,7 +438,7 @@ function tick(now: number) {
     controls.tilt,
     controls.center,
   )
-  lod(pref.selectedIndex === 0, camera.position)
+  lod(pref.selectedIndex, camera.position)
   camera.updateMatrixWorld()
   suit(elapsed, first || close, boost && p.speed > 0, tool, shot / 0.21, charge, {
     ...p,
