@@ -1,3 +1,4 @@
+import { fitCurbs, type Approach } from './curbLayout.ts'
 import { cos30 } from './elevation.ts'
 import { streets, paths } from './streets.ts'
 import { land, type Point } from './world.ts'
@@ -20,15 +21,26 @@ function include({ name, points }: (typeof streets)[number]) {
   })
 }
 
-const surfaceStreets = streets.filter(include)
-function crossing(point: Point, name: string) {
+// The 22 m Broad Street link between 4th and John has no SDOT width.
+// Both adjoining links are 15.5 m. Continue that section through the gap
+// instead of pinching four lanes to the generic 9 m fallback.
+const surfaceStreets = streets
+  .filter(include)
+  .map((r) => (r.name === 'BROAD ST' && r.width === 9 ? { ...r, width: 15.5 } : r))
+function crossing(point: Point, name: string, width: number) {
   const meeting = surfaceStreets.filter(
     (r) =>
       r.name !== name && (dist(point, r.points[0]) < 1.1 || dist(point, r.points.at(-1)!) < 1.1),
   )
   if (!meeting.length) return { inset: 0, name: '' }
   const other = meeting.reduce((a, b) => (a.width > b.width ? a : b))
-  return { inset: other.width * 0.5 + 1.4, name: other.name }
+  // Store the signal decision before corner radii and the crossing angle
+  // change the stop-line setback independently of carriageway width.
+  return {
+    inset: other.width * 0.5 + 1.4,
+    name: other.name,
+    signal: Math.max(width, other.width) >= 13,
+  }
 }
 
 // Arc-length coordinates in meters, along and to the right of a centerline.
@@ -46,7 +58,8 @@ function line(name: string, width: number, points: Point[], walkLift = 0) {
     length += span
     return { start, end: length, dx, dz, a }
   })
-  const endAt = (p: Point) => (walkLift ? { name: '', inset: 0 } : crossing(p, name))
+  const endAt = (p: Point): Approach =>
+    walkLift ? { name: '', inset: 0 } : crossing(p, name, width)
   const begin = endAt(nodes[0]),
     end = endAt(nodes.at(-1)!)
   const direct = (along: number, side: number) => {
@@ -72,11 +85,13 @@ function line(name: string, width: number, points: Point[], walkLift = 0) {
 }
 
 export function districtRoads() {
-  return surfaceStreets
+  const roads = surfaceStreets
     .map(({ name, width, points }) => line(name, width, points))
     .filter((r) => r.length > 1)
+  fitCurbs(roads)
+  return roads
 }
-export type Road = ReturnType<typeof districtRoads>[number]
+export type Road = ReturnType<typeof line>
 
 // Four banks of perpendicular stalls visible in the bundled corridor image,
 // measured east and south from the Space Needle. North corners are clipped

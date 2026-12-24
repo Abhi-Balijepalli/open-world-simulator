@@ -79,7 +79,7 @@ const walk = /* glsl */ `
     base*=1.-(.31+.27*wear)*smoothstep(2.98,3.11,edge);
     bevel=vec2(sign(edge-.24)*border,sign(line)*joint)*.32;
 
-    float plate=stripe(dist-1.66,1.25,pixel.y)*stripe(edge-.58,.34,pixel.x);
+    float plate=step(9.,span)*stripe(dist-1.66,1.25,pixel.y)*stripe(edge-.58,.34,pixel.x);
     vec2 stud=fract(st*16.)-.5;
     float bump=stripe(length(stud),.215,max(pixel.x,pixel.y)*16.);
     vec3 rubber=amber*(.68+bump*.29)*(.66+raw*1.6);
@@ -122,17 +122,17 @@ const street = /* glsl */ `
     float dash=stripe(repeatAt(st.y+1.98,10.),1.98,pixel.y);
     float lane=stripe(edge-3.42,.067,pixel.x)*arterial*max(dash,1.-smoothstep(11.,11.13,dist));
     float stripeX=repeatAt(st.x,1.2);
-    float zebra=stripe(dist-1.65,1.425,pixel.y)*stripe(stripeX,.255,pixel.x);
-    float stop=stripe(dist-4.26,.198,pixel.y)*step(0.,approach);
+    float zebra=step(9.,span)*stripe(dist-1.65,1.425,pixel.y)*stripe(stripeX,.255,pixel.x);
+    float stop=step(9.,span)*stripe(dist-4.26,.198,pixel.y)*step(0.,approach);
     float gutter=(1.-smoothstep(.309,.348,curb))*smoothstep(-.52,.7,dist);
     float gutterJoint=stripe(curb-.336,.016,pixel.x);
     base=mix(base,vec3(.163,.15,.139)*(.67+grit*.51),gutter);
-    base*=1.-.49*gutterJoint-.55*(1.-smoothstep(0.,.11,curb));
+    base*=1.-(.49*gutterJoint+.55*(1.-smoothstep(0.,.11,curb)))*smoothstep(-1.,.15,dist);
     center=yellow*open*step(4.8,halfWidth);
     white=max(max(lane,line)*open,max(zebra,stop)*smoothstep(.28,.4,curb));
 
     // One forward guide in the through lane on long, striped approaches.
-    if(arterial>.5 && span>54. && approach>0. && dist<17. && (finish<start || indexRoad.y>0.)) {
+    if(arterial>.5 && span>54. && approach>0. && dist<17.) {
       float x=abs(approach-1.75),z=dist-11.7;
       float head=max(abs(z)-1.,x-.42*(z+1.));
       float shaft=max(x-.13,abs(z-1.98)-1.65);
@@ -148,7 +148,8 @@ const street = /* glsl */ `
       // cover. Both use the road's own coordinates, including its slope.
       float px=max(pixel.x,pixel.y);
       vec2 inlet=vec2(curb-.259,dist-7.);
-      if(abs(inlet.x)<.27 && abs(inlet.y)<.51) {
+      // The other side already has a modeled grate beside its signal.
+      if(approach<0. && abs(inlet.x)<.27 && abs(inlet.y)<.51) {
         float rim=max(abs(inlet.x)-.225,abs(inlet.y)-.455);
         float slots=stripe(repeatAt(inlet.y,.071),.022,pixel.y)*stripe(inlet.x,.198,pixel.x);
         float rails=max(stripe(inlet.x,.017,pixel.x),stripe(abs(inlet.x)-.126,.013,pixel.x));

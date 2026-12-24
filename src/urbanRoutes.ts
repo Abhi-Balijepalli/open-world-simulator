@@ -64,11 +64,7 @@ export function circuits(roads: Road[]) {
             const p = r.frame(sign === 1 ? s : r.length - s, sign * 1.89)
             path.push(new T.Vector3(p.x, 0, p.z))
           }
-          if (
-            end.name &&
-            r.length - r.begin.inset - r.end.inset >= 17 &&
-            Math.max(r.width, 2 * (end.inset - 1.4)) >= 13
-          ) {
+          if (end.signal && r.length - r.begin.inset - r.end.inset >= 17) {
             stops.push({
               at: path.length - 1,
               phase: phaseFor(name),

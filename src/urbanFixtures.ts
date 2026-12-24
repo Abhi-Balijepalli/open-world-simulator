@@ -271,8 +271,7 @@ export function furniture(scene: T.Scene, roads: Road[], walks: Road[]) {
         to = length - (sign === 1 ? begin : end).inset
       if (anchor.name) {
         const corner = pt(from + 4.9, 0.63)
-        const major = Math.max(width, anchor.inset * 2 - 2.8) >= 13
-        if (major) {
+        if (anchor.signal) {
           const phase = phaseFor(name)
           signals[phase].place(corner, sign)
         } else posts.place(corner, sign)

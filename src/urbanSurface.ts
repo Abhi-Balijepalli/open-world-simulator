@@ -1,7 +1,8 @@
 import * as T from 'three'
 import { pavementIndex } from './sidewalkContact.ts'
 import { cos30, eastScale, southScale, grids } from './elevation'
-import { random, terrainHeight } from './world'
+import { type Corner, rampHeight, walkWidth } from './curbLayout.ts'
+import { random, terrainHeight, type Point } from './world'
 import { skyUniforms } from './climate'
 import { pavementInputs, pavingProgram } from './pavementShader'
 import { parkingRows, lotEast, stallWidth, type Road } from './urbanNetwork'
@@ -71,6 +72,7 @@ function clip(input: Vertex[], d: (p: Vertex) => number) {
 }
 const grid = grids[0]
 type SurfaceTag = Pick<Road, 'width' | 'length' | 'begin' | 'end'> & {
+  apron?: boolean
   parking?: boolean
   walkLift?: number
 }
@@ -92,9 +94,10 @@ class Batch {
       this.uv.push(p.side, p.along)
       this.meta.push(
         road.width * 0.5,
-        road.begin.inset || -10,
-        road.length - (road.end.inset || -10),
-        road.parking ? 1 : road.walkLift ? 2 : 0,
+        // Keep unmarked ends outside the 17 m approach stencil.
+        road.begin.inset || -18,
+        road.length - (road.end.inset || -18),
+        road.apron ? 3 : road.parking ? 1 : road.walkLift ? 2 : 0,
       )
     }
     for (let j = 2; j < poly.length; j++) this.indices.push(base, base + j - 1, base + j)
@@ -175,7 +178,56 @@ class Batch {
     }
     add(181.4, 184.4, 207.8, 5.15, 25, 0)
   }
+  corner(curve: Corner) {
+    const end = { name: '', inset: 0 }
+    const tag: SurfaceTag = {
+      width: walkWidth * 2,
+      length: curve.length,
+      begin: end,
+      end,
+      apron: !this.walk,
+    }
+    const steps = Math.min(16, Math.max(3, Math.ceil(curve.length / 0.82)))
+    const point = (p: Point, side: number, along: number, y: number) => {
+      const { x, z } = p
+      return {
+        u: ((x * cos30 + z * 0.5) / eastScale - grid.x) / grid.step,
+        v: ((z * cos30 - x * 0.5) / southScale - grid.z) / grid.step,
+        along,
+        side,
+        y,
+      }
+    }
+    const at = (t: number, v: number, y: number, side = v) =>
+      point(curve.sample(t, v), side, t * curve.length, y)
+    // The asphalt apron tucks under both existing road ends. Send every
+    // piece through the terrain clipper so ramps conform to the street grade.
+    for (let j = 0; j < steps; j++) {
+      const l = j / steps,
+        r = (j + 1) / steps
+      if (!this.walk) {
+        this.patch(tag, [
+          point(curve.inside, curve.length * 0.3, curve.length * 0.5, 0.022),
+          at(l, 0.05, 0.022),
+          at(r, 0.05, 0.022),
+        ])
+        continue
+      }
+      const a = curve.height(l),
+        b = curve.height(r)
+      this.patch(tag, [at(l, 0, a), at(r, 0, b), at(r, walkWidth, b), at(l, walkWidth, a)])
+      for (const v of [0, walkWidth]) {
+        this.patch(tag, [
+          at(l, v, -0.008, v - 0.008),
+          at(l, v, a, v + a),
+          at(r, v, b, v + b),
+          at(r, v, -0.008, v - 0.008),
+        ])
+      }
+    }
+  }
   draw(road: Road) {
+    for (const end of [road.begin, road.end]) if (end.corner) this.corner(end.corner)
     const h = road.width / 2
     const lift = 0.028 + road.width * 0.0004
     for (const [i, seg] of road.pieces.entries()) {
@@ -221,27 +273,37 @@ class Batch {
       }
       const lo = road.begin.inset,
         hi = road.length - road.end.inset
-      if (hi - lo < 12) continue
-      const heights = [
-        [Math.max(0, lo - 1.35), 0.008],
-        [lo + 2.9, 0.008],
-        [lo + 4.2, 0.12],
-        [hi - 4.2, 0.12],
-        [hi - 2.9, 0.008],
-        [Math.min(road.length, hi + 1.35), 0.008],
-      ]
-      for (let j = 1; j < heights.length; j++) {
-        const [a, ya] = heights[j - 1],
-          [b, yb] = heights[j],
-          l = Math.max(a, seg.start),
-          r = Math.min(b, seg.end)
-        if (l >= r) continue
-        const y0 = ya + ((yb - ya) * (l - a)) / (b - a),
-          y1 = ya + ((yb - ya) * (r - a)) / (b - a)
-        for (const sign of [-1, 1]) {
-          const top = piece(l, r, 0, 3.1, y0, y1, sign)
+      for (const sign of [-1, 1]) {
+        // Measured from each junction outwards, the second edge is mirrored.
+        const a = (sign === 1 ? road.begin.right : road.begin.left) ?? Math.max(0, lo - 1.35)
+        const b =
+          road.length -
+          ((sign === 1 ? road.end.left : road.end.right) ?? Math.max(0, road.end.inset - 1.35))
+        if (b <= a) continue
+        const heights = [
+          [a, rampHeight(lo - a)],
+          [Math.max(a, lo - 1.42), rampHeight(Math.min(lo - a, 1.42))],
+          [lo, 0.008],
+          [lo + 2.9, 0.008],
+          [lo + 4.2, 0.12],
+          [hi - 4.2, 0.12],
+          [hi - 2.9, 0.008],
+          [hi, 0.008],
+          [Math.min(b, hi + 1.42), rampHeight(Math.min(b - hi, 1.42))],
+          [b, rampHeight(b - hi)],
+        ]
+        if (hi - lo < 9) heights.splice(1, heights.length - 2)
+        for (let j = 1; j < heights.length; j++) {
+          const [from, ya] = heights[j - 1],
+            [to, yb] = heights[j],
+            l = Math.max(from, seg.start),
+            r = Math.min(to, seg.end)
+          if (l >= r) continue
+          const y0 = ya + ((yb - ya) * (l - from)) / (to - from),
+            y1 = ya + ((yb - ya) * (r - from)) / (to - from)
+          const top = piece(l, r, 0, walkWidth, y0, y1, sign)
           this.patch(road, sign === 1 ? top : top.reverse())
-          for (const side of [0, 3.1]) {
+          for (const side of [0, walkWidth]) {
             const wall = [
               make(l, side, -0.04, sign),
               make(l, side, y0, sign),
