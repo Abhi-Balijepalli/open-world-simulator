@@ -57,7 +57,6 @@ function streetDetail(mat: T.MeshLambertMaterial, g: Region) {
       paving: { value: paving },
       contact: { value: ao },
       quality: skyUniforms.highDetail,
-      wetGround: skyUniforms.downpour,
     })
     shader.vertexShader =
       'varying vec3 worldP;\n' +
@@ -68,7 +67,7 @@ function streetDetail(mat: T.MeshLambertMaterial, g: Region) {
     shader.fragmentShader =
       `
     uniform sampler2D grass, paving, contact;
-    uniform float quality,wetGround;
+    uniform float quality;
     varying vec3 worldP;
     ` +
       shader.fragmentShader.replace(
@@ -87,7 +86,7 @@ function streetDetail(mat: T.MeshLambertMaterial, g: Region) {
         vec3 lawn=mix(vec3(.078,.134,.039),landColor,.26)*(.22+blades*5.1);
         diffuseColor.rgb=mix(landColor,mix(dirt,lawn,coverage),closeUp*.96);
       }
-      diffuseColor.rgb *= texture2D(contact,vMapUv).r*(1.-.34*wetGround);
+      diffuseColor.rgb *= texture2D(contact,vMapUv).r;
     `,
       )
   }

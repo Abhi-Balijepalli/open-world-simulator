@@ -3,7 +3,6 @@ import crowns from '../assets/vegetation/crowns.json' with { type: 'json' }
 import { landmarkFootprint } from './campus-sites'
 import type { Building } from './buildings'
 import { clamp, grid, inside, land, random, terrainHeight } from './world'
-import { skyUniforms } from './climate'
 import { nearby } from './streets'
 import { treeWells } from './vegetationWells'
 import { foliageAtlas } from './vegetationAtlas'
@@ -99,9 +98,8 @@ function foliageMaterial(time: { value: number }) {
   }
   material.onBeforeCompile = (shader) => {
     shader.uniforms.breeze = time
-    shader.uniforms.rainAmount = skyUniforms.downpour
     shader.vertexShader =
-      'uniform float breeze, rainAmount;\n' +
+      'uniform float breeze;\n' +
       shader.vertexShader.replace(
         '#include <begin_vertex>',
         lean +
@@ -109,8 +107,7 @@ function foliageMaterial(time: { value: number }) {
       float gust = breeze * 1.3 + dot(local, vec2(.11, .07));
       bool wood = uv.x > .66666 && uv.y > .5;
       if(wood) vColor.rgb=color.rgb;
-      vColor.rgb *= 1.-rainAmount*(wood ? .29 : .115);
-      float wind=.004+rainAmount*.011;
+      float wind=.005;
       transformed.x += sin(gust)*wind*bend*bend;
       if(!wood) transformed.z+=sin(gust*1.7+position.x*22.+position.y*14.)*wind*.55*bend;
     `,

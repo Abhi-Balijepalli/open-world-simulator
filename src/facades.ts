@@ -38,14 +38,13 @@ function tile(width: number, seed: number) {
     const glass = new T.CanvasTexture(glazing)
     glass.wrapS = glass.wrapT = T.RepeatWrapping
     glass.anisotropy = 4
-    // A shared mask keeps tint, specularity, rain, and after-dark rooms on
+    // A shared mask keeps tint, specularity and the recessed rooms on
     // the glass, leaving concrete and brick reveals diffuse.
     mat.customProgramCacheKey = () => String(style)
     mat.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, {
         glassMask: { value: glass },
         nightLight: skyUniforms.darkness,
-        wetPane: skyUniforms.downpour,
         detailTier: skyUniforms.highDetail,
       })
       shader.vertexShader =
@@ -57,7 +56,7 @@ function tile(width: number, seed: number) {
       shader.fragmentShader =
         `
         uniform sampler2D glassMask;
-        uniform float nightLight,wetPane,detailTier;
+        uniform float nightLight,detailTier;
         flat in vec3 lotTone;
         float roomRandom(vec2 p){
           vec3 v=fract(vec3(p.xyx)*vec3(.1031,.103,.0973));
@@ -73,19 +72,58 @@ function tile(width: number, seed: number) {
         float glazing=texture2D(glassMask,vMapUv).r;
         vec2 cell=floor(vMapUv*vec2(${[10, 4, 8, 6][style]}.0,${style === 1 ? 5 : 4}.0));
         vec2 paneUV=fract(vMapUv*vec2(${[10, 4, 8, 6][style]}.0,${style === 1 ? 5 : 4}.0));
-        float occ=roomRandom(cell+floor(lotTone.rg*86.));
+        // Several adjacent panes often share an office or apartment. Group
+        // their illumination while retaining individual blinds and curtains.
+        vec2 lot=floor(lotTone.rg*86.);
+        float group=roomRandom(floor(cell*vec2(.4,1.))+lot);
+        float occ=roomRandom(cell+lot);
         float bright=roomRandom(cell+floor(lotTone.gb*43.));
-        float mullions=smoothstep(0.,.085,min(paneUV.x,1.-paneUV.x));
-        float lit=glazing*smoothstep(.71,.74,occ)*nightLight;
-        float shade = mix(.46,1.,smoothstep(.42,.5,paneUV.y+bright*.41));
-        lit *= shade*mix(.45,1.,smoothstep(.025,.15,paneUV.x))*(.43+dot(diffuseColor.rgb,vec3(.9)));
+        float floorLight=roomRandom(vec2(cell.y,lot.x+lot.y));
         float aa=smoothstep(34.,200.,length(vViewPosition));
-        vec3 windowTint=mix(vec3(1.,.71,.40),vec3(.85,.91,1.),step(.8,bright));
-        totalEmissiveRadiance+=windowTint*(.31+bright*.9)*lit*mix(.72,1.,mullions);
+        float farView=smoothstep(280.,1850.,length(vViewPosition));
+        float shop=step(-.1,cell.y)*(1.-step(.5,cell.y));
+        float activeRoom=smoothstep(.603,.631,group*.53+occ*.32+floorLight*.15+shop*.132);
+        float lit=glazing*nightLight*mix(activeRoom,.055+.11*floorLight,farView*.46);
+        float blind=smoothstep(.16,.22,paneUV.y+bright*.53);
+        vec3 windowTint=mix(vec3(1.,.63,.28),vec3(.59,.75,1.),smoothstep(.61,.9,group));
+        float interior=.55;
+        if(aa<1. && detailTier>.5 && glazing>.015){
+          // Trace from the aperture into a box in the local frame of each
+          // wall. The room remains continuous as the observer moves past it.
+          vec3 direction=(vec4(-normalize(vViewPosition),0.)*viewMatrix).xyz;
+          vec3 face=inverseTransformDirection(normalize(vNormal),viewMatrix);
+          vec3 along=vec3(face.z,0.,-face.x);
+          vec3 ray=vec3(dot(direction,along),direction.y,max(.04,-dot(direction,face)));
+          ray/=vec3(${[1.6, 4, 2, 2.67][style]},${style === 1 ? '3.2' : '4.0'},3.6+bright*2.);
+          vec3 room=vec3(paneUV,0.);
+          vec3 travel=(step(vec3(0.),ray)-room)/(ray+vec3(.000001));
+          float depth=min(travel.x,min(travel.y,travel.z));
+          vec3 hit=clamp(room+ray*depth,0.,1.);
+          float ceiling=step(.999,hit.y);
+          float floorPanel=1.-step(.001,hit.y);
+          float back=step(.999,hit.z);
+          float surface=mix(.61,1.,back)*(.50+.50*hit.y);
+          float soffit=(1.-smoothstep(.073,.095,abs(hit.x-.5)))*step(.19,hit.z)*step(hit.z,.83);
+          surface=mix(surface,.32+soffit*1.73,ceiling);
+          surface=mix(surface,.077,floorPanel);
+          // Recessed mullions, furniture silhouettes, rolled shades and thin blinds.
+          float shade=step(.48,bright)*smoothstep(1.08-bright*.54,1.1-bright*.54,paneUV.y);
+          float frame=smoothstep(.015,.095,min(paneUV.x,1.-paneUV.x));
+          float desk=step(hit.y,.315)*step(.26,hit.x)*step(hit.x,.8)*step(.24,hit.z);
+          float folds=.69+.12*cos(paneUV.y*93.);
+          float shelf=step(.51,hit.y)*step(hit.y,.58)*step(.09,hit.z);
+          float shelving=step(hit.y,.59)*step(.1,hit.z)*step(.5,bright);
+          float partition=step(.043,fract(hit.x*3.+.2))*step(.07,fract(hit.z*5.+.3));
+          surface*=1.-shop*(shelf*.79+shelving*.15+.17*(1.-partition));
+          surface=mix(surface*(1.-desk*.8)*frame,folds,shade);
+          interior=mix(surface,.55,aa);
+          diffuseColor.rgb*=mix(1.,.24+surface*.68,glazing*(1.-aa));
+        }
+        float emitter=(.54+bright*.66)*interior*mix(.59,1.,blind);
+        totalEmissiveRadiance+=windowTint*emitter*lit;
         diffuseColor.rgb*=mix(1.,.80+.3*bright,glazing);
         if(detailTier>.5){
-          roughnessFactor=mix(.89-.21*wetPane,.14+.1*bright+.11*aa,glazing);
-          diffuseColor.rgb*=1.-.16*wetPane;
+          roughnessFactor=mix(.89,.12+.09*bright+.15*aa,glazing);
         }
       `,
           )

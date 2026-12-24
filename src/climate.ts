@@ -27,7 +27,6 @@ export const skyUniforms = {
   hasSky: { value: false },
   storm: { value: 0 },
   darkness: { value: 0 },
-  downpour: { value: 0 },
   highDetail: { value: 2 },
 }
 export function daylight(

@@ -1,3 +1,4 @@
+import { headlights, headlightDecl, illuminate } from './headlights'
 import * as T from 'three'
 import { skyUniforms } from './climate'
 import { random } from './world'
@@ -20,7 +21,7 @@ const haze = `
       float cap = 34.+87.*density+45.*seaMist;
       volume += (1.-smoothstep(cap-73.,cap+51.,probe.y))*(.28+density)*.25;
     }
-    float optical = min(2400.,depth)*volume*(.00045+.00117*seaMist);
+    float optical = min(2400.,depth)*volume*(.00028+.00134*seaMist);
     opacity = 1.-(1.-opacity)*exp(-optical);
     vec3 tint = fogColor + vec3(.104,.035,-.048)*pow(max(0.,dot(segment/depth,lowSun)),3.)*(1.-seaMist*.82);
     gl_FragColor.rgb=mix(gl_FragColor.rgb,tint,opacity);
@@ -92,6 +93,7 @@ function glow(scene: T.Scene, positions: T.Vector3[]) {
 }
 
 export function cityLight(scene: T.Scene) {
+  const traffic = headlights(scene)
   const m = scene.getObjectByName('Streetlights')
   const poses: T.Matrix4[] = m?.userData.lampPoses ?? []
   const lamps = poses.map((p) => new T.Vector3(-2.36, 8.12, 0).applyMatrix4(p))
@@ -137,9 +139,13 @@ export function cityLight(scene: T.Scene) {
           pools: { value: pools },
         })
         decl += 'uniform sampler2D pools;\n'
+        if (road) {
+          s.uniforms.trafficBeam = { value: traffic.poses }
+          decl += headlightDecl
+        }
         s.fragmentShader = s.fragmentShader.replace(
           '#include <opaque_fragment>',
-          diffuse + '\n#include <opaque_fragment>',
+          diffuse + (road ? illuminate : '') + '\n#include <opaque_fragment>',
         )
       }
       s.fragmentShader = decl + s.fragmentShader.replace('#include <fog_fragment>', haze)
@@ -155,6 +161,7 @@ export function cityLight(scene: T.Scene) {
     })
   }
   return (t: number, eye: T.Vector3, pixels: number) => {
+    traffic.update(eye, pixels)
     halos.uniforms.screen.value = pixels
     uniforms.hazeTime.value = t
   }
