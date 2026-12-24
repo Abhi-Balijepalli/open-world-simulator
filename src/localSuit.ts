@@ -1,3 +1,4 @@
+import { palmAim } from './palmAim'
 import { lightPilot } from './pilotLighting'
 import * as T from 'three'
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
@@ -52,6 +53,8 @@ function disposeMeshes(...groups: T.Object3D[]) {
 function character(camera: T.PerspectiveCamera, asset: GLTF) {
   const body = asset.scene
   const mixer = flightMixer(body, asset.animations)
+  const aim = palmAim(body, camera)
+  const dual = asset.animations.some((a) => a.name === 'DualFire')
   const markers = ['Jet_L', 'Jet_R', 'Palm_L', 'Palm_R'].map((name) => {
     const o = body.getObjectByName(name)
     if (!o) throw new Error('Missing joint ' + name)
@@ -101,9 +104,11 @@ function character(camera: T.PerspectiveCamera, asset: GLTF) {
   ) {
     rig.visible = !first
     hands.group.visible = first
+    aim.prepare()
     const pose = mixer.tick(dt, p)
     rig.position.set(p.x, p.y, p.z)
     rig.rotation.set(pose.pitch, -p.yaw, pose.roll, 'YXZ')
+    aim.tick(dt)
     rig.updateMatrixWorld(true)
     for (let i = 0; i < 2; i++) {
       feet[i].setFromMatrixPosition(markers[i].matrixWorld)
@@ -127,19 +132,26 @@ function character(camera: T.PerspectiveCamera, asset: GLTF) {
     animate,
     palms,
     muzzles: hands.muzzles,
-    dual: asset.animations.some((a) => a.name === 'DualFire'),
+    dual,
     get activePalm() {
       return left ? 0 : 1
     },
     shoot(wave: boolean) {
       left = wave ? !left : false
+      if (dual) aim.fire()
       mixer.shoot(left)
     },
     get state() {
       return mixer.state
     },
-    reset: mixer.reset,
-    play: mixer.play,
+    reset() {
+      aim.reset()
+      mixer.reset()
+    },
+    play(name: string) {
+      aim.reset()
+      mixer.play(name)
+    },
     get previewing() {
       return mixer.previewing
     },
