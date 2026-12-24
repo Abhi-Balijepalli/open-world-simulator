@@ -41,14 +41,21 @@ test('the indexed supporting surface matches downward rays against real campus p
   // Only skip image loading. Use production geometry, including the real
   // clipped corners, triangulation and terrain in both batches.
   t.mock.method(T.TextureLoader.prototype, 'load', () => new T.Texture())
-  const { pavement, pavementHeight } = await vite.ssrLoadModule('/src/urbanSurface.ts')
+  const { pavement, pavementHeight, pavementKind } = await vite.ssrLoadModule('/src/urbanSurface.ts')
   const scene = new T.Scene()
   const roads = districtRoads(),
     paths = campusWalks()
   const broad = roads.find((r) => r.name === 'BROAD ST' && r.begin.name === 'DENNY WAY')
   const sample = broad.frame(70, -9.1)
   assert.equal(pavementHeight(sample.x, sample.z), terrainHeight(sample.x, sample.z))
+  assert.equal(pavementKind(sample.x, sample.z), 'ground')
   pavement(scene, roads, paths)
+  assert.equal(pavementKind(sample.x, sample.z), 'concrete')
+  const [street, sidewalk] = scene.children.map((mesh) => mesh.material.userData)
+  assert.equal(street.walk, false)
+  assert.equal(sidewalk.walk, true)
+  assert.ok(street.pavingField.isDataTexture)
+  assert.equal(street.pavingField, sidewalk.pavingField)
   scene.updateMatrixWorld(true)
   const ray = new T.Raycaster()
   function check({ x, z }, lift) {
@@ -57,6 +64,7 @@ test('the indexed supporting surface matches downward rays against real campus p
     const base = terrainHeight(x, z)
     assert.ok(hit, 'expected a pavement surface near ' + [x, z])
     const indexed = pavementHeight(x, z)
+    assert.equal(pavementKind(x, z), hit.object.material.userData.walk ? 'concrete' : 'asphalt')
     assert.ok(
       Math.abs(indexed - Math.max(base, hit.point.y)) < 1e-6,
       'index disagrees with ray at ' + [x, z],
@@ -85,7 +93,10 @@ test('the indexed supporting surface matches downward rays against real campus p
   check(local(90, 76), 0.126)
   check(paths[0].frame(paths[0].length * 0.5, 0), paths[0].walkLift)
   assert.equal(pavementHeight(-3600, 2400), terrainHeight(-3600, 2400))
+  assert.equal(pavementKind(-3600, 2400), 'ground')
   // Rebuilding a scene must not keep the previous city's geometry indexed.
+  assert.equal(pavementKind(sample.x, sample.z), 'concrete')
   pavement(new T.Scene(), [], [])
+  assert.equal(pavementKind(sample.x, sample.z), 'ground')
   assert.equal(pavementHeight(sample.x, sample.z), terrainHeight(sample.x, sample.z))
 })

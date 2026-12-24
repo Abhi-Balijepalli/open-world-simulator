@@ -28,6 +28,10 @@ function surface(walk: boolean, field: T.DataTexture) {
     roughness: walk ? 0.87 : 0.93,
     side: T.DoubleSide,
   })
+  // The native material adapter uses the same variation field and surface
+  // classification as the WebGL material.
+  mat.userData.pavingField = field
+  mat.userData.walk = walk
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.pavingField = { value: field }
     shader.uniforms.pavingDetail = skyUniforms.highDetail
@@ -333,12 +337,28 @@ class Batch {
   }
 }
 let contacts: ReturnType<typeof pavementIndex>[] = []
+type PavingKind = 'asphalt' | 'concrete' | 'ground'
+// Emitters often request both the impact height and the material for the same
+// footprint. Keep one result and invalidate it whenever geometry is rebuilt.
+const last = { x: NaN, z: NaN, height: 0, kind: 'ground' as PavingKind }
 
 /** Top of the rendered paving in the same local meter frame as terrainHeight. */
 export function pavementHeight(x: number, z: number) {
-  let y = terrainHeight(x, z)
-  for (let i = 0; i < contacts.length; i++) y = contacts[i](x, z, y)
-  return y
+  if (last.x === x && last.z === z) return last.height
+  const ground = terrainHeight(x, z)
+  const street = contacts[0]?.(x, z, ground) ?? ground
+  const walk = contacts[1]?.(x, z, street) ?? street
+  last.x = x
+  last.z = z
+  last.height = walk
+  last.kind = walk > street ? 'concrete' : street > ground ? 'asphalt' : 'ground'
+  return walk
+}
+
+/** Highest supporting material. Terrain-only streets have no separate mesh. */
+export function pavementKind(x: number, z: number): PavingKind {
+  pavementHeight(x, z)
+  return last.kind
 }
 
 export function pavement(scene: T.Scene, roads: Road[], walks: Road[]) {
@@ -367,4 +387,5 @@ export function pavement(scene: T.Scene, roads: Road[], walks: Road[]) {
     scene.add(mesh)
   }
   contacts = next
+  last.x = NaN
 }
