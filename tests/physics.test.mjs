@@ -1,7 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { move, spawn } from '../src/world.ts'
 import {
   collisionGrid,
+  moveAgainstBuildings,
+  damageJournal,
   integrity,
   redistribute,
   structureKey,
@@ -56,6 +59,28 @@ test('roof catches a fast dive, retains a landed player, and releases the edge',
   assert.equal(sweep(point(64, y), point(65, y)).ny, 1)
   assert.equal(sweep(point(64, y), point(65, y + 1)).index, -1)
   assert.equal(sweep(point(67.95, y), point(68.5, y)).index, -1)
+})
+test('downward thrust beginning exactly at roof height cannot tunnel through the next step', () => {
+  const block = { ...rectangle(), base: 80 }
+  const sweep = collisionGrid([block])
+  const y = block.base + block.h + footHeight
+  const p = { ...spawn(), ...point(block.x, y), yaw: 0 }
+  function step(forward, vertical) {
+    const previous = { ...p }
+    move(p, forward, 0, vertical, false, 1 / 120)
+    moveAgainstBuildings(p, previous, sweep, () => assert.fail('unexpected impact'))
+  }
+  for (let i = 0; i < 120; i++) {
+    step(0, -1)
+    assert.equal(p.y, y)
+    assert.equal(p.grounded, true)
+    assert.equal(p.vy, 0)
+  }
+  for (let i = 0; i < 360 && p.grounded; i++) step(1, 0)
+  assert.ok(p.z > block.d / 2)
+  assert.equal(p.grounded, false)
+  step(0, -1)
+  assert.ok(p.y < y)
 })
 test('a failed column redistributes load to adjacent supports, including across the wrap', () => {
   assert.deepEqual(redistribute([0, 1, 1, 1, 1, 1, 1, 1]), [1, 2, 3, 4, 5, 6, 7])
@@ -143,8 +168,6 @@ test('a wrapped fragment pool reuses objects, limits kinetic energy and sweeps l
   assert.ok(swept > 0 && swept < 30)
 })
 
-import { moveAgainstBuildings, damageJournal } from '../src/structure.ts'
-import { spawn } from '../src/world.ts'
 test('glancing blows preserve tangential momentum and only high normal speeds fracture walls', () => {
   const sweep = collisionGrid([rectangle()])
   let hits = 0

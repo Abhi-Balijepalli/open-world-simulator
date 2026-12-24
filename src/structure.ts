@@ -24,8 +24,10 @@ function sweep(
     dy = end.y - a.y,
     dz = end.z - a.z
   if (a.y >= roof - 1e-5 && dy <= 0 && end.y <= roof + 1e-5) {
-    const t = a.y > roof + 1e-5 && dy ? clamp((roof - a.y) / dy, 0, 1) : 1
-    // A player already standing on the roof can walk off the edge.
+    // Starting exactly on the roof gives t=0 when descending. Resolving at
+    // t=1 instead would put the feet below the plane and miss the next step.
+    // Level movement still tests its endpoint so a pilot can walk off an edge.
+    const t = dy < 0 ? clamp((roof - a.y) / dy, 0, 1) : 1
     const q = t === 1 ? end : { x: a.x + t * dx, z: a.z + t * dz }
     if (t <= hit.t && inside(b.ring, q)) {
       hit.t = t
