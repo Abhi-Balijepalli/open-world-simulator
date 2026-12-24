@@ -1,0 +1,273 @@
+import * as T from 'three'
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
+
+const { clamp, smoothstep, damp } = T.MathUtils
+type Side = 'L' | 'R'
+
+// Extract just the faces belonging to this arm, preserving UV seams, normals
+// and the source wrist blend. The original model, textures and rig stay live
+// and untouched for the other camera.
+function subset(g: T.BufferGeometry, forearm: number, hand: number, palm: number) {
+  const { position, skinIndex, skinWeight } = g.attributes
+  if (!position || !skinIndex || !skinWeight) return
+  const count = position.count
+  const fore = new Float32Array(count),
+    glove = new Float32Array(count)
+  let active = false
+  for (let i = 0; i < count; i++)
+    for (let j = 0; j < 4; j++) {
+      const joint = skinIndex.getComponent(i, j)
+      const weight = skinWeight.getComponent(i, j)
+      if (!weight) continue
+      if (joint === forearm) fore[i] += weight
+      if (joint === hand || joint === palm) glove[i] += weight
+      if (fore[i] + glove[i] > 0.5) active = true
+    }
+  if (!active) return
+  const mapped = new Uint32Array(count)
+  const vertices: number[] = [],
+    index: number[] = []
+  const remap = (i: number) => {
+    if (!mapped[i]) mapped[i] = vertices.push(i)
+    return mapped[i] - 1
+  }
+  const faces = g.index?.array
+  for (let i = 0; i < (faces?.length ?? count); i += 3) {
+    const a = faces?.[i] ?? i,
+      b = faces?.[i + 1] ?? i + 1,
+      c = faces?.[i + 2] ?? i + 2
+    if (fore[a] + glove[a] + fore[b] + glove[b] + fore[c] + glove[c] < 1.5) continue
+    index.push(remap(a), remap(b), remap(c))
+  }
+  if (!index.length) return
+  const shell = new T.BufferGeometry()
+  for (const key of ['position', 'normal', 'tangent', 'uv', 'uv1', 'color']) {
+    const attr = g.attributes[key]
+    if (!attr) continue
+    const size = attr.itemSize,
+      values = new Float32Array(size * vertices.length)
+    vertices.forEach((v, i) => {
+      for (let j = 0; j < size; j++) values[i * size + j] = attr.getComponent(v, j)
+    })
+    shell.setAttribute(key, new T.BufferAttribute(values, size))
+  }
+  const joints = new Uint16Array(vertices.length * 4),
+    weights = new Float32Array(vertices.length * 4)
+  vertices.forEach((v, i) => {
+    const total = fore[v] + glove[v],
+      t = total ? glove[v] / total : 0
+    joints[4 * i + 1] = 1
+    weights[4 * i] = 1 - t
+    weights[4 * i + 1] = t
+  })
+  shell.setAttribute('skinIndex', new T.BufferAttribute(joints, 4))
+  shell.setAttribute('skinWeight', new T.BufferAttribute(weights, 4))
+  shell.setIndex(index)
+  return shell
+}
+
+// Reframe the supplied bind axes as -Z along the arm, +Y on the back
+// of the hand. In particular this keeps the two thumbs on the inside.
+function cameraFrame(bind: T.Matrix4, back: T.Vector3) {
+  const z = new T.Vector3().setFromMatrixColumn(bind, 1).normalize().negate()
+  const x = new T.Vector3().crossVectors(back, z).normalize()
+  const y = new T.Vector3().crossVectors(z, x)
+  return new T.Matrix4().makeBasis(x, y, z).copyPosition(bind).invert()
+}
+// A camera-local strip reflection keeps the metallic lacquer legible in
+// street shadow without adding a light to the rest of Seattle.
+function helmetFinish(original: T.Material) {
+  if (!(original instanceof T.MeshStandardMaterial)) return original
+  const coat = original.clone()
+  coat.envMapIntensity = 2.4
+  coat.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <opaque_fragment>',
+      `
+      vec3 glance=reflect(-normalize(vViewPosition),normal);
+      float rim=pow(clamp(1.-abs(dot(normal,normalize(vViewPosition))),0.,1.),3.);
+      float panel=pow(max(0.,dot(glance,normalize(vec3(.15,.8,.25)))),16.);
+      float stripe=smoothstep(.92,.99,abs(glance.x))*smoothstep(-.5,.1,glance.y);
+      outgoingLight+=diffuseColor.rgb*(.19+.34*max(0.,normal.y)+.22*rim);
+      outgoingLight+=vec3(.54,.71,1.)*(.25*panel+.18*stripe+.04*rim);
+      #include <opaque_fragment>
+    `,
+    )
+  }
+  return coat
+}
+
+function gauntlet(group: T.Group, source: T.Object3D, side: Side) {
+  const arm = new T.Bone(),
+    wrist = new T.Bone()
+  arm.name = 'Cockpit forearm ' + side
+  wrist.name = 'Cockpit wrist ' + side
+  arm.add(wrist)
+  group.add(arm)
+  let hasSleeve = false,
+    hasHand = false
+  source.traverse((mesh) => {
+    if (!(mesh instanceof T.SkinnedMesh)) return
+    const bones = mesh.skeleton.bones
+    const fore = bones.findIndex((b) => b.name === 'Forearm_' + side)
+    const hand = bones.findIndex((b) => b.name === 'Hand_' + side)
+    const palm = bones.findIndex((b) => b.name === 'Palm_' + side)
+    if (fore < 0 || hand < 0 || palm < 0) return
+    const geometry = subset(mesh.geometry, fore, hand, palm)
+    if (!geometry) return
+    const rest = (i: number) => mesh.skeleton.boneInverses[i].clone().invert()
+    const elbow = rest(fore),
+      knuckle = rest(hand)
+    const back = new T.Vector3().setFromMatrixColumn(rest(palm), 1).negate()
+    const skeleton = new T.Skeleton(
+      [arm, wrist],
+      [cameraFrame(elbow, back), cameraFrame(knuckle, back)],
+    )
+    wrist.position.z = -new T.Vector3()
+      .setFromMatrixPosition(elbow)
+      .distanceTo(new T.Vector3().setFromMatrixPosition(knuckle))
+    const sleeve = new T.SkinnedMesh(geometry, helmetFinish(mesh.material))
+    sleeve.name = mesh.name + ' cockpit ' + side
+    sleeve.bind(skeleton, mesh.bindMatrix)
+    sleeve.frustumCulled = false
+    sleeve.receiveShadow = true
+    group.add(sleeve)
+    const weights = geometry.attributes.skinWeight
+    for (let i = 0; i < weights.count && !(hasSleeve && hasHand); i++) {
+      if (weights.getX(i) > 0.5) hasSleeve = true
+      if (weights.getY(i) > 0.5) hasHand = true
+    }
+  })
+  return { arm, wrist, complete: hasSleeve && hasHand }
+}
+
+function instrument(parent: T.Bone) {
+  const root = new T.Group()
+  root.name = 'WristComputer'
+  root.position.set(0.006, 0.103, -0.186)
+  root.rotation.set(-0.84, 0.28, 0.124, 'YXZ')
+  parent.add(root)
+  const rim = new T.MeshStandardMaterial({ color: 0x48556b, metalness: 0.73, roughness: 0.29 })
+  const seal = new T.MeshStandardMaterial({ color: 0x111923, metalness: 0.33, roughness: 0.44 })
+  const shell = new T.Mesh(new RoundedBoxGeometry(0.121, 0.087, 0.027, 2, 0.009), rim)
+  root.add(shell)
+  const bezel = new T.Mesh(new RoundedBoxGeometry(0.114, 0.081, 0.017, 2, 0.006), seal)
+  bezel.position.z = 0.009
+  root.add(bezel)
+  // A pitched carrier keeps the face above the stepped cuff.
+  const cradle = new T.Mesh(new RoundedBoxGeometry(0.093, 0.073, 0.052, 2, 0.009), seal)
+  cradle.position.set(0, -0.009, -0.032)
+  root.add(cradle)
+  const canvas = document.createElement('canvas')
+  canvas.width = 512
+  canvas.height = 336
+  const ctx = canvas.getContext('2d')!
+  const map = new T.CanvasTexture(canvas)
+  map.colorSpace = T.SRGBColorSpace
+  map.anisotropy = 4
+  const display = new T.Mesh(
+    new T.PlaneGeometry(0.102, 0.067),
+    new T.MeshBasicMaterial({ map, toneMapped: false }),
+  )
+  display.position.z = 0.018
+  root.add(display)
+  let prev = -1
+  const draw = (tool: number, charge: number) => {
+    const percent = clamp(Math.floor(charge), 0, 100),
+      id = tool * 101 + percent
+    if (id === prev) return
+    prev = id
+    const accent = ['#6ee9ff', '#ffc47c', '#81beff'][tool]
+    ctx.fillStyle = '#07152a'
+    ctx.fillRect(0, 0, 512, 336)
+    ctx.fillStyle = accent
+    ctx.font = 'bold 66px monospace'
+    ctx.fillText(['PULSE', 'IMPACT', 'SCAN'][tool], 24, 69)
+    ctx.fillText('0' + (tool + 1), 409, 69)
+    ctx.fillRect(24, 87, 464, 4)
+    ctx.font = 'bold 161px monospace'
+    ctx.fillStyle = '#d5f7ff'
+    ctx.fillText(percent + '%', 23, 238)
+    for (let j = 0; j < 20; j++) {
+      ctx.fillStyle = percent > j * 5 ? accent : '#203248'
+      ctx.fillRect(26 + j * 23, 266, 18, 45)
+    }
+    map.needsUpdate = true
+  }
+  return draw
+}
+
+// A recessed charge indicator on the weapon arm, with a cool perimeter
+// and a brief flash in sync with the hand opening.
+function chargeRing(arm: T.Bone) {
+  const socket = new T.Group()
+  socket.name = 'Power reserve'
+  socket.position.set(0, 0.089, -0.099)
+  socket.rotation.x = -1.24
+  arm.add(socket)
+  const collar = new T.Mesh(
+    new T.CylinderGeometry(0.032, 0.036, 0.019, 32).rotateX(Math.PI / 2),
+    new T.MeshStandardMaterial({ color: 0x34435b, metalness: 0.76, roughness: 0.29 }),
+  )
+  const glass = new T.Mesh(
+    new T.CircleGeometry(0.029, 32),
+    new T.MeshStandardMaterial({ color: 0x071528, metalness: 0.37, roughness: 0.18 }),
+  )
+  glass.position.z = 0.0098
+  const arc = new T.Mesh(
+    new T.RingGeometry(0.019, 0.023, 48, 1, 0.72, Math.PI * 1.56),
+    new T.MeshBasicMaterial({ color: 0x63baff, toneMapped: false }),
+  )
+  arc.position.z = 0.01025
+  socket.add(collar, glass, arc)
+  return (charge: number, shot: number) => {
+    arc.geometry.setDrawRange(0, 6 * Math.ceil(clamp(charge, 0, 100) * 0.48))
+    arc.material.color.setRGB(0.077 + shot, 0.41 + shot * 0.6, 1)
+    glass.material.emissive.setRGB(0.01 + 0.5 * shot, 0.03 + 0.61 * shot, 0.115 + shot)
+  }
+}
+
+/** Construct once from a local bind-pose model. Visibility follows the
+ * camera switch. No file path, texture bytes or pose asset is embedded. */
+export function steelHands(camera: T.PerspectiveCamera, model: T.Object3D) {
+  const group = new T.Group()
+  group.name = 'Cockpit armor'
+  group.visible = false
+  const left = gauntlet(group, model, 'L'),
+    right = gauntlet(group, model, 'R')
+  if (!left.complete || !right.complete)
+    throw new Error('The local suit lacks compatible skinned forearms')
+  const screen = instrument(left.arm),
+    ring = chargeRing(right.arm)
+  camera.add(group)
+  let last = 0,
+    aim = 0
+  function update(elapsed: number, tool: number, charge: number, shot: number, speed: number) {
+    const dt = clamp(elapsed - last, 0, 0.1)
+    last = elapsed
+    const air = smoothstep(speed, 5, 105)
+    const breath = 0.004 * Math.sin(elapsed * 2.18)
+    const width = clamp(camera.aspect / 1.51, 0.55, 1)
+    const fov = Math.tan((camera.fov * Math.PI) / 360) / Math.tan((57 * Math.PI) / 360)
+    aim = damp(aim, shot > 0 ? 1 : 0, shot > 0 ? 34 : 6, dt)
+    left.arm.position.set(-0.288 * width, -0.225 * fov + breath, -0.319 - 0.04 * air)
+    left.arm.rotation.set(0.113 - 0.045 * air, -0.173 * width, -0.18, 'YXZ')
+    left.wrist.rotation.set(-0.097 + 0.047 * air, -0.084, -0.053)
+    right.arm.position.set(
+      (0.349 - 0.055 * aim) * width,
+      (-0.234 + 0.045 * aim) * fov - breath,
+      -0.308 - 0.042 * aim + 0.024 * shot,
+    )
+    right.arm.rotation.set(
+      0.107 + 0.072 * aim - 0.045 * air,
+      (0.231 + 0.046 * aim) * width,
+      0.18 - 0.15 * aim,
+      'YXZ',
+    )
+    right.wrist.rotation.set(0.006 + aim * 0.92 + 0.19 * shot, 0.059 + aim * 0.06, 0.038)
+    screen(tool, charge)
+    ring(charge, shot)
+  }
+  update(0, 0, 100, 0, 0)
+  return { group, update }
+}
