@@ -1,8 +1,8 @@
+import { drawCampus } from './campus'
 import { skyline } from './buildings'
 import { landscape } from './terrain'
-import { nearby } from './streets'
 import * as T from 'three'
-import { random, ground, terrainHeight, land, sites } from './world.ts'
+import { terrainHeight, sites } from './world.ts'
 
 export function part(
   parent: T.Object3D,
@@ -41,121 +41,10 @@ export function pipe(p: T.Object3D, c: number, a: T.Vector3, b: T.Vector3, r: nu
   rod.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), b.clone().sub(a).normalize())
   return rod
 }
-const rand = random(928)
-function batch(
-  scene: T.Scene,
-  geo: T.BufferGeometry,
-  mat: T.Material | T.Material[],
-  count: number,
-) {
-  const m = new T.InstancedMesh(geo, mat, count)
-  m.count = 0
-  const temp = new T.Object3D()
-  scene.add(m)
-  return {
-    m,
-    add(x: number, y: number, z: number, w: number, h: number, d: number, c: number) {
-      temp.position.set(x, y, z)
-      temp.scale.set(w, h, d)
-      temp.updateMatrix()
-      m.setMatrixAt(m.count, temp.matrix)
-      m.setColorAt(m.count, new T.Color(c))
-      return m.count++
-    },
-  }
-}
-function terrain(scene: T.Scene) {
-  landscape(scene)
-  const trees = batch(
-    scene,
-    new T.IcosahedronGeometry(1, 0),
-    new T.MeshLambertMaterial({ flatShading: true }),
-    4500,
-  )
-  for (let i = 0; i < 4500; i++) {
-    const x = rand() * 3200 - 1000,
-      z = rand() * 5000 - 1500
-    if (!land(x, z) || Math.hypot(x, z) < 48 || nearby(x, z, 12).clearance < 3) continue
-    const s = rand() * 5 + 2
-    trees.add(
-      x,
-      terrainHeight(x, z) + s,
-      z,
-      s,
-      s * 1.7,
-      s,
-      [0x284331, 0x3a5436, 0x566834, 0x344833][i % 4],
-    )
-  }
-}
-function needle(scene: T.Scene) {
-  const g = new T.Group()
-  g.position.y = ground
-  scene.add(g)
-  const white = 0xe5dfce,
-    dark = 0x344657
-  const ring = (y: number, top: number, bottom: number, height: number, c = white) =>
-    part(g, new T.CylinderGeometry(top, bottom, height, 48), c, 0, y)
-  ring(76, 4, 5, 152, dark)
-  for (let i = 0; i < 3; i++) {
-    const a = (i * Math.PI * 2) / 3
-    const at = (r: number, y: number, da = 0) =>
-      new T.Vector3(Math.cos(a + da) * r, y, Math.sin(a + da) * r)
-    for (const side of [-1, 1]) {
-      const joint = at(6, 84, 0.23 * side)
-      pipe(g, white, at(16, 0, 0.23 * side), joint, 1.45)
-      pipe(g, white, joint, at(17, 148, 0.24 * side), 1.35)
-      pipe(g, white, at(8, 116, 0.2 * side), at(22, 150, 0.5 * side), 0.65)
-    }
-    pipe(g, white, at(5, 0), at(5, 147), 0.7)
-    const lift = at(5, 66 + 20 * i)
-    box(g, 0xe19832, lift.x, lift.y, lift.z, 3, 6, 3)
-  }
-  ring(1, 23, 24, 2)
-  ring(30, 14, 11, 4)
-  ring(34, 15, 14, 4, dark)
-  ring(37, 15, 17, 2)
-  ring(140, 15, 7, 10)
-  ring(146, 23, 15, 5)
-  ring(150, 19, 20, 4, dark)
-  ring(152, 25, 20, 1)
-  ring(154.5, 21, 20, 4, dark)
-  ring(157, 22, 24, 1)
-  ring(159, 9, 22, 4)
-  ring(162, 6, 9, 2)
-  ring(173, 0.36, 2.4, 22)
-  for (let i = 0; i < 40; i++) {
-    const a = (i * Math.PI) / 20
-    pipe(
-      g,
-      white,
-      new T.Vector3(Math.cos(a) * 20, 152, Math.sin(a) * 20),
-      new T.Vector3(Math.cos(a) * 22, 157, Math.sin(a) * 22),
-      0.15,
-    )
-  }
-}
 export function city(scene: T.Scene, local?: import('./local').Outlines) {
-  terrain(scene)
-  needle(scene)
+  landscape(scene)
+  drawCampus(scene)
   const buildings = skyline(scene, local)
-  const arena = sites[4]
-  part(
-    scene,
-    new T.CylinderGeometry(95, 66, 40, 8),
-    0xadb6b7,
-    arena.x,
-    terrainHeight(arena.x, arena.z) + 20,
-    arena.z,
-  ).scale.z = 0.76
-  part(
-    scene,
-    new T.CylinderGeometry(61, 96, 9, 8),
-    0xdedacb,
-    arena.x,
-    terrainHeight(arena.x, arena.z) + 44,
-    arena.z,
-  ).scale.z = 0.76
   const wheel = sites[3]
   part(
     scene,
@@ -177,7 +66,6 @@ export function city(scene: T.Scene, local?: import('./local').Outlines) {
       0.4,
     ).rotation.x = i * 0.314
   }
-  campus(scene)
   scene.traverse((obj) => {
     if (
       obj instanceof T.Mesh &&
@@ -189,49 +77,6 @@ export function city(scene: T.Scene, local?: import('./local').Outlines) {
     }
   })
   return buildings
-}
-
-// A few low-rise campus forms and the elevated guideway.
-function campus(parent: T.Scene) {
-  const scene = new T.Group()
-  scene.position.y = ground - 12
-  parent.add(scene)
-  const curve = new T.CatmullRomCurve3([
-    new T.Vector3(32, 24, -174),
-    new T.Vector3(81, 24, -60),
-    new T.Vector3(125, 24, 38),
-    new T.Vector3(213, 24, 150),
-    new T.Vector3(225, 24, 340),
-    new T.Vector3(225, 24, 1200),
-  ])
-  part(scene, new T.TubeGeometry(curve, 100, 2.4, 6), 0xd7cab7)
-  for (let i = 0; i < 32; i++) {
-    const { x, z } = curve.getPointAt(i / 32)
-    box(scene, 0xd3cbb9, x, 18, z, 2.8, 12, 3.8)
-  }
-  for (let i = 0; i < 6; i++) {
-    const a = (i * Math.PI) / 3
-    const m = part(
-      scene,
-      new T.SphereGeometry(1, 18, 10),
-      [0xa14336, 0xa8b1bd, 0x9b754e, 0x58618a, 0x964f48, 0x788299][i],
-      63 + 31 * Math.cos(a),
-      14,
-      -101 + 33 * Math.sin(a),
-    )
-    m.scale.set(30, 27 - i, 42)
-    m.rotation.y = -a
-  }
-  for (let j = 0; j < 5; j++) {
-    const points = Array.from(
-      { length: 31 },
-      (_, i) => new T.Vector3(-240 + j * 13, 14 + 49 * Math.sin((Math.PI * i) / 30), 105 + i * 1.7),
-    )
-    part(scene, new T.TubeGeometry(new T.CatmullRomCurve3(points), 36, 1.25, 6), 0xeee8df)
-  }
-  part(scene, new T.CylinderGeometry(55, 55, 1.5, 48), 0xc6b9a2, -259, 13, -149)
-  part(scene, new T.CylinderGeometry(40, 40, 1.8, 48), 0x52848a, -259, 13, -149)
-  part(scene, new T.SphereGeometry(10), 0xc1c8bf, -259, 13, -149)
 }
 
 // Keep canonical instance indices for damage. Draw only nearby instances on
@@ -250,7 +95,12 @@ export function detailLevel(scene: T.Scene) {
     const draw = new T.InstancedMesh(obj.geometry, obj.material, obj.instanceMatrix.count)
     draw.visible = false
     draw.frustumCulled = false
-    batches.push({ source: obj, draw, range: facades ? 2400 : 820, version: -1 })
+    batches.push({
+      source: obj,
+      draw,
+      range: facades ? 2400 : 820,
+      version: -1,
+    })
   })
   for (const { draw } of batches) scene.add(draw)
   const last = new T.Vector3(Infinity, Infinity, Infinity)
