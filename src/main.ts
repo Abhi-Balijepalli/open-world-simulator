@@ -1,9 +1,10 @@
+import { inspection } from './inspection'
 import { flightToggle } from './flightToggle'
 import { pilotWeapons } from './pilotWeapons'
 import { streetParticles } from './streetParticles'
 import { pilotProbe } from './pilotProbe'
 import { renderBackend } from './renderBackend'
-import { trafficCameraDistance } from './urbanTraffic'
+import { trafficCameraDistance, trafficContacts } from './urbanTraffic'
 import { optics } from './optics'
 import { viewpoints, destinations as sites } from './viewpoints'
 import { cityLight } from './cityLight'
@@ -459,6 +460,7 @@ window.onkeydown = (e) => {
     if (first) view()
     controls.orbit = controls.orbit ? 0 : Math.PI
   }
+  if (e.code === 'KeyK') monitor.toggle()
   if (e.code === 'KeyT') {
     climate.selectedIndex = (climate.selectedIndex + 1) % conditions.length
     preferences()
@@ -520,6 +522,13 @@ document.onmousemove = (e) => {
 const key = (s: string) => Number(keys.has(s))
 let last = performance.now(),
   lastChart = -1
+const monitor = inspection(backend.name, canvas, el('device'), panel, particles)
+if (new URLSearchParams(location.search).has('inspect')) {
+  monitor.toggle()
+  starts.selectedIndex = viewpoints.findIndex((view) => view.name === 'Broad Street sidewalk')
+  el('visit').click()
+  sceneryCamera(true)
+}
 function tick(now: number) {
   const dt = clamp((now - last) / 1000, 0, 0.1)
   last = now
@@ -623,6 +632,7 @@ function tick(now: number) {
   weather(elapsed, camera, pref.selectedIndex === 3)
   streetscape(elapsed, camera, pref.selectedIndex)
   particles.update(dt, camera, p, previousYSpeed, wasGrounded)
+  monitor.sample(p, trafficContacts)
   tickCampus(elapsed)
   tickWaterfront(elapsed)
   canopy(elapsed, camera, pref.selectedIndex)

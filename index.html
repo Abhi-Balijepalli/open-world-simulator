@@ -83,6 +83,18 @@
         <div id="meter"></div>
       </section>
     </div>
+    <aside id="inspection" hidden aria-label="Live realism check">
+      <div>Realism check <strong></strong><kbd>K</kbd></div>
+      <dl>
+        <dt>Frames · p95</dt><dd></dd>
+        <dt>Resolution</dt><dd></dd>
+        <dt>Surface · height</dt><dd></dd>
+        <dt>Planted feet</dt><dd></dd>
+        <dt>Rolling tires</dt><dd></dd>
+        <dt>Particles</dt><dd></dd>
+      </dl>
+      <small>Contact gaps show the largest distance from the paving within 70 m.</small>
+    </aside>
     <dialog id="panel">
       <div class="top">
         <h2></h2>
@@ -148,6 +160,8 @@
           </select></label
         >
         <p id="qualityInfo"></p>
+        <button id="inspect" aria-pressed="false"><span>Show realism check</span> <kbd>K</kbd></button>
+        <button id="switchApi">Switch to WebGPU and reload</button>
         <details>
           <summary>Local character file</summary>
           <p>Load your rigged GLB for this session. The file stays on this device.</p>
