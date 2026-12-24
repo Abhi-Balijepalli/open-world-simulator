@@ -1,0 +1,71 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { roadbeds } from '../src/distantStreets.ts'
+import { streetProfiles } from '../src/streetProfiles.ts'
+
+const data = streetProfiles()
+// Read the packed shader input, including its 8-bit count and 24-bit offset.
+function distance(x, z, width) {
+  const column = Math.floor((x - data.x) / data.cell)
+  const row = Math.floor((z - data.z) / data.cell)
+  const code = data.ranges[row * data.side + column]
+  const p = data.profiles
+  let nearest = Infinity
+  for (let j = 0; j < (code & 255); j++) {
+    const i = ((code >>> 8) + j) * 8
+    if (Math.abs(p[i + 5] * 2 - width) > 1e-5) continue
+    const u = x - p[i],
+      v = z - p[i + 1],
+      tx = p[i + 2],
+      tz = p[i + 3]
+    const t = Math.min(p[i + 4], Math.max(0, u * tx + v * tz))
+    nearest = Math.min(nearest, Math.hypot(u - t * tx, v - t * tz))
+  }
+  return nearest
+}
+
+test('street table retains SDOT centerline points and adjoining sidewalks through bin boundaries', () => {
+  for (const road of roadbeds) {
+    const { points, width, name } = road
+    for (const { x, z } of points) {
+      assert.ok(distance(x, z, width) < 0.041, name)
+    }
+    for (let i = 1; i < points.length; i++) {
+      const a = points[i - 1],
+        b = points[i],
+        dx = b.x - a.x,
+        dz = b.z - a.z
+      const span = Math.hypot(dx, dz)
+      // Test both edges independently of the direction of the source line.
+      const reach = width * 0.5 + 3.1
+      for (let s = 0; s < span; s += 7) {
+        for (const side of [-reach, reach]) {
+          const x = a.x + (s * dx - side * dz) / span,
+            z = a.z + (s * dz + side * dx) / span
+          assert.ok(distance(x, z, width) < reach + 0.041, name)
+        }
+      }
+    }
+  }
+})
+
+test('a render cell has a bounded segment search and both lookup textures fit below 3 MiB', () => {
+  const { ranges, profiles, rows, recordsPerRow } = data
+  assert.equal(profiles.length, rows * recordsPerRow * 8)
+  assert.ok(ranges.byteLength + profiles.byteLength < 3 * 1024 * 1024)
+  for (const range of ranges) {
+    assert.ok((range & 255) <= 32)
+    assert.ok(((range >>> 8) + (range & 255)) * 8 <= profiles.length)
+  }
+})
+
+test('crossing setbacks follow cross streets and stay off hairpin bends', () => {
+  const bend = roadbeds.find((r) => r.name === '5TH AVE N' && r.points.length > 90)
+  assert.equal(bend.begin, 0)
+  assert.equal(bend.end, 0)
+  const downtown = roadbeds.find(
+    (r) => r.name === '4TH AVE' && Math.abs(r.points[0].z - 1464.7) < 0.5,
+  )
+  assert.ok(downtown.begin > 7 && downtown.begin < 9)
+  assert.ok(downtown.end > 7 && downtown.end < 9)
+})

@@ -40,21 +40,50 @@ function ink(light: number) {
 function endpoint(p: Point) {
   return Math.round(p.x * 2) * 100000 + Math.round(p.z * 2)
 }
-const widths = new Map<number, number>()
-for (const road of streets) {
-  for (const p of [road.points[0], road.points.at(-1)!]) {
-    const key = endpoint(p)
-    widths.set(key, Math.max(widths.get(key) ?? 0, road.width))
+function junctions() {
+  type Approach = { name: string; half: number; direction: number }
+  const nodes = new Map<number, Approach[]>()
+  for (const road of streets) {
+    if (!modeled.has(road.points[0]) && !surfaceLink(road)) continue
+    const { points, width, name } = road
+    for (const [p, q] of [
+      [points[0], points[1]],
+      [points.at(-1)!, points.at(-2)!],
+    ]) {
+      const group = nodes.get(endpoint(p)) ?? []
+      group.push({ name, half: width / 2, direction: Math.atan2(q.z - p.z, q.x - p.x) })
+      nodes.set(endpoint(p), group)
+    }
+  }
+  return (name: string, p: Point, q: Point) => {
+    const direction = Math.atan2(q.z - p.z, q.x - p.x)
+    // Don't put crossings on bends, name changes or artificial splits.
+    let inset = 0
+    for (const other of nodes.get(endpoint(p)) ?? []) {
+      const sine = Math.abs(Math.sin(other.direction - direction))
+      if (other.name !== name && sine > 0.5) inset = Math.max(inset, other.half / sine + 1.2)
+    }
+    return inset
   }
 }
 
+const inset = junctions()
+export const roadbeds = surfaceLinks.map(({ name, width, points }) => {
+  const begin = inset(name, points[0], points[1])
+  const end = inset(name, points.at(-1)!, points.at(-2)!)
+  const length = points.reduce(
+    (sum, p, i) => sum + (i ? Math.hypot(p.x - points[i - 1].x, p.z - points[i - 1].z) : 0),
+    0,
+  )
+  return { name, width, points, begin, end, length }
+})
 export function paintStreets(c: CanvasRenderingContext2D, g: Region) {
   c.save()
   c.scale(1 / eastScale, 1 / southScale)
   c.rotate(-Math.PI / 6)
   c.lineCap = 'round'
   c.lineJoin = 'round'
-  const links = surfaceLinks.filter(({ points }) =>
+  const links = roadbeds.filter(({ points }) =>
     points.some((p) => {
       const e = (p.x * cos30 + p.z * 0.5) / eastScale,
         s = (p.z * cos30 - p.x * 0.5) / southScale
@@ -84,14 +113,8 @@ export function paintStreets(c: CanvasRenderingContext2D, g: Region) {
   }
   const lamps: Point[] = []
   c.lineCap = 'butt'
-  for (const { points, width } of links) {
-    const a = points[0],
-      b = points.at(-1)!
-    const entry = (widths.get(endpoint(a)) ?? width) * 0.5 + 1.2
-    const exit = (widths.get(endpoint(b)) ?? width) * 0.5 + 1.2
-    let length = 0
-    for (let j = 1; j < points.length; j++)
-      length += Math.hypot(points[j].x - points[j - 1].x, points[j].z - points[j - 1].z)
+  for (const { points, width, begin: entry, end: exit, length } of links) {
+    const a = points[0]
     if (length < entry + exit + 13) continue
     const rand = random(Math.round(a.x * 85873 + a.z * 16383))
     let along = 0
@@ -115,8 +138,8 @@ export function paintStreets(c: CanvasRenderingContext2D, g: Region) {
         lampAt += (width >= 12 ? 27 : 42) + rand() * 8
         side *= -1
       }
-      const start = Math.max(0, entry + 4.5 - along)
-      const end = Math.min(span, length - exit - 4.5 - along)
+      const start = Math.max(0, (entry ? entry + 4.8 : 0) - along)
+      const end = Math.min(span, length - (exit ? exit + 4.8 : 0) - along)
       c.save()
       c.translate(p.x, p.z)
       c.rotate(Math.atan2(q.z - p.z, q.x - p.x))
@@ -136,11 +159,11 @@ export function paintStreets(c: CanvasRenderingContext2D, g: Region) {
       }
       if (width >= 10.4) {
         c.fillStyle = ink(0.68)
-        for (const crossing of [entry + 1.7, length - exit - 1.7]) {
+        for (const crossing of [entry ? entry + 1.65 : -1, exit ? length - exit - 1.65 : -1]) {
           const local = crossing - along
           if (local < 0 || local >= span) continue
           for (let lateral = -width * 0.5 + 0.5; lateral < width * 0.5 - 0.5; lateral += 1.21)
-            c.fillRect(local - 1.21, lateral, 2.42, 0.48)
+            c.fillRect(local - 1.425, lateral, 2.85, 0.51)
         }
       }
       c.restore()

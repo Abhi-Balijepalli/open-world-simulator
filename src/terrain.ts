@@ -1,7 +1,8 @@
+import { streetInk, streetUniforms } from './streetInk'
 import { paintStreets } from './distantStreets'
 import { terrainIndices, terrainStride } from './terrainLod'
 import grassURL from '../assets/materials/leafy_grass_diff_1k.jpg'
-import pavingURL from '../assets/infrastructure/roads/concrete_floor_02_diff_1k.jpg'
+import { concreteTexture } from './streetTextures'
 import { footprints } from './footprints'
 import { skyUniforms } from './climate'
 import * as T from 'three'
@@ -25,7 +26,7 @@ function detailMap(src: string) {
   return t
 }
 const grass = detailMap(grassURL),
-  paving = detailMap(pavingURL)
+  paving = concreteTexture()
 
 function ambientMap(g: Region) {
   const canvas = document.createElement('canvas')
@@ -60,6 +61,7 @@ function streetDetail(mat: T.MeshLambertMaterial, g: Region) {
   const ao = ambientMap(g)
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, {
+      ...streetUniforms,
       grass: { value: grass },
       paving: { value: paving },
       contact: { value: ao },
@@ -76,6 +78,7 @@ function streetDetail(mat: T.MeshLambertMaterial, g: Region) {
     uniform sampler2D grass, paving, contact;
     uniform float quality;
     varying vec3 worldP;
+    ${streetInk}
     ` +
       shader.fragmentShader
         .replace(
@@ -112,7 +115,16 @@ function streetDetail(mat: T.MeshLambertMaterial, g: Region) {
         base=mix(base,soil,closeUp*.72)*mix(grain,.49+blade*4.5,coverage);
       }
       vec3 roadColor=mix(vec3(.9,.95,1.04),vec3(1.,.98,.92),smoothstep(.15,.32,reflectance));
-      diffuseColor.rgb=mix(base,roadColor*reflectance*grain,road)*max(.53,field.r);
+      vec3 surface=mix(base,roadColor*reflectance*grain,road);
+      vec2 dx=dFdx(worldP.xz), dz=dFdy(worldP.xz);
+      float radius=quality<.5?185.:quality<1.5?390.:760.;
+      float detail=1.-smoothstep(radius*.58,radius,distanceToEye);
+      if(detail>.0){
+        vec4 vector=detailStreet(worldP.xz,dx,dz,grain);
+        road=mix(road,vector.a,detail);
+        surface=mix(surface,mix(base,vector.rgb,vector.a),detail);
+      }
+      diffuseColor.rgb=surface*max(.53,field.r);
     `,
         )
         .replace(
@@ -122,6 +134,9 @@ function streetDetail(mat: T.MeshLambertMaterial, g: Region) {
         // evening illumination. Leave the near campus lighting pass intact.
         outgoingLight+=diffuseColor.rgb*vec3(.035,.048,.065)*(.35+.65*road);
         outgoingLight+=vec3(1.,.54,.22)*(1.-field.a)*(.023+diffuseColor.rgb*.66);
+        // Faint grazing sky sheen over the dry road, attenuated near walls.
+        float angle=1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.);
+        outgoingLight+=vec3(.0045,.0058,.008)*pow4(angle)*field.r*detail*road*grain;
         #include <opaque_fragment>
       `,
         )
