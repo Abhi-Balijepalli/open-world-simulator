@@ -144,13 +144,9 @@
           </select></label
         >
         <p id="qualityInfo"></p>
-        <label>Powered armor<select id="character">
-          <option value="original">Kestrel</option>
-          <option value="local" disabled>Local suit</option>
-        </select></label>
         <details>
           <summary>Local character file</summary>
-          <p>Choose a self-contained GLB with the Delta rig. This selection lasts until reload.</p>
+          <p>Load your rigged GLB for this session. The file stays on this device.</p>
           <button id="reloadSuit" hidden>Reload linked GLB</button>
           <input id="characterFile" type="file" aria-label="Local character GLB" accept=".glb" />
         </details>
@@ -189,7 +185,7 @@
       </div>
       <div id="credits">
         <h3>Emerald City</h3>
-        <p>Original flight simulation, armor and procedural scenery • Apache 2.0</p>
+        <p>Original flight simulation and procedural scenery • Apache 2.0</p>
         <div id="characterCredit" hidden>
           <h3>Local suit</h3>
           <p id="characterNotice"></p>

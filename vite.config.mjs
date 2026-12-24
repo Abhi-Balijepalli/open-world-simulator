@@ -4,8 +4,8 @@ import { defineConfig } from 'vite'
 
 // Optional user-supplied character pack. Never part of Vite's import graph,
 // public directory or production output. Serve only to this local game.
-const pack = fileURLToPath(new URL('./.tools/local-suits/steel-man-mock.glb', import.meta.url))
-const route = '/__local/steel-man-mock.glb'
+const pack = fileURLToPath(new URL('./.tools/local-suits/DeltaPilot.glb', import.meta.url))
+const route = '/__local/DeltaPilot.glb'
 export default defineConfig({
   server: {
     fs: { deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/.tools/local-suits/**'] },

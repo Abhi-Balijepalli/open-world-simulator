@@ -1,5 +1,4 @@
 import { trafficCameraDistance } from './urbanTraffic'
-import { lightPilot } from './pilotLighting'
 import { optics } from './optics'
 import { viewpoints, destinations as sites } from './viewpoints'
 import { cityLight } from './cityLight'
@@ -40,7 +39,6 @@ import { clamp, move, spawn, land, grid, terrainHeight, sole } from './world'
 import { city, box, detailLevel } from './scenery'
 import { environment } from './atmosphere'
 import { localSuit } from './localSuit'
-import { armor } from './armor'
 import { chart, compass, track } from './navigation'
 import { damage } from './damage'
 
@@ -79,11 +77,8 @@ const follow = chase(camera)
 const controls = {
   distance: 4.45,
   shake: true,
-  open: false,
-  wear: 1,
   orbit: 0,
   tilt: 0,
-  center: 1.03,
 }
 const sun = new T.DirectionalLight(0xffd2a3, 2.8)
 sun.castShadow = true
@@ -99,15 +94,12 @@ const lighting = daylight(renderer, scene, sun, fill, fog)
 const weather = environment(scene)
 const buildings = city(scene, localLayer?.buildings),
   lod = detailLevel(scene),
-  physics = damage(scene, buildings, sun),
-  suit = armor(camera)
+  physics = damage(scene, buildings, sun)
 const personal = localSuit(camera, scene)
-const helmetArms = camera.getObjectByName('HelmetArms')!
 const reflections = shoreline(renderer, scene)
 const canopy = vegetation(scene, buildings)
 const streetscape = urban(scene)
 const mist = cityLight(scene)
-lightPilot(suit.model, helmetArms)
 const flash = box(camera, new T.MeshBasicMaterial({ color: 0x8bffef }), 0, 0, -45, 0.08, 0.08, 89)
 
 const p = spawn(),
@@ -259,9 +251,6 @@ function playClip() {
   say(name + '  •  ← → orbit  •  N next  •  Move to fly')
 }
 el('playClip').onclick = playClip
-el('character').addEventListener('change', () => {
-  controls.orbit = 0
-})
 function view() {
   exitPreview()
   sceneryCamera(false)
@@ -444,12 +433,15 @@ window.onkeydown = (e) => {
     playClip()
   }
   if (e.code === 'KeyV') view()
+  if ((e.code === 'KeyI' || e.code === 'KeyN') && !personal.active()) {
+    openPage('Settings')
+    return
+  }
   if (e.code === 'KeyI') {
     sceneryCamera(false)
     if (first) view()
     controls.orbit = controls.orbit ? 0 : Math.PI
   }
-  if (e.code === 'KeyO') controls.open = !controls.open
   if (e.code === 'KeyT') {
     climate.selectedIndex = (climate.selectedIndex + 1) % conditions.length
     preferences()
@@ -562,7 +554,7 @@ function tick(now: number) {
     controls.shake && !scenic && !actor?.previewing,
     controls.orbit,
     controls.orbit ? -p.pitch + 0.018 : controls.tilt,
-    controls.orbit ? 0.13 : actor ? 0.75 : controls.center,
+    controls.orbit ? 0.13 : 0.75,
   )
   lod(pref.selectedIndex, camera.position)
   camera.updateMatrixWorld()
@@ -571,31 +563,22 @@ function tick(now: number) {
     boost,
     wet,
     freefall: !!key('KeyG'),
-    rain: 0,
     forward,
     strafe,
     braking,
     hit,
-    wear: controls.wear,
-    open: controls.open,
     crouch: !!key('KeyC'),
   }
   if (actor) {
-    suit.model.visible = helmetArms.visible = false
     actor.animate(elapsed, dt, motion, first || close, tool, charge, shot / 0.21)
     if (scenic) actor.hide()
-  } else {
-    suit(elapsed, first || close, boost && p.speed > 0, tool, shot / 0.21, charge, motion)
-    if (scenic) suit.model.visible = false
   }
   flash.visible = shot > 0.1 && !scenic
   if (flash.visible) {
     const origin =
-      first || close
+      first || close || !actor
         ? new T.Vector3(0.44, -0.26, -1.1)
-        : actor
-          ? camera.worldToLocal(actor.shotPoint.clone())
-          : new T.Vector3(0.6, -1.9, -6.4)
+        : camera.worldToLocal(actor.shotPoint.clone())
     const end = new T.Vector3(0, 0, -170)
     flash.position.lerpVectors(origin, end, 0.5)
     flash.scale.z = origin.distanceTo(end)
@@ -630,7 +613,14 @@ function tick(now: number) {
     chart(p, buildings, target)
     lastChart = elapsed
   }
-  mist(elapsed, camera.position, canvas.height, p)
+  mist(
+    elapsed,
+    camera.position,
+    canvas.height,
+    p,
+    p.grounded ? actor?.feet : undefined,
+    scenic || !actor,
+  )
   renderer.info.reset()
   reflections(camera, pref.selectedIndex, elapsed)
   renderer.render(scene, camera)
@@ -655,7 +645,7 @@ if (import.meta.env.DEV && new URLSearchParams(location.search).has('qa')) {
       say,
       fire,
       get suit() {
-        return personal.active() ?? suit
+        return personal.active()
       },
       personal,
       grid,

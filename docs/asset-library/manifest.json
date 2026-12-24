@@ -17,26 +17,6 @@
   ],
   "assets": [
     {
-      "file": "assets/characters/armor/runtime/nozzle.glb",
-      "name": "Iris nozzle",
-      "category": "Character component",
-      "source": "tools/blender/nozzle.py",
-      "creator": "Emerald City contributors",
-      "license": "Apache-2.0",
-      "originalUrl": "https://github.com/Abhi-Balijepalli/open-world",
-      "requiredAttribution": "Retain the project license and applicable notices.",
-      "fileSizeBytes": 220916,
-      "sha256": "35fd75849e5fee8b3701eb23aade1ef2a6853c8048e1014b5d09072f3b34011a",
-      "polygonCount": 11312,
-      "textureResolution": [
-        128,
-        128
-      ],
-      "collision": "None",
-      "lod": "None",
-      "status": "Loaded on demand"
-    },
-    {
       "file": "assets/environment/belfast_sunset_puresky_2k.hdr",
       "name": "Belfast Sunset (Pure Sky)",
       "category": "Environment",

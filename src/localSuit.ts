@@ -3,7 +3,7 @@ import * as T from 'three'
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { flightMixer, type SuitFrame } from './suitMotion'
 import { steelHands } from './steelHands'
-import { jets } from './armor'
+import { jets } from './thrusters'
 import { sole } from './world'
 
 async function parseSuit(data: ArrayBuffer) {
@@ -117,6 +117,7 @@ function character(camera: T.PerspectiveCamera, asset: GLTF) {
     exhaust.nozzle(origin, 0, 0.86, 0.37)
     return origin
   })
+  const feet = [new T.Vector3(), new T.Vector3()]
   const shotPoint = new T.Vector3()
   let left = false
   const localMatrix = new T.Matrix4()
@@ -135,13 +136,15 @@ function character(camera: T.PerspectiveCamera, asset: GLTF) {
     rig.position.set(p.x, p.y, p.z)
     rig.rotation.set(pose.pitch, -p.yaw, pose.roll, 'YXZ')
     if (first) {
+      if (p.grounded) for (let i = 0; i < 2; i++) markers[i].getWorldPosition(feet[i])
       hands.update(time, tool, charge, shot, p.speed)
       return
     }
     rig.updateMatrixWorld(true)
     localMatrix.copy(rig.matrixWorld).invert()
     boots.forEach((holder, i) => {
-      holder.position.setFromMatrixPosition(markers[i].matrixWorld).applyMatrix4(localMatrix)
+      feet[i].setFromMatrixPosition(markers[i].matrixWorld)
+      holder.position.copy(feet[i]).applyMatrix4(localMatrix)
       holder.rotation.x = pose.cruise * Math.PI * 0.5
     })
     exhaust.burn(time, pose.airPower, pose.sprint)
@@ -149,6 +152,7 @@ function character(camera: T.PerspectiveCamera, asset: GLTF) {
   }
   return {
     model: rig,
+    feet,
     hands: hands.group,
     animate,
     shotPoint,
@@ -175,7 +179,6 @@ function character(camera: T.PerspectiveCamera, asset: GLTF) {
 }
 
 export function localSuit(camera: T.PerspectiveCamera, scene: T.Scene) {
-  const choice = document.querySelector<HTMLSelectElement>('#character')!
   const file = document.querySelector<HTMLInputElement>('#characterFile')!
   const status = document.querySelector<HTMLElement>('#characterStatus')!
   const credit = document.querySelector<HTMLElement>('#characterCredit')!
@@ -183,20 +186,8 @@ export function localSuit(camera: T.PerspectiveCamera, scene: T.Scene) {
   const preview = document.querySelector<HTMLElement>('#clipPreview')!
   const motions = document.querySelector<HTMLSelectElement>('#clips')!
   const reload = document.querySelector<HTMLButtonElement>('#reloadSuit')!
-  const custom = choice.options[1]
   let suit: ReturnType<typeof character> | undefined
-  const active = () => (choice.value === 'local' ? suit : undefined)
-  function change() {
-    preview.hidden = !active()
-    motions.selectedIndex = 0
-    suit?.hide()
-    suit?.reset()
-    try {
-      localStorage.setItem('emerald.suit', choice.value)
-    } catch {}
-  }
-  choice.onchange = change
-  async function install(bytes: Promise<ArrayBuffer>, name: string, select: boolean) {
+  async function install(bytes: Promise<ArrayBuffer>, name: string) {
     status.textContent = 'Loading ' + name + '…'
     file.disabled = reload.disabled = true
     let asset: GLTF | undefined
@@ -215,10 +206,8 @@ export function localSuit(camera: T.PerspectiveCamera, scene: T.Scene) {
       label.textContent = typeof rights === 'string' ? rights : 'Local file • no license metadata'
       credit.hidden = false
       status.textContent = name + ' • ' + asset.animations.length + ' motions • local only'
-      custom.disabled = false
-      custom.text = name.replace(/\.glb$/i, '')
-      if (select) choice.value = 'local'
-      change()
+      preview.hidden = false
+      motions.selectedIndex = 0
       if (previousClip && asset.animations.some((c) => c.name === previousClip)) {
         motions.value = previousClip
         next.play(previousClip)
@@ -233,7 +222,7 @@ export function localSuit(camera: T.PerspectiveCamera, scene: T.Scene) {
   }
   file.onchange = () => {
     const f = file.files?.[0]
-    if (f) void install(f.arrayBuffer(), f.name, true)
+    if (f) void install(f.arrayBuffer(), f.name)
   }
   // Only the local Vite server can offer an automatic pack. A static build
   // accepts a user-selected file for the current session without uploading it.
@@ -241,27 +230,25 @@ export function localSuit(camera: T.PerspectiveCamera, scene: T.Scene) {
   if (
     local &&
     ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname) &&
-    new URLSearchParams(location.search).get('suit') !== 'original'
+    !(import.meta.env.DEV && new URLSearchParams(location.search).has('manual'))
   ) {
-    let selected = true
-    try {
-      selected = localStorage.getItem('emerald.suit') !== 'original'
-    } catch {}
     reload.hidden = false
-    const loadPack = (activate: boolean) =>
+    const loadPack = () =>
       install(
         fetch(local, { cache: 'no-store' }).then((r) => {
-          if (!r.ok) throw new Error('Local suit unavailable')
+          if (!r.ok) throw new Error('Choose your local GLB or retry the link')
           return r.arrayBuffer()
         }),
-        'steel-man-mock.glb',
-        activate,
+        'DeltaPilot.glb',
       )
-    reload.onclick = () => void loadPack(true)
-    void loadPack(selected)
+    reload.onclick = () => void loadPack()
+    void loadPack()
+  } else {
+    status.textContent = 'Choose your GLB to see the suit and gauntlets.'
+    file.closest('details')!.open = true
   }
   return {
-    active,
+    active: () => suit,
     motions,
     reset() {
       motions.selectedIndex = 0

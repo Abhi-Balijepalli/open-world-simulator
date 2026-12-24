@@ -41,18 +41,22 @@ const diffuse = `
 const contact = `
   vec3 pilot=cameraPosition+(vec4(-vViewPosition,0.)*viewMatrix).xyz-pilotPosition;
   if(abs(pilot.y+1.)<3.15 && dot(pilot.xz,pilot.xz)<25. && pilot.y<-.78){
-  float lift=max(0.,-pilot.y-1.03);
-  float softShadow=exp(-dot(pilot.xz,pilot.xz)/(0.195+lift*.49));
-  vec2 along=vec2(dot(pilot.xz,pilotAxis),dot(pilot.xz,vec2(-pilotAxis.y,pilotAxis.x)));
-  vec2 shoe=vec2(abs(along.x)-.163,along.y-.035);
-  float soles=exp(-dot(shoe*vec2(8.1,4.7),shoe*vec2(8.1,4.7)))*(1.-smoothstep(0.,.25,lift));
-  vec2 direction=pilotPosition.xz-closestLamp.xz;
-  float offset=clamp(dot(pilot.xz,direction)/(dot(direction,direction)+.01),0.,.31);
-  vec2 projected=pilot.xz-direction*offset;
-  float lampShadow=exp(-dot(projected,projected)/(.082+offset*.41))*(1.-smoothstep(.09,.35,offset));
-  float inBeam=(1.-smoothstep(8.,17.,length(direction)))*step(0.,closestLamp.y-pilotPosition.y);
-  float occlusion=max(softShadow*.65+soles*.42,inBeam*lampShadow*.66);
-  outgoingLight*=1.-min(.93,occlusion)*(1.-smoothstep(.02,2.95,lift));
+    float lift=max(0.,-pilot.y-1.03);
+    float softShadow=exp(-dot(pilot.xz,pilot.xz)/(.21+lift*.49));
+    float soles=0.;
+    for(int i=0;i<2;i++) {
+      vec3 foot=pilot-boot[i];
+      vec2 shoe=vec2(dot(foot.xz,pilotAxis),dot(foot.xz,vec2(-pilotAxis.y,pilotAxis.x)));
+      shoe*=vec2(8.4,4.9);
+      soles=max(soles,exp(-dot(shoe,shoe))*(1.-smoothstep(.035,.24,-foot.y)));
+    }
+    vec2 direction=pilotPosition.xz-closestLamp.xz;
+    float offset=clamp(dot(pilot.xz,direction)/(dot(direction,direction)+.01),0.,.31);
+    vec2 projected=pilot.xz-direction*offset;
+    float lampShadow=exp(-dot(projected,projected)/(.082+offset*.41))*(1.-smoothstep(.09,.35,offset));
+    float inBeam=(1.-smoothstep(8.,17.,length(direction)))*step(0.,closestLamp.y-pilotPosition.y);
+    float occlusion=max(softShadow*.57+soles*.6,inBeam*lampShadow*.66);
+    outgoingLight*=1.-min(.93,occlusion)*(1.-smoothstep(.02,2.95,lift));
   }
 `
 function lampField(positions: T.Vector3[]) {
@@ -113,7 +117,8 @@ function glow(scene: T.Scene, positions: T.Vector3[]) {
 export function cityLight(scene: T.Scene) {
   const pilotPosition = new T.Vector3(),
     pilotAxis = new T.Vector2(),
-    closestLamp = new T.Vector3()
+    closestLamp = new T.Vector3(),
+    boot = [new T.Vector3(), new T.Vector3()]
   const traffic = headlights(scene)
   const m = scene.getObjectByName('Streetlights')
   const poses: T.Matrix4[] = m?.userData.lampPoses ?? []
@@ -159,9 +164,10 @@ export function cityLight(scene: T.Scene) {
         Object.assign(s.uniforms, {
           pilotPosition: { value: pilotPosition },
           pilotAxis: { value: pilotAxis },
+          boot: { value: boot },
           closestLamp: { value: closestLamp },
         })
-        decl += 'uniform vec3 pilotPosition,closestLamp;uniform vec2 pilotAxis;\n'
+        decl += 'uniform vec3 pilotPosition,closestLamp,boot[2];uniform vec2 pilotAxis;\n'
       }
       if (ground) {
         Object.assign(s.uniforms, {
@@ -197,10 +203,22 @@ export function cityLight(scene: T.Scene) {
         )
     })
   }
-  return (t: number, eye: T.Vector3, pixels: number, pilot: T.Vector3Like & { yaw: number }) => {
+  return (
+    t: number,
+    eye: T.Vector3,
+    pixels: number,
+    pilot: T.Vector3Like & { yaw: number },
+    feet?: T.Vector3[],
+    scenic = false,
+  ) => {
     pilotPosition.copy(pilot)
+    for (let i = 0; i < 2; i++) {
+      if (feet) boot[i].copy(feet[i]).sub(pilotPosition)
+      else boot[i].set(0, 20, 0)
+    }
     pilotAxis.set(Math.cos(pilot.yaw), Math.sin(pilot.yaw))
     closestLamp.copy(nearestLights(lamps, pilotPosition))
+    if (scenic) pilotPosition.y = -10000
     traffic.update(eye, pixels)
     halos.uniforms.screen.value = pixels
     uniforms.hazeTime.value = t
