@@ -46,7 +46,35 @@ function grove(buildings: Building[]) {
     const matrix = new T.Matrix4().makeRotationY(rnd() * Math.PI * 2)
     matrix.scale(new T.Vector3(width, height, width * (0.85 + rnd() * 0.3))).setPosition(x, y, z)
     const plants = gap > 5.7 && rnd() < 0.74
-    result.push({ x, y, z, matrix, color, fir, height, width, plants, gap })
+    result.push({ x, y, z, matrix, color, fir, height, width, plants, gap, deck: false })
+  }
+  // The modeled public lawn on the rebuilt Pier 58 is above the older
+  // lidar returns. Root these new shade trees on the deck, clear of benches.
+  const rnd = random(5805)
+  for (const bearing of [0.14, 0.92, 1.37, 2.18, 2.72, 3.92, 5.21, 5.72]) {
+    const x = -257 + Math.cos(bearing) * 12.6,
+      z = 1593 + Math.sin(bearing) * 12.6,
+      y = 5.845
+    const height = 4.7 + 3.2 * rnd(),
+      width = height * (0.84 + 0.18 * rnd())
+    const matrix = new T.Matrix4()
+      .makeRotationY(bearing)
+      .scale(new T.Vector3(width, height, width))
+      .setPosition(x, y, z)
+    const color = crownTint(false, x, z, 90, rnd())
+    result.push({
+      x,
+      y,
+      z,
+      matrix,
+      color,
+      fir: false,
+      height,
+      width,
+      plants: true,
+      gap: 7,
+      deck: true,
+    })
   }
   return result
 }
@@ -213,7 +241,7 @@ export function vegetation(scene: T.Scene, buildings: Building[] = []) {
     const mid = [130, 220, 350, 480][quality] ** 2
     const far = [800, 1300, 1850, 2500][quality] ** 2
     for (const batch of batches) batch.count = 0
-    for (const { x, y, z, matrix, color, fir, height, width, plants, gap } of stems) {
+    for (const { x, y, z, matrix, color, fir, height, width, plants, gap, deck } of stems) {
       const center = y + height * 0.55
       const dist = (x - pos.x) ** 2 + (center - pos.y) ** 2 + (z - pos.z) ** 2
       if (dist >= far) continue
@@ -225,8 +253,10 @@ export function vegetation(scene: T.Scene, buildings: Building[] = []) {
       if (dist >= mid) continue
       const d = Math.min(gap < 3.1 ? 6 : 11, width * (fir ? 0.64 : 0.82))
       pose.makeScale(d, 1, d).setPosition(x, y + (gap < 3.1 ? 0.185 : 0.047), z)
-      pose.elements[1] = (terrainHeight(x + 0.5, z) - terrainHeight(x - 0.5, z)) * d
-      pose.elements[9] = (terrainHeight(x, z + 0.5) - terrainHeight(x, z - 0.5)) * d
+      if (!deck) {
+        pose.elements[1] = (terrainHeight(x + 0.5, z) - terrainHeight(x - 0.5, z)) * d
+        pose.elements[9] = (terrainHeight(x, z + 0.5) - terrainHeight(x, z - 0.5)) * d
+      }
       shade.setMatrixAt(shade.count++, pose)
       if (plants && dist < near * 2) {
         const scale = Math.min(1.6, width * 0.15)

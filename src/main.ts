@@ -5,6 +5,7 @@ import { shoreline } from './reflections'
 import { vegetation } from './vegetation'
 import { urban } from './urban'
 import { tickCampus } from './campus'
+import { tickWaterfront } from './waterfront'
 import { streetNames, nearby } from './streets'
 import { followStreet, streetTarget } from './navigation'
 import { daylight, conditions } from './climate'
@@ -202,7 +203,34 @@ function say(message: string) {
   el('notice').textContent = message
   noticeUntil = elapsed + 2
 }
+// Scenic flight keeps the same navigation, speeds and collision rules.
+// Change the projection to zoom without moving through an obstacle.
+let scenic = false
+let priorHud = false
+function sceneryCamera(on: boolean) {
+  if (scenic === on) return
+  if (on) priorHud = el('hud').hidden
+  el('hud').hidden = on || priorHud
+  scenic = on
+  camera.zoom = 1
+  camera.visible = !on
+  camera.updateProjectionMatrix()
+}
+function zoomPhoto(stops: number) {
+  camera.zoom = clamp(camera.zoom * 2 ** stops, 0.74, 4)
+  camera.updateProjectionMatrix()
+}
+canvas.addEventListener(
+  'wheel',
+  (e) => {
+    if (!scenic || panel.open || e.ctrlKey || e.metaKey) return
+    e.preventDefault()
+    zoomPhoto(-clamp(e.deltaY, -100, 100) * 0.002)
+  },
+  { passive: false },
+)
 function view() {
+  sceneryCamera(false)
   first = !first
   el('hud').classList.toggle('first', first)
   el('view').querySelector('span')!.textContent = first ? 'Helmet view' : 'Third person'
@@ -217,7 +245,7 @@ function select(i: number) {
 }
 slots.forEach((b, i) => (b.onclick = () => select(i)))
 function fire() {
-  if (shot > 0 || panel.open) return
+  if (shot > 0 || panel.open || scenic) return
   const cost = [9, 38, 0][tool]
   if (charge < cost) {
     say('Recharging')
@@ -365,7 +393,14 @@ window.onkeydown = (e) => {
     preferences()
     say(conditions[climate.selectedIndex].name)
   }
-  if (e.code === 'KeyU') el('hud').hidden = !el('hud').hidden
+  if (e.code === 'KeyY') sceneryCamera(!scenic)
+  if (scenic && (e.code === 'BracketRight' || e.code === 'BracketLeft')) {
+    zoomPhoto(e.code === 'BracketRight' ? 0.25 : -0.25)
+  }
+  if (e.code === 'KeyU') {
+    if (scenic) sceneryCamera(false)
+    else el('hud').hidden = !el('hud').hidden
+  }
   if (e.code === 'KeyR') home()
   if (e.code === 'KeyF') fire()
   if (/^Digit[123]$/.test(e.code)) select(Number(e.code.slice(-1)) - 1)
@@ -450,10 +485,10 @@ function tick(now: number) {
   const close = follow(
     p,
     dt,
-    first,
+    first || scenic,
     physics.cameraDistance,
     controls.distance,
-    controls.shake,
+    controls.shake && !scenic,
     controls.orbit,
     controls.tilt,
     controls.center,
@@ -472,7 +507,8 @@ function tick(now: number) {
     open: controls.open,
     crouch: !!key('KeyC'),
   })
-  flash.visible = shot > 0.1
+  if (scenic) suit.model.visible = false
+  flash.visible = shot > 0.1 && !scenic
   if (flash.visible) {
     const origin = first ? new T.Vector3(0.44, -0.26, -1.1) : new T.Vector3(0.6, -1.9, -6.4)
     const end = new T.Vector3(0, 0, -170)
@@ -484,6 +520,7 @@ function tick(now: number) {
   weather(elapsed, camera, pref.selectedIndex === 3)
   streetscape(elapsed, camera, pref.selectedIndex)
   tickCampus(elapsed)
+  tickWaterfront(elapsed)
   canopy(elapsed, camera, pref.selectedIndex)
   charge = Math.min(100, charge + dt * 5)
   el('energy').textContent = Math.floor(charge) + '%'

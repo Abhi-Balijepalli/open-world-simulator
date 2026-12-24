@@ -234,6 +234,16 @@ def exercise(page: Page, url: str) -> None:
     expect(altitude).to_have_text(str(start))
     print("Boost to Elliott Bay, dive and resurfacing passed", flush=True)
     check_viewpoints(page)
+    key("y")
+    expect(page.locator("#hud")).to_be_hidden()
+    key("]")
+    page.mouse.wheel(0, 70)
+    key("f")
+    key("y")
+    expect(page.locator("#hud")).to_be_visible()
+    expect(page.locator("#energy")).to_have_text("100%")
+    check_world(page)
+    print("Photo mode, zoom and safe return passed", flush=True)
     check_atmosphere(page)
 
 

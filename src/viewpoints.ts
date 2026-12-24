@@ -58,5 +58,11 @@ export const viewpoints = [
   overlook(campus.fountain, -102, -248, 68),
   pose('Downtown skyline', 170, 225, 1250, -0.22, -0.18, 'Columbia Center'),
   pose('Elliott Bay', -1330, 7, 840, -1.35, 0.03, 'Great Wheel'),
-  pose('Sunset over the Sound', -856, 100, 420, 1.46, -0.1),
+  pose('Sunset over the Sound', -856, 100, 420, 2.16, -0.1),
+  pose('North campus skyline', 380, 203.4, -542, 0.412, -0.132),
+  pose('Belltown sunset', 144, 191.3, 467, 2.86, -0.145),
+  pose('Lower Queen Anne', -505, 182.2, -1031, -0.01, -0.12),
+  pose('John Street plaza', -21, terrainHeight(-21, 65) + 14, 65, -0.891, -0.02),
+  pose('Pier 57', -393, 26.3, 1530, -0.36, 0.004, 'Great Wheel'),
+  pose('Union Square', 380, 269.4, 2014, 0.041, -0.102, 'Columbia Center'),
 ]
