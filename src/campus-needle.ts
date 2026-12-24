@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { Fabric, tau, V, polar, enamel, graphite, glass, metal, stone } from './campus-kit.ts'
+import { crown, deckGlass } from './needle-crown.ts'
 import { frame, lifts } from './needle-frame.ts'
 import { campus } from './campus-sites.ts'
 
@@ -82,85 +83,10 @@ export function needle(scene: T.Scene) {
     const a = (tau * i) / 56
     g.beam(enamel, polar(a, 14.05, 31.3), polar(a, 14.94, 35.8), 0.066)
   }
-  // Inverted saucer. Repeated long exposed structural ribs beneath the
-  // Loupe distinguish the rim from the much thinner observation canopy.
-  g.ring(0x303839, 146.71, 7.82, 6.97, 0.82, 'alloy')
-  g.ring(0x595855, 147.6, 10.65, 5.4, 2.2)
-  g.ring(0x434744, 150.1, 16.55, 10.5, 3)
-  g.ring(0xc3c2b9, 151.74, 17.7, 16.55, 0.36)
-  g.ring(0x363e40, 151.99, 16.86, 17.65, 0.23, 'alloy')
-  g.ring(0x32414a, 154.19, 17.48, 17.33, 0.18, 'alloy')
-  g.ring(0x243443, 154.25, 18.3, 16.45, 4.8, 'interior')
-  g.ring(0x696c70, 156.78, 18.65, 18.27, 0.25)
-  for (let i = 0; i < 72; i++) {
-    const a = (tau * i) / 72
-    const p = polar(a, 12.65, 149.37)
-    g.box(0xc5c3b9, p.x, p.y, p.z, 9.74, 0.82, 0.22, 'wash', -a, 0, 0.396)
-    g.beam(metal, polar(a, 16.5, 151.93), polar(a, 18.4, 156.7), 0.061, 'alloy', 0.14)
-    g.beam(0x93948b, polar(a, 17.9, 155.9), polar(a, 21.35, 157.62), 0.113, 'alloy', 0.138)
-  }
-  for (const j of [0, 2, 4, 6, 7]) {
-    const r = 18.3 + 0.43 * j
-    g.place(
-      new T.TorusGeometry(r, j === 7 ? 0.18 : 0.075, 4, 72).rotateX(Math.PI / 2),
-      stone,
-      V(0, 156.56 + j * 0.16, 0),
-    )
-  }
-  g.ring(graphite, 156.97, 19.6, 18.86, 0.18, 'alloy')
-  g.ring(0xc7c7c2, 157.22, 20.4, 19, 0.48)
-  g.ring(0x6c7272, 157.49, 18.96, 19.15, 0.1)
-  g.ring(0x3d5361, 159.26, 16.19, 15.87, 3.65, 'interior')
-  for (let i = 0; i < 48; i++) {
-    const a = (tau * i) / 48
-    g.beam(0x959897, polar(a, 15.96, 157.36), polar(a, 16.28, 161.1), 0.068, 'alloy', 0.11)
-    const pos = polar(a, 18.91, 158.94)
-    // Fine glass guard panel hardware around the outdoor viewing terrace.
-    g.box(0x9fb5b1, pos.x, pos.y + 0.2, pos.z, 0.054, 3.35, 0.041, 'alloy', -a, 0, -0.206)
-    const bracket = polar(a, 18.52, 157.73)
-    g.box(0x333f43, bracket.x, bracket.y, bracket.z, 0.26, 0.5, 0.41, 'alloy', -a)
-    if (i % 2 === 0) {
-      const foot = polar(a + tau / 96, 18.11, 157.76)
-      g.box(0x434f4f, foot.x, foot.y, foot.z, 0.25, 0.46, 1.19, 'alloy', -a - tau / 96)
-      const bench = polar(a + tau / 96, 17.93, 158.03)
-      g.box(0x7b9492, bench.x, bench.y, bench.z, 0.67, 0.11, 1.85, 'alloy', -a - tau / 96)
-    }
-  }
-  for (const y of [157.64, 160.74])
-    g.place(
-      new T.TorusGeometry(18.67 + (y - 157.6) * 0.18, 0.05, 4, 72).rotateX(Math.PI / 2),
-      enamel,
-      V(0, y, 0),
-    )
-  g.ring(0x535959, 160.96, 17.68, 16.87, 0.18, 'alloy')
-  g.ring(enamel, 161.23, 17.41, 17.6, 0.42, 'wash')
-  g.ring(0xf1eee7, 162.56, 6.72, 17.43, 2.29, 'wash')
-  g.ring(0x7f827f, 163.73, 6.96, 7.42, 0.31, 'alloy')
-  g.ring(enamel, 164.5, 5.14, 6.74, 1.69)
-  g.ring(0xdadbd8, 166.03, 7.73, 5, 1.45)
-  g.ring(0x7c8081, 166.77, 7.62, 7.74, 0.14, 'alloy')
-  g.ring(graphite, 167.98, 5.33, 6.07, 2.41, 'interior')
-  g.ring(stone, 169.2, 4.96, 5.63, 0.38)
-  g.ring(metal, 170.08, 2.15, 2.24, 1.53, 'alloy')
-  for (let i = 0; i < 24; i++) {
-    const a = (tau * i) / 24
-    g.beam(metal, polar(a, 6.12, 166.82), polar(a, 5.34, 169.1), 0.079, 'alloy')
-    if (i % 3 === 0) g.beam(0x64696c, polar(a, 3.37, 169), polar(a, 3.37, 170.85), 0.28)
-  }
-  for (let i = 0; i < 3; i++) {
-    const a = (tau * i) / 3
-    for (let j = 0; j < 8; j++) {
-      const y = 170 + j * 1.7,
-        r = 1.32 - j * 0.134
-      g.beam(0xb3a28a, polar(a, r, y), polar(a, r - 0.134, y + 1.7), 0.112, 'alloy')
-      g.beam(metal, polar(a, r, y), polar(a + tau / 3, r - 0.134, y + 1.7), 0.047)
-      g.beam(metal, polar(a, r, y), polar(a + tau / 3, r, y), 0.047)
-    }
-  }
-  g.ring(graphite, 183.66, 0.39, 0.61, 0.33)
-  g.ring(0xff4834, 184.1, 0.22, 0.27, 0.6, 'light')
+  crown(g)
   const root = g.finish()
   needleFinishes(root)
+  deckGlass(root)
   return lifts(root)
 }
 // These two lit finishes are exclusive to the Needle. Keep the nightLighting
@@ -174,8 +100,8 @@ function needleFinishes(root: T.Group) {
       >
     ).material
   const glass = material('interior')
-  glass.envMapIntensity = 1.18
-  glass.roughness = 0.17
+  glass.envMapIntensity = 1.55
+  glass.roughness = 0.12
   glass.metalness = 0.59
   glass.onBeforeCompile = (shader) => {
     const fields = 'varying vec3 needlePosition;\n'
@@ -197,13 +123,13 @@ function needleFinishes(root: T.Group) {
     vec3 p=needlePosition;
     float h=p.y;
     float az=atan(p.z,p.x+1.e-6)/6.2831853;
-    float bandCount=72.;
-    float level=(h-151.85)/4.8;
+    float bandCount=48.;
+    float level=(h-151.84)/4.13;
     if(h<8.){bandCount=60.;level=(h-.95)/5.4;}
     else if(h<40.){bandCount=56.;level=(h-31.45)/4.;}
     else if(h<140.){level=fract(h*.49);bandCount=12.;}
-    else if(h>165.){level=(h-166.775)/2.41;bandCount=24.;}
-    else if(h>157.){level=(h-157.435)/3.65;bandCount=48.;}
+    else if(h>165.){level=(h-167.44)/1.64;bandCount=24.;}
+    else if(h>157.){level=(h-157.61)/3.4;bandCount=48.;}
     float u=az*bandCount;
     vec2 edge=abs(fract(vec2(u,level))-.5);
     float pane=smoothstep(.0,.045,.5-edge.x)*smoothstep(.0,.073,.5-edge.y);
@@ -214,8 +140,17 @@ function needleFinishes(root: T.Group) {
     float facing=clamp(dot(normalize(vNormal),eye),.0,1.);
     float sky=pow(1.-facing,3.);
     float indoor=step(.09,level)*step(level,.89)*pane;
-    float lintel=1.-smoothstep(.013,.05,abs(level-.77));
-    float light=lintel*smoothstep(.05,.29,.5-edge.x)*(.58+.45*bay);
+    float lintel=1.-smoothstep(.003,.022,abs(level-.84));
+    float light=lintel*smoothstep(.04,.1,.5-edge.x)*(.58+.45*bay);
+    // Reflections in the sloped glazing change abruptly at each flat pane.
+    // Derive the reflected sky angle in world space so it moves with flight.
+    vec3 R=inverseTransformDirection(reflect(-eye,normal),viewMatrix);
+    float b=R.y+.008*(bay-.5);
+    float skyLine=smoothstep(-.07,.035,b);
+    float glint=pow(max(0.,dot(R,vec3(-.826,.092,-.556))),8.);
+    vec3 env=mix(vec3(.009,.014,.02),vec3(.087,.126,.164),skyLine);
+    env+=vec3(.34,.121,.036)*glint;
+    env*=.32+.38*sky+.29*bay;
     // Short sight lines into the lobby and through occupied bays.
     float desk=smoothstep(.17,.21,level)*(1.-smoothstep(.29,.31,level));
     float curtain=smoothstep(.14,.28,edge.x)*smoothstep(.7,.84,bay);
@@ -226,7 +161,13 @@ function needleFinishes(root: T.Group) {
     float oa=1.-smoothstep(90.,440.,length(vViewPosition));
     float spill=(.011+recessed+.74*light*smoothstep(.22,.41,bay))*indoor;
     diffuseColor.rgb*=mix(.54,1.22,shade)*(.6+.4*wall);
-    totalEmissiveRadiance*=mix(.039,spill,oa)*mix(1.,.36,sky);
+    float loupe=step(150.,h)*step(h,157.);
+    float gallery=step(157.,h)*step(h,161.2);
+    float slot=step(.09,level)*step(level,.77);
+    float panorama=1.-smoothstep(.12,.33,abs(level-.49));
+    float window=panorama*(.04+.13*bay*bay);
+    totalEmissiveRadiance*=mix(.024,spill,oa)*mix(1.,.36,sky)*(1.-.79*loupe);
+    totalEmissiveRadiance+=pane*(env*(1.-.78*loupe)+gallery*slot*window*vec3(1.,.53,.19));
   `,
       )
   }
@@ -262,9 +203,19 @@ function needleFinishes(root: T.Group) {
     float oxide=.017*sin(p.x*8.+h*.43)+.016*sin(p.z*24.-h*.064);
     float weather=(1.+oxide-.32*weld);
     float beam=steel*occlusion*weather;
-    float wash=.045+.17*exp(-abs(h-9.)*.1)+.12*exp(-abs(h-140.)*.1);
+    float wash=.061+.25*exp(-abs(h-9.)*.1)+.12*exp(-abs(h-140.)*.1);
     wash+=.12*exp(-abs(h-39.)*.15);
-    if(h>151.5){
+    if (h>148.5 && r>9.2){
+      float rim=smoothstep(10.,16.8,r);
+      vec2 rad=p.xz/r;
+      float flange=1.-smoothstep(.36,.79,abs(dot(needleNormal.xz,vec2(-rad.y,rad.x))));
+      // The narrow, light-catching flange faces the ground. The deep web
+      // between two adjacent beams is sheltered from direct illumination.
+      float web=flange+.24*(1.-flange);
+      wash=(.19+.27*rim)*web;
+      beam=(.46+.31*rim)*weather*web;
+    }
+    if(h>160.9){
       // Narrow standing seams across the radial roof panels. The center
       // cap shades the upslope ends of the panels.
       float az=atan(p.z,p.x+1.e-6)*11.4591559;
@@ -272,7 +223,7 @@ function needleFinishes(root: T.Group) {
       float w=max(fwidth(az),.0001);
       float joint=(1.-smoothstep(.006,.006+w,rib))*min(1.,.025/w);
       beam=(.62+.29*smoothstep(6.8,12.,r))*(1.-.33*joint+oxide);
-      wash=.038;
+      wash=.055+1.14*exp(-abs(h-165.72)*1.03);
     }
     diffuseColor.rgb*=beam;
     totalEmissiveRadiance*=wash*beam;
