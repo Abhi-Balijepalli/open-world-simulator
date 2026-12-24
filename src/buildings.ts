@@ -1,5 +1,5 @@
 import * as T from 'three'
-import footprints from '../data/buildings.json' with { type: 'json' }
+import { footprints } from './footprints'
 import { grid, terrainHeight, land, random, sites, inside, type Block } from './world.ts'
 import { facade, roofMaterial } from './facades'
 

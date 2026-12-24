@@ -71,3 +71,15 @@ test('concave courtyards are excluded from collision', () => {
   assert.ok(inside(outline, { x: 0.5, z: 2 }))
   assert.ok(!inside(outline, { x: 2, z: 2 }))
 })
+
+import { footprints as measured } from '../src/footprints.ts'
+test('LiDAR supplements only the matching unknown source heights', () => {
+  assert.equal(measured.length, footprints.length)
+  let filled = 0
+  footprints.forEach(([h], i) => {
+    if (h) assert.equal(measured[i][0], h)
+    else if (measured[i][0] > 0) filled++
+    assert.ok(measured[i][0] >= 0 && measured[i][0] < 400)
+  })
+  assert.equal(filled, 2113)
+})
