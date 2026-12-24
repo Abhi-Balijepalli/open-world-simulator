@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0a1e26"><title>Emerald City • Seattle Flight Simulator</title>
+</head>
+<body>
+<canvas id="world" aria-label="Seattle flight simulator"></canvas>
+<div id="hud">
+  <div class="visor"></div>
+  <header>
+    <div class="identity">
+      <svg viewBox="0 0 52 49" fill="none" stroke="currentColor" stroke-width="3"><path d="M3 36 14 14l5 9M49 36 38 14l-5 9M10 40 26 7l16 33-16-8z"/><path fill="currentColor" stroke="none" d="M26 20 30 30 26 28 22 30zM14 44l12-7 12 7-12-2z"/></svg>
+      <div><h1>EMERALD CITY</h1><small><b></b> SEATTLE, WA</small></div>
+    </div>
+    <div id="heading"><canvas id="compass" width="920" height="112"></canvas><strong id="degree"></strong></div>
+    <nav>
+      <button id="view" title="Switch camera (V)"><i data-lucide="video"></i><span>Third person</span><kbd>V</kbd></button>
+      <button id="settings" title="Settings" aria-label="Settings"><i data-lucide="settings"></i></button>
+      <button id="pause" title="Pause (P)" aria-label="Pause"><i data-lucide="pause"></i></button>
+    </nav>
+  </header>
+  <div id="poi"><div id="pin"></div><span></span></div>
+  <div id="aim"><b></b></div>
+  <div id="instruments"><div><small id="altLabel">ALT</small><strong id="alt"></strong> M</div><div><small>SPD</small><strong id="spd"></strong> KM/H</div></div>
+  <div id="notice" role="status"></div>
+  <section id="radar">
+    <button id="map" title="Open Seattle map (M)" aria-label="Open Seattle map"><canvas width="384" height="384" id="mini"></canvas></button>
+    <div class="location"><i data-lucide="map-pin"></i><span id="district"></span><kbd>M</kbd></div>
+  </section>
+  <div id="hints">
+    <span><kbd>WASD</kbd> Move</span><span><kbd>Space</kbd> Ascend</span><span><kbd>Shift</kbd> Boost</span>
+    <button id="controls"><kbd>H</kbd> Controls</button>
+  </div>
+  <section id="power">
+    <div id="equipment"><span id="toolName">Pulse cannon</span><div id="slots">
+      <button title="Pulse cannon (1)" class="selected"><i data-lucide="crosshair"></i>1</button>
+      <button title="Impact wave (2)"><i data-lucide="waves"></i>2</button>
+      <button title="Survey scanner (3)"><i data-lucide="scan-line"></i>3</button>
+    </div></div>
+    <div id="charge"><i data-lucide="zap"></i> Suit energy <strong id="energy">100%</strong></div>
+    <div id="meter"></div>
+  </section>
+</div>
+<dialog id="panel">
+  <div class="top"><h2></h2><button id="close" aria-label="Close"><i data-lucide="x"></i></button></div>
+  <div id="menu">
+    <button data-page="Controls">Flight controls <kbd>H</kbd></button>
+    <button data-page="City map">City map <kbd>M</kbd></button>
+    <button data-page="Settings">Settings <i data-lucide="settings"></i></button>
+    <button id="return">Return to Seattle Center <i data-lucide="navigation"></i></button>
+    <button id="reset">Restore buildings &amp; restart <i data-lucide="rotate-ccw"></i></button>
+  </div>
+  <div id="help">
+    <p>Click the world to capture your mouse. Aim with the mouse or arrow keys. Press Esc to release.</p>
+    <dl>
+      <dt>Fly forward / back · strafe</dt><dd>W S · A D</dd>
+      <dt>Rise / descend</dt><dd>Space / Ctrl or Q</dd>
+      <dt>Boost</dt><dd>Shift</dd>
+      <dt>Third person / helmet</dt><dd>V</dd>
+      <dt>Pulse · impact wave · scanner</dt><dd>1 · 2 · 3</dd>
+      <dt>Use equipped tool</dt><dd>Click or F</dd>
+      <dt>Map · pause · return home</dt><dd>M · P · R</dd>
+    </dl>
+    <p>Aim at a city block. Three pulses or one impact wave breaks it apart. Scan to check distance and integrity. Landmarks are protected in this build.</p>
+  </div>
+  <div id="prefs">
+    <label>Graphics<select id="quality"><option>Performance</option><option selected>Realistic</option><option>Photorealistic</option></select></label>
+    <p id="qualityInfo"></p>
+    <label>Look sensitivity<input type="range" min="1" max="10" id="sensitivity" value="5"></label>
+    <label>Flight hints<input type="checkbox" id="showHints" checked></label>
+    <p id="device"></p><button id="check">Run 3-second graphics check</button>
+  </div>
+  <div id="atlas"><canvas width="1200" height="1080" id="bigMap"></canvas><p>Approximate Seattle • Select a landmark to track it. North is up.</p><div id="locations"></div></div>
+  <button class="primary" id="resume">Resume flight <i data-lucide="play"></i></button>
+</dialog>
+<script type="module" src="/src/main.ts"></script>
+</body></html>
