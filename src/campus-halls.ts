@@ -1,3 +1,4 @@
+import { atriumRoof, finishExterior } from './campus-roofs.ts'
 import * as T from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { Fabric, V, tau, enamel, glass, graphite, metal, stone, lettering } from './campus-kit.ts'
@@ -88,7 +89,8 @@ export function arena(scene: T.Scene) {
   for (const x of [-41, 41]) g.box(enamel, x, 3.6, 84.6, 17, 0.34, 6)
   g.box(0x234032, 0, 5.33, 84.35, 35, 2.37, 0.26)
   lettering(g.root, 'CLIMATE PLEDGE ARENA', 0, 5.33, 84.5, 31, 2.4)
-  g.finish()
+  atriumRoof(g)
+  finishExterior(g)
 }
 
 // The museum's rolled sheet-metal shells are lofted through changing elliptical

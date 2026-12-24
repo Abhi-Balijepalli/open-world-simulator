@@ -1,3 +1,12 @@
+import {
+  armoryRoof,
+  forecourt,
+  reflectingPools,
+  eastWing,
+  finishExterior,
+  plant,
+  membrane,
+} from './campus-roofs.ts'
 import * as T from 'three'
 import { Fabric, V, tau, enamel, glass, graphite, metal, stone, lettering } from './campus-kit.ts'
 import { campus } from './campus-sites.ts'
@@ -28,47 +37,173 @@ function hall(
   }
 }
 
+// The covered passages face into the pools. The clear-span wall panels
+// terminate in paired pointed ribs above a recessed glazed entrance.
+function passage(
+  g: Fabric,
+  x: number,
+  z: number,
+  side: number,
+  depth: number,
+  top: number,
+  tall: boolean,
+) {
+  const wall = x - side * 0.03
+  g.box(0x355665, x, 3.2, z, 0.16, 5.1, depth - 0.35, 'pane')
+  if (tall) g.box(0x54707b, x, top / 2 + 2.65, z, 0.19, top - 5.9, depth - 0.35, 'pane')
+  const count = Math.round(depth / 3.048)
+  const bay = depth / count
+  const ceiling = tall ? top - 0.55 : 5.94
+  const front = x + side * 1.9
+  g.box(graphite, x + side * 0.8, 5.66, z, 2.2, 0.27, depth)
+  g.box(enamel, x + side * 0.8, 5.91, z, 2.59, 0.3, depth)
+  g.box(enamel, x + side * 0.78, ceiling + 0.11, z, 2.53, 0.34, depth + 0.31)
+  for (let i = 0; i <= count; i++) {
+    const p = z - depth * 0.5 + i * bay
+    g.box(0xd2d2c9, front, ceiling / 2 + 0.3, p, 0.32, ceiling - 0.42, 0.28)
+    g.box(0x70838b, wall + side * 0.24, 3.12, p, 0.21, 5.86, 0.14)
+    if (i === count) continue
+    const apex = p + bay * 0.5
+    for (const s of [-1, 1]) {
+      const a = V(front, ceiling - 2.86, apex + s * bay * 0.5)
+      const b = V(front, ceiling - 1.16, apex + s * bay * 0.36)
+      const c = V(front, ceiling, apex)
+      g.beam(enamel, a, b, 0.14, 'paint', 0.22)
+      g.beam(enamel, b, c, 0.14, 'paint', 0.22)
+    }
+  }
+}
+
 function science(scene: T.Scene) {
   const g = new Fabric(scene, campus.science)
+  // Roof datums from the 2021 King County returns. The Laser Dome is the
+  // high, rectangular southwest hall. Its projection sphere is internal.
   for (const [x, z, w, d, h] of [
-    [-51.5, -42, 33, 48, 9.75],
-    [-67, 8, 26, 52, 15.85],
-    [-69, 52, 48, 36, 9.75],
-    [-31, 41, 32, 31, 9.75],
-    [5, 52, 40, 24, 9.75],
-    [43.5, 16, 37, 68, 15.85],
-    [27.5, -36.5, 31, 37, 9.75],
+    [-51.5, -36.3, 32, 36.6, 15.92],
+    [-64.5, 8.75, 38, 53.5, 10.08],
+    [-29.6, 41.85, 32, 30.5, 15.54],
+    [5.9, 51.5, 39, 22.7, 10.21],
+    [43.4, 15.75, 37, 67.5, 10.15],
+    [29.2, -36.3, 32, 36.6, 16.23],
+    [-52.3, -64.35, 29, 19.45, 5.93],
   ]) {
-    hall(g, x, z, w, d, h)
-    for (let i = 0; i < d / 8 - 1; i++) {
-      g.box(0x696c66, x, h + 0.23, z - d / 2 + 8 + i * 8, w - 1, 0.06, 0.12)
+    hall(g, x, z, w, d, h, 1.524, 0xc2c1b7)
+    membrane(g, x, h + 0.265, z, w, d)
+    for (let k = 0; k < d / 9 - 1; k++)
+      g.box(0x747774, x, h + 0.364, z - d / 2 + 8 + k * 9, w - 1.1, 0.046, 0.1)
+    // Downpipes and a stone plinth under the repeated precast wall panels.
+    for (const k of [-1, 1]) {
+      g.box(0x898d84, x, h * 0.025, z + (k * d) / 2, w + 0.4, 1.85, 0.43)
+      g.box(0x898d84, x + (k * w) / 2, h * 0.025, z, 0.43, 1.85, d)
+      for (const j of [-1, 1])
+        g.box(
+          0xa09f98,
+          x + j * (w / 2 - 0.88),
+          h * 0.5,
+          z + k * (d / 2 + 0.3),
+          0.19,
+          h,
+          0.19,
+          'alloy',
+        )
     }
-    const px = x + 0.23 * w,
-      pz = z + 0.26 * d
-    g.box(stone, px, h + 0.81, pz, 5, 1.38, 4)
-    for (const sx of [-1, 1]) {
-      g.ring(graphite, h + 1.54, 1, 1, 0.2, 'alloy', px + sx * 1.14, pz, 10)
-      g.ring(metal, h + 1.68, 0.32, 0.32, 0.24, 'alloy', px + sx * 1.14, pz, 8)
-    }
-    g.box(0xb9bfb6, x, h + 0.62, pz, 0.38 * w, 0.75, 1.38, 'alloy')
   }
-  g.ring(0xcad0c9, 3, 17, 17, 15, 'paint', 70, -44)
-  g.place(
-    new T.SphereGeometry(16.9, 36, 12, 0, tau, 0, Math.PI / 2).scale(1, 0.54, 1),
-    enamel,
-    V(70, 10.5, -44),
-  )
-  g.box(glass, -12, 3.5, 24, 31, 8.2, 6, 'pane')
+  // Air handlers sit on the lower wings, leaving the three tall roofs clear.
+  for (const [x, y, z, count] of [
+    [-78, 10.08, -11, 2],
+    [-54, 10.08, 27, 1],
+    [48, 10.15, -11, 3],
+    [30, 10.15, 44, 1],
+    [-8, 10.21, 49, 1],
+    [-58, 5.93, -61, 2],
+  ]) {
+    plant(g, x, y + 0.34, z, count)
+    g.box(0xacb1a9, x + 3.7, y + 0.65, z + 2.44, 10, 0.59, 1.57, 'alloy')
+  }
+  eastWing(g)
+  forecourt(g, 5, -64, 80, 20)
+  g.box(0xb5b3aa, -1, 0.9, -62.67, 10, 1.28, 11.33)
+  for (let j = 0; j < 6; j++)
+    g.box(0xb5b3aa, -1, 1.08 + 0.19 * j, -68.72 - j * 0.87, 10, 1.28, 0.91)
+  for (const k of [-1, 1]) {
+    g.box(metal, -1 + k * 4.8, 2.45, -62.63, 0.09, 0.11, 11.35, 'alloy')
+    g.box(metal, -1 + k * 4.8, 3, -70.93, 0.09, 0.11, 5.35, 'alloy', 0, 0.209)
+    for (let j = 0; j < 5; j++)
+      g.box(graphite, -1 + k * 4.8, 1.93, -57.07 - j * 2.8, 0.081, 1.06, 0.081)
+  }
+  passage(g, -35.5, -36.3, 1, 36.6, 15.92, true)
+  passage(g, 13.2, -36.3, -1, 36.6, 16.23, false)
+  passage(g, -45.5, 6, 1, 43, 10.08, false)
+  passage(g, 24.9, 9, -1, 48, 10.15, false)
+  g.box(glass, 5.9, 5.44, 40.05, 38.6, 8.69, 0.32, 'pane')
+  for (let i = 0; i < 26; i++) g.box(enamel, -13.12 + i * 1.522, 5.78, 39.57, 0.16, 9.81, 1.27)
+  g.box(0x747e7d, 6, 5.12, 39, 37.86, 0.3, 2.82)
+  g.box(0xd4d0c3, 5.9, 0.38, 29.81, 37.85, 1.98, 20.61)
+  g.box(0x89887f, 5.9, 1.42, 30.2, 37.22, 0.11, 19.03)
+  g.box(0xbebbae, 5.9, 1.48, 30.3, 36.84, 0.07, 18.44)
+  for (const s of [-1, 1]) {
+    g.box(stone, -11 + s * 22.7, 0.19, -37, 3.81, 2.41, 45.3)
+    g.box(metal, -11 + s * 20.78, 2.34, -37, 0.1, 0.11, 45, 'alloy')
+    for (let j = 0; j < 14; j++)
+      g.box(graphite, -11 + s * 20.78, 1.87, -15 - j * 3.37, 0.076, 0.97, 0.076)
+  }
+  // An arrival pavilion with a glazed band and sheltered double doors.
+  g.box(glass, -12, 3.58, 24, 31, 8.2, 6, 'pane')
   g.box(graphite, -12, 6.9, 20, 34, 0.41, 7)
-  lettering(g.root, 'PACIFIC SCIENCE CENTER', -12, 5.38, 20.96, 24, 2, Math.PI)
+  g.box(0x42545b, -12, 5.49, 20.9, 26.7, 2.3, 0.14)
+  lettering(g.root, 'PACIFIC SCIENCE CENTER', -12, 5.38, 20.78, 24, 2, Math.PI)
+  for (let i = -7; i <= 7; i++) g.box(metal, -12 + i * 2, 2.6, 20.81, 0.1, 3.69, 0.17, 'alloy')
+  for (const s of [-1, 1]) g.box(0x8c9085, -12 + s * 15, 3.52, 18.5, 0.37, 6.51, 0.46)
   // Courtyard reflecting pools, bridges and five open Gothic towers.
   for (const [x, z, w, d] of [
     [-11, -34, 42, 54],
-    [-14, 7, 47, 21],
-    [-44, 1, 12, 32],
+    [-11, 7, 66, 25],
+    [-39, -11.25, 10, 11.3],
+    [17, -11.25, 10, 11.3],
   ]) {
-    g.box(stone, x, -0.31, z, w + 1.48, 2.8, d + 1.48)
-    g.box(0x4f9f9f, x, 1.11, z, w, 0.06, d, 'pane')
+    const surface = z < -14 ? 1.335 : 0.79
+    g.box(0x787f74, x, surface - 1.55, z, w + 1.06, 2.94, d + 1.06)
+    // The shallow pool reflects the environment in the pane batch.
+    g.skin(
+      0x427c83,
+      18,
+      11,
+      (u, v) =>
+        V(
+          x + (u - 0.5) * w,
+          surface + 0.008 * Math.sin(42 * u + 8 * v) * Math.sin(36 * v + u * 15),
+          z + (v - 0.5) * d,
+        ),
+      'pane',
+    )
+    for (const s of [-1, 1]) {
+      g.box(stone, x + w * 0.5 * s, surface + 0.04, z, 0.32, 0.32, d + 0.5)
+      g.box(stone, x, surface + 0.05, z + d * 0.5 * s, w, 0.34, 0.32)
+    }
+  }
+  // Eight radial basins, three in the upper pool and five below.
+  for (const [x, z] of [
+    [-22, -49],
+    [-12, -55],
+    [6, -22],
+    [-36, -0.5],
+    [-30, 12],
+    [-4, 2],
+    [7, 12],
+    [16, 1],
+  ]) {
+    const y = z < -14 ? 1.335 : 0.79
+    g.ring(0xc4beb0, y + 0.46, 0.27, 0.42, 1, 'paint', x, z, 8)
+    g.skin(0xd8d7cb, 32, 3, (u, v) => {
+      const a = -tau * u,
+        r = 0.14 + v * (1.34 + 0.09 * Math.cos(a * 8))
+      return V(
+        x + r * Math.cos(a),
+        y + 0.74 + v * v * (0.35 + 0.12 * Math.cos(a * 8)),
+        z + r * Math.sin(a),
+      )
+    })
+    g.ring(0x5e9499, y + 1.05, 1.13, 1.1, 0.06, 'pane', x, z, 16)
   }
   g.box(enamel, -11, 1.29, -11, 47, 0.36, 3.7)
   g.box(enamel, -16, 1.31, 6, 3.35, 0.39, 36)
@@ -79,7 +214,11 @@ function science(scene: T.Scene) {
     [-25.6, -29],
     [-13.3, -21.7],
   ]) {
-    g.box(enamel, x, 1.33, z, 12.19, 0.42, 12.19)
+    g.box(0xbfbdb2, x, 1.33, z, 12.19, 0.42, 12.19)
+    g.ring(0x7c7970, 1.56, 3.97, 3.97, 0.06, 'paint', x, z, 28)
+    g.ring(0xd2cfc2, 1.6, 3.86, 3.86, 0.047, 'paint', x, z, 28)
+    g.ring(0x858380, 25.53, 0.065, 0.065, 9.91, 'alloy', x, z, 8)
+    g.ring(0xd9d4bc, 20.4, 0.38, 1.04, 0.57, 'paint', x, z, 12)
     for (let j = 0; j < 4; j++) {
       const a = (j * tau) / 4
       const at = (u: number, y: number, r = 5.9) =>
@@ -104,32 +243,47 @@ function science(scene: T.Scene) {
       g.beam(enamel, at(-5.9, 30.5), at(0, 30.5, 0), 0.106)
     }
   }
-  g.finish()
+  finishExterior(g)
+  return reflectingPools(g)
 }
 
 function armory(scene: T.Scene) {
   const g = new Fabric(scene, campus.armory)
   hall(g, 0, 0, 76, 96, 15, 4, 0xd5c2a1)
-  g.box(0xa49b88, 0, 16.1, 0, 61, 2.4, 83)
-  g.box(0xb3afa3, 0, 18.1, 0, 55, 1.6, 72)
-  for (let i = -4; i <= 4; i++) g.box(0xdad9ce, i * 5.8, 19, 0, 0.28, 0.34, 72)
+  armoryRoof(g)
+  forecourt(g, 0, 57.7, 51, 10.2)
+  g.box(0xb9baa9, 0, 8.1, 49.6, 41.9, 17.5, 6.4)
+  for (const x of [-18, -14, -10, 10, 14, 18]) {
+    g.box(0x425f6a, x, 8.2, 52.85, 2.7, 7.8, 0.19, 'pane')
+    for (let i = 0; i < 4; i++) g.box(metal, x, 4.7 + i * 2.3, 52.99, 2.74, 0.1, 0.19)
+  }
   for (const s of [-1, 1]) {
+    g.box(0x777567, s * 38.27, 1.2, 0, 0.54, 4.15, 95)
+    g.box(0xb4ad9e, s * 38.46, 12.5, 0, 0.58, 0.58, 96)
     for (let i = -11; i <= 11; i++) {
       g.box(glass, s * 38.12, 8.3, i * 4 + 2, 0.24, 8.2, 2.4, 'pane')
       g.box(0xaaa492, s * 38.3, 7.2, i * 4 + 2, 0.26, 0.24, 2.4)
     }
     for (const j of [-1, 1]) {
-      hall(g, 34 * s, j * 43, 12, 13, 19.7, 4, 0xd0bfa1)
+      hall(g, 34 * s, j * 43, 12, 13, 16.1, 4, 0xc6bfae)
+      for (const px of [-4, 0, 4]) {
+        g.box(0x455b60, s * 34 + px, 8.84, j * 49.55, 1.61, 8.75, 0.16, 'pane')
+        for (let k = 0; k < 4; k++)
+          g.box(0x958e7e, s * 34 + px, 5.1 + 2.38 * k, j * 49.71, 1.75, 0.18, 0.23)
+      }
+      g.box(0x918974, s * 34, 13.94, j * 49.68, 12.21, 0.53, 0.66)
       for (let i = 0; i < 5; i++)
         g.box(glass, s * (11.5 + 4 * i), 8, j * 48.16, 2.7, 8, 0.29, 'pane')
     }
     hall(g, 0, s * 47, 18, 10, 17.3, 4.5, 0xd0bfa1)
     g.box(glass, 0, 2.5, s * 52.6, 14, 8.5, 1.2, 'pane')
     g.box(graphite, 0, 6, s * 54, 18, 0.5, 5)
-    g.box(0x345464, 0, 10, s * 52.3, 16, 4, 0.35)
-    lettering(g.root, 'ARMORY', 0, 10, s * 52.5, 15, 3.5, s === 1 ? 0 : Math.PI)
+    g.box(0x345464, 0, 10, s * 53.04, 16, 4, 0.35)
+    for (let i = -4; i <= 4; i++)
+      g.box(metal, i * 1.51, 2.86, s * 53.31, 0.096, 5.94, 0.17, 'paint')
+    lettering(g.root, 'ARMORY', 0, 10, s * 53.25, 15, 3.5, s === 1 ? 0 : Math.PI)
   }
-  g.finish()
+  finishExterior(g)
 }
 
 function glasshouse(scene: T.Scene) {
@@ -286,9 +440,13 @@ function fountain(scene: T.Scene) {
 }
 
 export function court(scene: T.Scene) {
-  science(scene)
+  const ripples = science(scene)
   armory(scene)
   glasshouse(scene)
   stages(scene)
-  return fountain(scene)
+  const spray = fountain(scene)
+  return (t: number) => {
+    ripples(t)
+    spray(t)
+  }
 }
