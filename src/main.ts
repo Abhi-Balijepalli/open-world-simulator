@@ -1,3 +1,6 @@
+import { vegetation } from './vegetation'
+import { urban } from './urban'
+import { tickCampus } from './campus'
 import { streetNames, nearby } from './streets'
 import { followStreet, streetTarget } from './navigation'
 import { daylight, conditions } from './climate'
@@ -87,6 +90,8 @@ const buildings = city(scene, localLayer?.buildings),
   lod = detailLevel(scene),
   physics = damage(scene, buildings, sun),
   suit = armor(camera)
+const canopy = vegetation(scene, buildings)
+const streetscape = urban(scene)
 const flash = box(camera, new T.MeshBasicMaterial({ color: 0x8bffef }), 0, 0, -45, 0.08, 0.08, 89)
 
 const p = spawn(),
@@ -447,6 +452,9 @@ function tick(now: number) {
   }
   lighting(elapsed, camera, pref.selectedIndex, climate.selectedIndex, wet)
   weather(elapsed, camera, pref.selectedIndex === 3)
+  streetscape(elapsed, camera, pref.selectedIndex)
+  tickCampus(elapsed)
+  canopy(elapsed, camera, pref.selectedIndex)
   charge = Math.min(100, charge + dt * 5)
   el('energy').textContent = Math.floor(charge) + '%'
   el('meter').style.setProperty('--amount', charge + '%')

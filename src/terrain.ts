@@ -1,3 +1,6 @@
+import grassURL from '../assets/materials/leafy_grass_diff_1k.jpg'
+import pavingURL from '../assets/infrastructure/roads/concrete_floor_02_diff_1k.jpg'
+import { footprints } from './footprints'
 import { skyUniforms } from './climate'
 import * as T from 'three'
 import { cos30, eastScale, grids, southScale, type Region } from './elevation'
@@ -9,6 +12,86 @@ const maps = import.meta.glob<string>('../assets/environment/*.jpg', {
   query: '?url',
 })
 const textures = new T.TextureLoader()
+
+// At walking distance the orthophoto supplies land-cover and color. Ground
+// grain comes from meter-scaled maps instead of stretching individual pixels.
+function detailMap(src: string) {
+  const t = textures.load(src)
+  t.wrapS = t.wrapT = T.RepeatWrapping
+  t.colorSpace = T.SRGBColorSpace
+  t.anisotropy = 4
+  return t
+}
+const grass = detailMap(grassURL),
+  paving = detailMap(pavingURL)
+
+function ambientMap(g: Region) {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 1536
+  const c = canvas.getContext('2d')!
+  c.fillStyle = 'white'
+  c.fillRect(0, 0, 1536, 1536)
+  c.scale(1536 / (g.right - g.x), 1536 / (g.bottom - g.z))
+  c.translate(-g.x, -g.z)
+  c.fillStyle = '#b4b4b4'
+  c.beginPath()
+  for (const [, ring] of footprints) {
+    const east = (ring[0][1] + 122.3493) * 75000,
+      south = (47.6205 - ring[0][0]) * 111200
+    if (east < g.x - 150 || east > g.right + 150 || south < g.z - 150 || south > g.bottom + 150)
+      continue
+    c.moveTo(east, south)
+    for (const [lat, lon] of ring) c.lineTo((lon + 122.3493) * 75000, (47.6205 - lat) * 111200)
+    c.closePath()
+  }
+  c.shadowBlur = g.name === 'city' ? 3 : 8
+  c.shadowColor = '#000b'
+  c.fill()
+  return new T.CanvasTexture(canvas)
+}
+function streetDetail(mat: T.MeshLambertMaterial, g: Region) {
+  const ao = ambientMap(g)
+  mat.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, {
+      grass: { value: grass },
+      paving: { value: paving },
+      contact: { value: ao },
+      quality: skyUniforms.highDetail,
+      wetGround: skyUniforms.downpour,
+    })
+    shader.vertexShader =
+      'varying vec3 worldP;\n' +
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\nworldP=position;',
+      )
+    shader.fragmentShader =
+      `
+    uniform sampler2D grass, paving, contact;
+    uniform float quality,wetGround;
+    varying vec3 worldP;
+    ` +
+      shader.fragmentShader.replace(
+        '#include <map_fragment>',
+        `
+      #include <map_fragment>
+      vec3 landColor=diffuseColor.rgb;
+      float coverage = smoothstep(.004,.042,landColor.g-min(landColor.b,landColor.r)*.98);
+      float distanceToEye=length(cameraPosition-worldP);
+      float closeUp=1.-smoothstep(25.,180.,distanceToEye);
+      if(quality>.5 && closeUp>0.){
+        vec2 st=worldP.xz;
+        vec3 concrete=texture2D(paving,st/3.6).rgb;
+        vec3 blades=texture2D(grass,st/2.).rgb;
+        vec3 dirt=mix(vec3(.17),landColor,.24)*(.19+concrete*2.1);
+        vec3 lawn=mix(vec3(.078,.134,.039),landColor,.26)*(.22+blades*5.1);
+        diffuseColor.rgb=mix(landColor,mix(dirt,lawn,coverage),closeUp*.96);
+      }
+      diffuseColor.rgb *= texture2D(contact,vMapUv).r*(1.-.34*wetGround);
+    `,
+      )
+  }
+}
 
 function material(g: Region) {
   const url = maps['../assets/environment/' + g.name + '.jpg']
@@ -67,6 +150,7 @@ function material(g: Region) {
     ctx.fill('evenodd')
     mat.alphaMap = new T.CanvasTexture(edge)
     mat.alphaTest = 0.5
+    streetDetail(mat, g)
   }
   return mat
 }

@@ -1,3 +1,4 @@
+import { skyUniforms } from './climate'
 import * as T from 'three'
 import { random } from './world.ts'
 
@@ -7,6 +8,13 @@ function tile(width: number, seed: number) {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 768
   const c = canvas.getContext('2d')!
+  const glazing = document.createElement('canvas')
+  glazing.width = glazing.height = 512
+  const mask = glazing.getContext('2d')!
+  mask.scale(512 / width, 512 / width)
+  mask.fillStyle = 'black'
+  mask.fillRect(0, 0, width, width)
+  mask.fillStyle = 'white'
   const rand = random(seed)
   const scale = canvas.width / width
   c.scale(scale, scale)
@@ -19,20 +27,84 @@ function tile(width: number, seed: number) {
     colors.forEach((v, i) => gradient.addColorStop(i / (colors.length - 1), v))
     return gradient
   }
-  function finish() {
+  function finish(style = -1) {
     const map = new T.CanvasTexture(canvas)
     map.colorSpace = T.SRGBColorSpace
     map.wrapS = map.wrapT = T.RepeatWrapping
     map.repeat.set(1 / width, 1 / width)
     map.anisotropy = 4
-    return new T.MeshLambertMaterial({ map })
+    const mat = new T.MeshStandardMaterial({ map, roughness: 0.82, metalness: 0.03 })
+    if (style < 0) return mat
+    const glass = new T.CanvasTexture(glazing)
+    glass.wrapS = glass.wrapT = T.RepeatWrapping
+    glass.anisotropy = 4
+    // A shared mask keeps tint, specularity, rain, and after-dark rooms on
+    // the glass, leaving concrete and brick reveals diffuse.
+    mat.customProgramCacheKey = () => String(style)
+    mat.onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, {
+        glassMask: { value: glass },
+        nightLight: skyUniforms.darkness,
+        wetPane: skyUniforms.downpour,
+        detailTier: skyUniforms.highDetail,
+      })
+      shader.vertexShader =
+        'flat out vec3 lotTone;\n' +
+        shader.vertexShader.replace(
+          '#include <begin_vertex>',
+          '#include <begin_vertex>\nlotTone=color;',
+        )
+      shader.fragmentShader =
+        `
+        uniform sampler2D glassMask;
+        uniform float nightLight,wetPane,detailTier;
+        flat in vec3 lotTone;
+        float roomRandom(vec2 p){
+          vec3 v=fract(vec3(p.xyx)*vec3(.1031,.103,.0973));
+          v += dot(v,v.yzx+33.33);
+          return fract((v.x+v.y)*v.z);
+        }
+      ` +
+        shader.fragmentShader
+          .replace(
+            '#include <roughnessmap_fragment>',
+            `
+        #include <roughnessmap_fragment>
+        float glazing=texture2D(glassMask,vMapUv).r;
+        vec2 cell=floor(vMapUv*vec2(${[10, 4, 8, 6][style]}.0,${style === 1 ? 5 : 4}.0));
+        vec2 paneUV=fract(vMapUv*vec2(${[10, 4, 8, 6][style]}.0,${style === 1 ? 5 : 4}.0));
+        float occ=roomRandom(cell+floor(lotTone.rg*86.));
+        float bright=roomRandom(cell+floor(lotTone.gb*43.));
+        float mullions=smoothstep(0.,.085,min(paneUV.x,1.-paneUV.x));
+        float lit=glazing*smoothstep(.71,.74,occ)*nightLight;
+        float shade = mix(.46,1.,smoothstep(.42,.5,paneUV.y+bright*.41));
+        lit *= shade*mix(.45,1.,smoothstep(.025,.15,paneUV.x))*(.43+dot(diffuseColor.rgb,vec3(.9)));
+        float aa=smoothstep(34.,200.,length(vViewPosition));
+        vec3 windowTint=mix(vec3(1.,.71,.40),vec3(.85,.91,1.),step(.8,bright));
+        totalEmissiveRadiance+=windowTint*(.31+bright*.9)*lit*mix(.72,1.,mullions);
+        diffuseColor.rgb*=mix(1.,.80+.3*bright,glazing);
+        if(detailTier>.5){
+          roughnessFactor=mix(.89-.21*wetPane,.14+.1*bright+.11*aa,glazing);
+          diffuseColor.rgb*=1.-.16*wetPane;
+        }
+      `,
+          )
+          .replace(
+            '#include <metalnessmap_fragment>',
+            `
+        #include <metalnessmap_fragment>
+        metalnessFactor=mix(.01,${style === 0 ? '.65' : '.38'},glazing);
+      `,
+          )
+    }
+    return mat
   }
-  return { fill, ramp, c, rand, finish }
+  return { fill, ramp, c, rand, finish, mask }
 }
 
 // 0 curtain wall, 1 apartments, 2 office, 3 brick masonry.
-export function facade(style: number): T.MeshLambertMaterial {
-  const { fill, ramp, rand, finish } = tile(16, 913 + style * 41)
+export function facade(style: number): T.MeshStandardMaterial {
+  const { fill, ramp, rand, finish, mask } = tile(16, 913 + style * 41)
   const glass = style === 0,
     housing = style === 1,
     office = style === 2
@@ -56,11 +128,12 @@ export function facade(style: number): T.MeshLambertMaterial {
     }
   }
   function pane(x: number, y: number, w: number, h: number) {
-    const warm = rand() < 0.073
+    mask.fillRect(x + 0.027, y + 0.035, w - 0.054, h - 0.07)
+    const warm = rand() < 0.022
     const tint = warm
       ? ['#866345', '#edbf85', '#a77e54']
       : glass
-        ? ['#53748b', '#96b3bf', '#436177', '#344b59']
+        ? ['#527685', '#638696', '#44657a', '#314050']
         : ['#354455', '#697d88', '#3a4a56', '#293642']
     fill('#222f37', x - 0.075, y - 0.075, w + 0.15, h + 0.15)
     fill(ramp(y, h, ...tint), x, y, w, h)
@@ -127,12 +200,12 @@ export function facade(style: number): T.MeshLambertMaterial {
       }
     fill('#ffffff5c', 0, y + floor - 0.09, 16, 0.052)
   }
-  return finish()
+  return finish(style)
 }
 
-export function roofMaterial(): T.MeshLambertMaterial {
-  const { fill, ramp, c, rand, finish } = tile(24, 814)
-  fill('#938e83', 0, 0, 24, 24)
+export function roofMaterial(): T.MeshStandardMaterial {
+  const { fill, rand, finish } = tile(24, 814)
+  fill('#898b8a', 0, 0, 24, 24)
   for (let i = 0; i < 16; i++) {
     fill(i % 3 ? '#ffffff09' : '#00000008', i * 1.5, 0, 1.5, 24)
     fill('#3f403c69', i * 1.5, 0, 0.038, 24)
@@ -141,48 +214,12 @@ export function roofMaterial(): T.MeshLambertMaterial {
   }
   for (let i = 0; i < 4500; i++)
     fill(rand() < 0.5 ? '#ffffff10' : '#0000000f', rand() * 24, rand() * 24, 0.085, 0.08)
-  // Flashed ducts and twin condenser units on raised service pads.
-  for (let i = 0; i < 3; i++) {
-    const x = 9.4 + i * 0.34
-    fill('#35363277', x + 0.1, 8, 0.26, 8)
-    fill('#d8d8d3', x, 8, 0.19, 8)
-    fill('#73716b', x + 0.13, 8, 0.06, 8)
-  }
-  for (const [x, y] of [
-    [7.5, 4],
-    [8.6, 15.7],
-  ]) {
-    fill('#34332e63', x + 0.88, y - 0.52, 5, 3.3)
-    fill('#444743', x - 0.13, y - 0.12, 5.26, 3.3)
-    fill(ramp(y, 3, '#999890', '#c8c5b7', '#dfddd4'), x, y, 5, 3)
-    fill('#646863', x + 0.14, y + 0.15, 4.72, 0.17)
-    for (const offset of [1.32, 3.68]) {
-      c.save()
-      c.translate(x + offset, y + 1.64)
-      for (const [r, color] of [
-        [1.07, '#f4eedf'],
-        [0.99, '#555957'],
-        [0.85, '#2e3333'],
-        [0.24, '#cfcec4'],
-      ] as const) {
-        c.fillStyle = color
-        c.beginPath()
-        c.arc(0, 0, r, 0, 2 * Math.PI)
-        c.fill()
-      }
-      for (let j = 0; j < 18; j++) {
-        c.rotate(Math.PI / 9)
-        fill('#929790', 0.22, 0, 0.74, 0.046)
-      }
-      c.restore()
-    }
-  }
-  for (let i = 0; i < 3; i++) {
-    const y = 7 + i * 3
-    fill('#38363066', 17.2, y - 0.18, 2, 1.8)
-    fill('#ede6d4', 17, y, 2, 1.8)
-    fill(ramp(y, 1.8, '#567585', '#b5c8c6'), 17.1, y + 0.1, 1.8, 1.6)
-    fill('#fffbee', 17.95, y, 0.1, 1.8)
+  // Relief comes from the roof geometry. Avoid repeating a ventilation plant
+  // and shadow pattern across the entire roof.
+  for (let j = 0; j < 48; j++) {
+    const x = rand() * 24,
+      y = rand() * 24
+    fill('#171b1910', x, y, rand() * 2, rand() * 0.5)
   }
   return finish()
 }

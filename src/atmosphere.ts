@@ -84,7 +84,11 @@ function surface(sky: boolean, tex: T.Texture) {
       vec3 waterTint=vec3(.004,.058,.081)*(.42+waves*.91)*(1.-darkness*.92);
       c=mix(waterTint,skyColor(reflection),.06+.66*fresnel);
       c+=vec3(1.,.76,.47)*glint*5.*(1.-storm)*(1.-darkness);
-      c=mix(c,horizon,smoothstep(1100.,18000.,distance(cameraPosition,pos))*.86);
+      float path=length(pos.xz-cameraPosition.xz)/(1.+max(0.,cameraPosition.y-500.)*.0011);
+      c=mix(c,horizon,smoothstep(1100.,18000.,path)*.86);
+      // At flight ceiling match the surrounding orthoimagery instead of
+      // applying sea-level haze to the entire vertical atmosphere.
+      c=mix(c,vec3(.004,.019,.030)*(1.-.9*darkness),smoothstep(1300.,8000.,cameraPosition.y)*.93);
       // Nearest ferry lane and distance astern, in meters.
       float i=clamp(floor((-pos.x-1250.)/190.+.5),0.,6.);
       float x=abs(pos.x+1250.+i*190.);

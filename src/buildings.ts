@@ -1,6 +1,8 @@
+import { details } from './envelope'
 import * as T from 'three'
+import { landmarkFootprint } from './campus-sites'
 import { footprints } from './footprints'
-import { grid, terrainHeight, land, random, sites, inside, type Block } from './world.ts'
+import { grid, terrainHeight, land, random, inside, type Block } from './world.ts'
 import { facade, roofMaterial } from './facades'
 
 type Point = { x: number; z: number }
@@ -44,17 +46,28 @@ export function intersection(b: Building, ray: T.Ray, out: T.Vector3) {
 class Batch {
   positions: number[] = []
   uv: number[] = []
-  faces: number[][] = [[], [], [], [], []]
+  colors: number[] = []
+  faces: number[][] = [[], [], [], [], [], []]
   geometry = new T.BufferGeometry()
-  add(ring: Point[], h: number, style: number, base: number) {
+  originalY!: Float32Array
+  add(ring: Point[], h: number, style: number, base: number, x: number, z: number) {
     const begin = this.positions.length / 3
+    const seed = Math.floor(x * 253447 + z * 12413)
+    const rand = random(seed)
     const top = base + h
+    const roof = 0.52 + rand() * 1.07
+    const tone = 0.48 + rand() * 0.78
+    const wall =
+      style === 0
+        ? [tone * (0.49 + rand() * 0.44), tone * (0.72 + rand() * 0.32), tone]
+        : [tone * 1.01, tone * (0.85 + rand() * 0.21), tone * (0.71 + rand() * 0.5)]
     const bottom = Math.min(base, ...ring.map((p) => terrainHeight(p.x, p.z))) - 2
     const points = ring.map((p) => new T.Vector2(p.x, p.z))
     if (!T.ShapeUtils.isClockWise(points)) points.reverse()
     for (const pt of points) {
       this.positions.push(pt.x, top, pt.y)
       this.uv.push(pt.x, pt.y)
+      this.colors.push(roof, roof, roof * 1.045)
     }
     for (const [a, b, c] of T.ShapeUtils.triangulateShape(points, [])) {
       this.faces[4].push(begin + a, begin + c, begin + b)
@@ -66,25 +79,22 @@ class Batch {
       const w = a.distanceTo(b)
       this.positions.push(a.x, bottom, a.y, b.x, bottom, b.y, b.x, top, b.y, a.x, top, a.y)
       this.uv.push(0, bottom - base, w, bottom - base, w, h, 0, h)
+      for (const shade of [0.56, 0.56, 1, 1])
+        this.colors.push(wall[0] * shade, wall[1] * shade, wall[2] * shade)
       this.faces[style].push(j, j + 1, j + 2, j, j + 2, j + 3)
     }
+    details(this, ring, x, z, base, h, style, seed)
     const end = this.positions.length / 3
     return (hp: number) => {
       const pos = this.geometry.getAttribute('position')
-      for (let i = begin; i < end; i++) pos.setY(i, hp ? this.positions[i * 3 + 1] : -300)
+      for (let i = begin; i < end; i++) pos.setY(i, hp ? this.originalY[i] : -300)
       pos.needsUpdate = true
-      const col = this.geometry.getAttribute('color')
-      for (let i = begin; i < end; i++) col.setXYZ(i, hp / 3, hp / 3, hp / 3)
-      col.needsUpdate = true
     }
   }
   mesh(materials: T.Material[]) {
     const g = this.geometry
     g.setAttribute('position', new T.Float32BufferAttribute(this.positions, 3))
-    g.setAttribute(
-      'color',
-      new T.BufferAttribute(new Float32Array(this.positions.length).fill(1), 3),
-    )
+    g.setAttribute('color', new T.Float32BufferAttribute(this.colors, 3))
     g.setAttribute('uv', new T.Float32BufferAttribute(this.uv, 2))
     let start = 0
     this.faces.forEach((f, i) => {
@@ -93,6 +103,13 @@ class Batch {
     })
     g.setIndex(this.faces.flat())
     g.computeVertexNormals()
+    // A repaired facade only needs its original heights. Release the JS
+    // staging arrays once the indexed typed buffers are ready for upload.
+    const positions = g.getAttribute('position')
+    this.originalY = new Float32Array(positions.count)
+    for (let i = 0; i < positions.count; i++) this.originalY[i] = positions.getY(i)
+    this.positions = []
+    this.colors = []
     this.faces = []
     this.uv = []
     const m = new T.Mesh(g, materials)
@@ -103,7 +120,16 @@ class Batch {
   }
 }
 export function skyline(scene: T.Scene, local?: import('./local').Outlines) {
-  const materials = [0, 1, 2, 3].map(facade).concat(roofMaterial())
+  const materials: T.Material[] = [
+    ...[0, 1, 2, 3].map(facade),
+    roofMaterial(),
+    new T.MeshStandardMaterial({
+      flatShading: true,
+      vertexColors: true,
+      metalness: 0.26,
+      roughness: 0.52,
+    }),
+  ]
   for (const m of materials) m.vertexColors = true
   const batches = new Map<string, Batch>()
   const buildings: Building[] = [],
@@ -116,14 +142,29 @@ export function skyline(scene: T.Scene, local?: import('./local').Outlines) {
       d = Math.max(...zs) - Math.min(...zs)
     const x = Math.min(...xs) + w / 2,
       z = Math.min(...zs) + d / 2
-    if (!land(x, z) || Math.hypot(x, z) < 25 || Math.hypot(x - sites[4].x, z - sites[4].z) < 64)
-      continue
+    if (!land(x, z) || landmarkFootprint(x, z)) continue
     const h = height || ((w * d > 900 ? 3 : 1) + Math.floor(rand() * 3)) * 3.5
-    const style = h > 62 ? (rand() < 0.7 ? 0 : 2) : rand() < 0.42 ? 3 : rand() < 0.6 ? 1 : 2
+    const draw = rand()
+    const style =
+      h > 58
+        ? draw < 0.82
+          ? 0
+          : 2
+        : h > 22
+          ? draw < 0.34
+            ? 0
+            : draw < 0.63
+              ? 2
+              : 1
+          : draw < 0.21
+            ? 3
+            : draw < 0.58
+              ? 1
+              : 2
     const key = [Math.floor(x / 740), Math.floor(z / 740)].join()
     if (!batches.has(key)) batches.set(key, new Batch())
     const base = terrainHeight(x, z)
-    const paint = batches.get(key)!.add(ring, h, style, base)
+    const paint = batches.get(key)!.add(ring, h, style, base, x, z)
     buildings.push({
       x,
       z,
