@@ -4,6 +4,7 @@ import * as T from 'three'
 import { landmarkCollision } from '../src/landmarkCollision.ts'
 import { campus } from '../src/campus-sites.ts'
 import { needle } from '../src/campus-needle.ts'
+import { viewpoints } from '../src/viewpoints.ts'
 import { monorail } from '../src/campus-transit.ts'
 import { move, spawn, sole } from '../src/world.ts'
 import { radius } from '../src/structure.ts'
@@ -158,4 +159,29 @@ test('a nearer building wins a sweep, while an unobstructed path avoids a second
   near(p.vz, 400)
   p.x = -32
   b.collide(p, v(-32, 120, 6), () => assert.fail('unexpected duplicate sweep'))
+})
+
+test('observation deck supports walking against the raked glass and vertical departure', () => {
+  const scene = new T.Scene()
+  needle(scene)
+  const m = landmarkCollision(scene)
+  const p = { ...viewpoints.find((view) => view.name === 'Needle observation deck').player }
+  const step = (forward, up = 0) => {
+    const previous = v(p.x, p.y, p.z)
+    move(p, forward, 0, up, false, 1 / 120)
+    m.collide(p, previous)
+  }
+  step(0)
+  const floor = campus.needle.base + 157.63 + sole
+  near(p.y, floor)
+  for (let i = 0; i < 180; i++) {
+    step(1)
+    near(p.y, floor)
+    assert.equal(p.grounded, true)
+  }
+  assert.ok(Math.hypot(p.x, p.z) > 16.5)
+  assert.ok(Math.hypot(p.x, p.z) < 17.25)
+  for (let i = 0; i < 45; i++) step(0, 1)
+  assert.ok(p.y > floor + 5)
+  assert.equal(p.grounded, false)
 })

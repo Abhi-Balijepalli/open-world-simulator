@@ -184,9 +184,22 @@ export function landmarkCollision(scene: T.Scene) {
     start.copy(previous)
     let notice: string | undefined
     for (let step = 0; step < 3; step++) {
-      const { t, nx, ny, nz, name } = sweep(start, p)
+      const hit = sweep(start, p)
+      const { t, name } = hit
+      let { nx, ny, nz } = hit
       // Query buildings for priority only on an actual landmark strike.
       if (!name || (!step && buildings && t > buildings(previous, p).t)) break
+      // A steep pane can deflect flight, but walking into it on a level
+      // floor must not convert forward thrust into an uncommanded takeoff.
+      if (ny > 0 && ny <= 0.68 && p.vy === 0) {
+        end.set(start.x, start.y - 0.06, start.z)
+        if (p.grounded || sweep(start, end).ny > 0.68) {
+          const horizontal = Math.hypot(nx, nz)
+          nx /= horizontal
+          nz /= horizontal
+          ny = 0
+        }
+      }
       const speed = Math.min(0, p.vx * nx + p.vy * ny + p.vz * nz)
       if (speed < -30) notice = name + ' • Impact'
       start.lerp(end.set(p.x, p.y, p.z), t)

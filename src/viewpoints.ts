@@ -52,7 +52,7 @@ export const viewpoints = [
     -0.08,
   ),
   pose('Broad Street crossing', -121, terrainHeight(-121, 111) + sole, 111, 0, -0.04),
-  pose('Space Needle crown', -91, 170, -136, -0.54, 0.04),
+  pose('Space Needle crown', -48, 195, -66, -0.625, 0.045),
   overlook(campus.museum, 246, 65, 107),
   overlook(campus.arena, -301, -160, 124),
   overlook(campus.fountain, -102, -248, 68),
@@ -65,4 +65,15 @@ export const viewpoints = [
   pose('John Street plaza', -21, terrainHeight(-21, 65) + 14, 65, -0.891, -0.02),
   pose('Pier 57', -393, 26.3, 1530, -0.36, 0.004, 'Great Wheel'),
   pose('Union Square', 380, 269.4, 2014, 0.041, -0.102, 'Columbia Center'),
+  // Between the gallery and the outward-leaning pane, clear of the benches.
+  // The first collision step finds the terrace within the 6 cm support probe.
+  pose(
+    'Needle observation deck',
+    1.015,
+    campus.needle.base + 157.63 + sole + 0.01,
+    15.47,
+    -0.22,
+    -0.14,
+    'Columbia Center',
+  ),
 ]
