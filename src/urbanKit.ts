@@ -14,6 +14,8 @@ const material = new T.MeshStandardMaterial({ vertexColors: true })
 material.onBeforeCompile = (shader) => {
   shader.uniforms.clockSeconds = timer
   shader.uniforms.twilight = skyUniforms.darkness
+  shader.uniforms.urbanSky = skyUniforms.skyMap
+  shader.uniforms.urbanHasSky = skyUniforms.hasSky
   shader.vertexShader =
     'varying vec2 finish;\n' +
     shader.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\nfinish=uv;')
@@ -21,6 +23,8 @@ material.onBeforeCompile = (shader) => {
     `varying vec2 finish;
     uniform float clockSeconds;
     uniform float twilight;
+    uniform sampler2D urbanSky;
+    uniform bool urbanHasSky;
     ` +
     shader.fragmentShader
       .replace(
@@ -32,14 +36,34 @@ material.onBeforeCompile = (shader) => {
       .replace(
         '#include <metalnessmap_fragment>',
         `#include <metalnessmap_fragment>
-      metalnessFactor=(finish.x<.32)?.58:.12;
+      metalnessFactor=finish.y< -2.5?.88:finish.y< -1.5?.37:finish.y<-.5?.54:(finish.x<.32)?.58:.12;
       `,
+      )
+      .replace(
+        '#include <opaque_fragment>',
+        `
+       if(finish.y< -1.5 && finish.y> -2.5){
+        outgoingLight=outgoingLight*vec3(.57,.632,.72)+vec3(.006,.009,.013);
+       }
+       #include <opaque_fragment>`,
       )
       .replace(
         '#include <emissivemap_fragment>',
         `#include <emissivemap_fragment>
        float mode=finish.y;
-       if(mode>2.5){
+       if(mode<-.5){
+        // Environment plate follows the same rotation as the sunset sky.
+        vec3 view=normalize(vViewPosition);
+        vec3 ray=inverseTransformDirection(reflect(-view,normal),viewMatrix);
+        float fresnel=pow(1.-abs(dot(view,normal)),3.);
+        vec2 pano=equirectUv(ray);
+        pano.x=fract(pano.x-.379);
+        vec3 light=urbanHasSky?texture2D(urbanSky,pano).rgb:vec3(.48,.48,.6);
+        float strip=smoothstep(-.08,.12,ray.y);
+        vec3 sky=mix(vec3(.043,.038,.044),min(light,vec3(4.)),strip);
+        float base=mode<-2.5?.133:mode<-1.5?.041:.019;
+        totalEmissiveRadiance+=sky*(base+fresnel*.086);
+       }else if(mode>2.5){
          float elapsed=mod(clockSeconds+(mode>5.5?16.:0.),32.);
          float display=elapsed<13.?5.:elapsed<15.?4.:3.;
          float phase=mode>5.5?mode-3.:mode;
@@ -158,6 +182,8 @@ export function roadPose(p: Frame, lift = 0.15) {
 export class Fleet {
   private transforms: T.Matrix4[] = []
   private instances?: T.InstancedMesh
+  private far?: T.InstancedMesh
+  private cutoffSquared = 0
   private moved = new T.Vector3(Infinity, Infinity, Infinity)
   private detail = -1
   constructor(
@@ -165,6 +191,7 @@ export class Fleet {
     private kit: StreetKit,
     public range = 270,
     private shadows = false,
+    private distant?: StreetKit,
   ) {}
   place(p: Frame, sign: number, lift = 0.15, turn = 0) {
     const m = new T.Matrix4().makeRotationY(heading(p, sign) + turn)
@@ -177,16 +204,28 @@ export class Fleet {
   mount(scene: T.Scene, additional = 0) {
     const count = this.transforms.length + additional
     if (!count) return
-    const m = new T.InstancedMesh(this.kit.build(), material, count)
-    m.name = this.name
-    if (this.name === 'Streetlights') m.userData.lampPoses = this.transforms
-    m.frustumCulled = false
-    m.castShadow = this.shadows
-    m.receiveShadow = true
-    m.count = 0
-    m.instanceMatrix.setUsage(T.DynamicDrawUsage)
-    this.instances = m
-    scene.add(m)
+    const create = (kit: StreetKit) => {
+      const m = new T.InstancedMesh(kit.build(), material, count)
+      m.name = this.name
+      if (this.name === 'Streetlights') m.userData.lampPoses = this.transforms
+      m.frustumCulled = false
+      m.castShadow = this.shadows
+      m.receiveShadow = true
+      m.count = 0
+      m.instanceMatrix.setUsage(T.DynamicDrawUsage)
+      scene.add(m)
+      return m
+    }
+    this.instances = create(this.kit)
+    if (this.distant) this.far = create(this.distant)
+  }
+  private distance(matrix: T.Matrix4) {
+    const a = matrix.elements
+    return (
+      (a[12] - this.moved.x) ** 2 +
+      (a[14] - this.moved.z) ** 2 +
+      (0.65 * (a[13] - this.moved.y)) ** 2
+    )
   }
   refresh(camera: T.Camera, quality: number, force = false) {
     const m = this.instances
@@ -199,21 +238,20 @@ export class Fleet {
     this.detail = quality
     m.count = 0
     const radius = this.range * [0.5, 0.75, 1, 1.45][quality]
+    this.cutoffSquared = [26, 44, 63, 92][quality] ** 2
+    if (this.far) {
+      this.far.count = 0
+      this.far.instanceMatrix.needsUpdate = true
+    }
     for (const pose of this.transforms) {
-      const a = pose.elements
-      if (
-        (a[12] - this.moved.x) ** 2 +
-          (a[14] - this.moved.z) ** 2 +
-          (0.65 * (a[13] - this.moved.y)) ** 2 <
-        radius * radius
-      ) {
-        m.setMatrixAt(m.count++, pose)
-      }
+      const d = this.distance(pose)
+      if (d < radius * radius) this.move(pose, d)
     }
     m.instanceMatrix.needsUpdate = true
   }
-  move(matrix: T.Matrix4) {
-    const m = this.instances
+  move(matrix: T.Matrix4, d?: number) {
+    const m =
+      this.far && (d ?? this.distance(matrix)) > this.cutoffSquared ? this.far : this.instances
     if (m) m.setMatrixAt(m.count++, matrix)
   }
 }

@@ -1,6 +1,5 @@
 import * as T from 'three'
 import { cos30, eastScale, southScale, grids } from './elevation'
-import { skyUniforms } from './climate'
 import { terrainHeight } from './world'
 import { parkingRows, lotEast, stallWidth, type Road } from './urbanNetwork'
 import asphalt from '../assets/infrastructure/roads/asphalt_02_diff_1k.jpg'
@@ -29,7 +28,6 @@ function surface(walk: boolean) {
     side: T.DoubleSide,
   })
   mat.onBeforeCompile = (shader) => {
-    shader.uniforms.rainAmount = skyUniforms.downpour
     shader.vertexShader =
       'attribute vec4 road; varying vec4 indexRoad; varying vec2 st;\n' +
       shader.vertexShader.replace(
@@ -39,27 +37,24 @@ function surface(walk: boolean) {
     shader.fragmentShader =
       `varying vec4 indexRoad;
       varying vec2 st;
-      uniform float rainAmount;
       float band(float x, float w) {
         float delta=max(.0001,fwidth(x)*.56);
         return 1.-smoothstep(w-delta,w+delta,abs(x));
       }
       ` +
-      shader.fragmentShader
-        .replace(
-          '#include <map_fragment>',
-          `#include <map_fragment>
+      shader.fragmentShader.replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>
         float raw = diffuseColor.g;
-        float puddle = smoothstep(.12,.38,texture2D(map,st*.029).g*2.);
-        float wet = rainAmount*(.53+.47*puddle);
+
         float edge=abs(st.x), halfWidth=indexRoad.x;
         float start=st.y-indexRoad.y, finish=indexRoad.z-st.y;
         float dist=min(start,finish);
         vec3 ivory=vec3(.69,.68,.59);
         vec3 amber=vec3(.86,.44,.036);
         ` +
-            (walk
-              ? `
+          (walk
+            ? `
           float joint=band(fract(st.y/1.85+.5)-.5,.008);
           float border=band(edge-.24,.011);
           float kerb=1.-smoothstep(.235,.24,edge);
@@ -81,7 +76,7 @@ function surface(walk: boolean) {
           }
           diffuseColor.rgb=base;
         `
-              : `
+            : `
           float wear=clamp(.25+raw*3.5,.38,.98);
           float tracks=abs(fract(edge/3.35)-.5)*3.35;
           float strip=mix(.88,1.,smoothstep(.03,.55,abs(tracks-.8)));
@@ -104,15 +99,10 @@ function surface(walk: boolean) {
           base=mix(base,ivory,white*wear);
           diffuseColor.rgb=mix(base,amber,center*wear);
         `) +
-            `
-        diffuseColor.rgb*=1.-wet*.59;
+          `
+
       `,
-        )
-        .replace(
-          '#include <roughnessmap_fragment>',
-          `#include <roughnessmap_fragment>
-        roughnessFactor=mix(roughnessFactor,.075,wet);`,
-        )
+      )
   }
   mat.customProgramCacheKey = () => (walk ? 'campus-sidewalk' : 'campus-asphalt')
   return mat

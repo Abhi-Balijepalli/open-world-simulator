@@ -1,0 +1,598 @@
+import * as T from 'three'
+import { terrainHeight } from './world'
+import { dark, Fleet, ivory, steel, StreetKit } from './urbanKit'
+
+type V = [number, number, number]
+const black = 0x111417
+const alloy = 0xb3bcc7
+const glass = 0x243746
+const focal = -1.397,
+  rear = 1.351
+const axle = 0.339
+const radius = 0.385
+const paintID = -1,
+  windowID = -2,
+  chromeID = -3
+const blend = (a: number, b: number, t: number) => a + (b - a) * t
+
+// Each row joins the same landmarks of the next section. Normals remain
+// smooth inside the patch. Separate patches preserve shut lines and creases.
+function skin(rows: V[][], back = false) {
+  const xyz = rows.flat(2),
+    idx: number[] = []
+  const n = rows[0].length
+  for (let r = 0; r < rows.length - 1; r++)
+    for (let i = 0; i < n - 1; i++) {
+      const a = r * n + i,
+        b = a + 1
+      if (back) idx.push(a, a + n, b, b, a + n, b + n)
+      else idx.push(a, b, a + n, b, b + n, a + n)
+    }
+  const g = new T.BufferGeometry()
+  g.setIndex(idx)
+  g.setAttribute('position', new T.Float32BufferAttribute(xyz, 3))
+  g.setAttribute('uv', new T.Float32BufferAttribute(new Float32Array((xyz.length / 3) * 2), 2))
+  g.computeVertexNormals()
+  return g
+}
+function sample(count: number, fn: (t: number) => V) {
+  return Array.from({ length: count + 1 }, (_, i) => fn(i / count))
+}
+function rows(count: number, fn: (t: number) => V[]) {
+  return Array.from({ length: count + 1 }, (_, i) => fn(i / count))
+}
+
+// Beyond the near range preserve matching sill, roof and window outlines.
+// Wheel and light centers are shared so detail switches do not move them.
+function distantCar(color: number, utility: boolean, parked: boolean) {
+  const kit = new StreetKit()
+  const w = utility ? 0.115 : 0,
+    h = utility ? 1.71 : 1.435
+  const sections = (pts: number[][]) => {
+    const shape = pts.map(([z, bottom, top, width, rail]): V[] => [
+      [width, bottom, z],
+      [width, (bottom + top) * 0.5, z],
+      [rail, top, z],
+      [0, top + 0.018, z],
+      [-rail, top, z],
+      [-width, (bottom + top) * 0.5, z],
+      [-width, bottom, z],
+      [width, bottom, z],
+    ])
+    const g = skin(shape)
+    const index = Array.from(g.index!.array),
+      last = (shape.length - 1) * 8
+    for (let i = 1; i < 6; i++) index.push(0, i + 1, i, last, last + i, last + i + 1)
+    g.setIndex(index)
+    g.computeVertexNormals()
+    return g
+  }
+  kit.add(
+    sections([
+      [-2.205, 0.219, 0.714 + w, 0.769, 0.732],
+      [-1.86, 0.212, 0.79 + w, 0.89, 0.828],
+      [-1.14, 0.186, 0.86 + w, 0.916, 0.841],
+      [0.34, 0.183, 0.909 + w, 0.914, 0.852],
+      [1.84, 0.204, 0.96 + w, 0.9, 0.831],
+      [2.18, 0.257, 0.966 + w, 0.779, 0.743],
+    ]),
+    color,
+    0,
+    0,
+    0,
+    1,
+    1,
+    1,
+    0.236,
+    paintID,
+  )
+  kit.add(
+    sections([
+      [-1.17, 0.805 + w, 0.877 + w, 0.817, 0.772],
+      [utility ? -0.58 : -0.31, 0.818 + w, h - 0.056, 0.815, 0.682],
+      [utility ? 1.49 : 0.864, 0.84 + w, h - 0.023, 0.813, 0.685],
+      [utility ? 1.982 : 1.786, 0.91 + w, 1.004 + w, 0.814, 0.756],
+    ]),
+    glass,
+    0,
+    0,
+    0,
+    1,
+    1,
+    1,
+    0.12,
+    windowID,
+  )
+  kit.box(
+    color,
+    0,
+    h - 0.027,
+    utility ? 0.436 : 0.281,
+    1.316,
+    0.051,
+    utility ? 2.09 : 1.16,
+    0.258,
+    paintID,
+  )
+  for (const s of [-1, 1]) {
+    kit.box(black, 0.812 * s, (h + 0.884 + w) / 2, 0.18, 0.032, h - 0.88 - w, 0.096)
+    kit.box(ivory, 0.562 * s, 0.596, -2.207, 0.398, 0.065, 0.028, 0.183, parked ? 0 : 1)
+    kit.box(0xb8281c, 0.561 * s, 0.74, 2.182, 0.397, 0.069, 0.024, 0.21, parked ? 0 : 2)
+  }
+  return kit
+}
+
+// The shell is open at each wheel. A separate, rolled fender follows the
+// actual wheel opening. Sportback and utility variants share axle hardpoints.
+export function automobile(color: number, utility: boolean, parked: boolean) {
+  const c = new StreetKit()
+  const base = utility ? 0.244 : 0.177,
+    roof = utility ? 1.707 : 1.434
+  const front = -2.147,
+    tail = 2.113
+  const gap = utility ? 0.111 : 0
+  const hull = (mesh: T.BufferGeometry, shade = color, rough = 0.218, id = paintID) =>
+    c.add(mesh, shade, 0, 0, 0, 1, 1, 1, rough, id)
+  const width = (z: number) =>
+    0.918 +
+    0.023 * Math.cos(((z + 0.025) * Math.PI) / 1.383) -
+    0.155 * Math.max(0, Math.abs(z) - 1.743) ** 1.64 * 3
+  const waist = (z: number) => 0.898 + 0.041 * z + gap - 0.146 * Math.max(0, -z - 1.46) ** 1.62
+  const edge = (z: number) => waist(z) - 0.021
+  const taper = (z: number) => 0.032 * Math.max(0, Math.abs(z) - 1.4)
+  const shoulder = (z: number) => width(z) - 0.057 - taper(z)
+  function heightArch(z: number) {
+    const distance = Math.min(Math.abs(z - focal), Math.abs(z - rear))
+    return distance < radius ? axle + Math.sqrt(radius ** 2 - distance ** 2) : 0
+  }
+  const stations = [front, -2.116, -2.044, -1.95, -1.865]
+  for (const center of [focal, rear]) {
+    stations.push(center - radius - 0.012)
+    for (let i = 0; i <= 12; i++) stations.push(center - radius * Math.cos((i * Math.PI) / 12))
+    stations.push(center + radius + 0.012)
+    if (center === focal) stations.push(-0.822, -0.492, -0.203, 0.088, 0.32, 0.58, 0.841)
+  }
+  stations.push(1.81, 1.926, 2.011, 2.083, tail)
+  const wheelLine = (z: number) => width(z) + 0.024
+  for (const side of [-1, 1]) {
+    const panel = (z: number): V[] => {
+      const lower = Math.max(heightArch(z), base)
+      const top = edge(z),
+        w = width(z),
+        arch = lower > base
+      const x = (off: number) => side * (w + off)
+      return [
+        [x(arch ? 0.021 : -0.054), lower, z],
+        [x(arch ? 0.022 : -0.017), blend(lower, top, 0.083), z],
+        [x(arch ? 0.019 : -0.009), blend(lower, top, 0.21), z],
+        [x(0.007), blend(lower, top, 0.68), z],
+        [x(0.002), blend(lower, top, 0.874), z],
+        [x(-0.009), blend(lower, top, 0.955), z],
+        [side * shoulder(z), top, z],
+      ]
+    }
+    hull(skin(stations.map(panel), side < 0))
+    // Body roll under the side sill, a dark rocker and separate hub recess.
+    c.box(utility ? dark : color, 0.884 * side, base + 0.024, 0, 0.073, 0.077, 1.918, 0.292)
+    c.box(black, 0.841 * side, base - 0.013, 0, 0.118, 0.052, 1.905)
+    c.box(alloy, 0.925 * side, base + 0.041, 0, 0.009, 0.014, 1.836, 0.21, chromeID)
+    for (const center of [focal, rear]) {
+      const arc = rows(16, (u) => {
+        const a = Math.PI * u
+        const point = (r: number, depth: number): V => {
+          const z = center - r * Math.cos(a)
+          return [side * (wheelLine(z) + depth), axle + r * Math.sin(a), z]
+        }
+        return [
+          point(radius, -0.242),
+          point(radius, 0.001),
+          point(radius + 0.022, 0.004),
+          point(radius + 0.045, -0.009),
+        ]
+      })
+      hull(
+        skin(arc, side < 0),
+        utility ? 0x262931 : color,
+        utility ? 0.58 : 0.256,
+        utility ? 0 : paintID,
+      )
+      c.pole(black, 0.723 * side, axle, center, 0.758, 0.08, 'x')
+    }
+    for (const z of [-0.958, 0.17, 1.19]) {
+      const seam: V[][] = rows(6, (u) => {
+        const pos = z - (z > 1 ? 0.19 : 0.031) * (1 - u)
+        const x = width(pos) + 0.011
+        const y = blend(z > 1 ? 0.687 : base + 0.081, edge(pos) - 0.017, u)
+        return [
+          [side * x, y, pos],
+          [side * x, y, pos + 0.011],
+        ]
+      })
+      hull(skin(seam, side > 0), black, 0.512, 0)
+    }
+    for (const z of [0.005, 0.914]) {
+      const y = waist(z) - 0.126
+      c.oval(dark, (width(z) + 0.009) * side, y, z, 0.016, 0.046, 0.198, 0.44)
+      c.oval(alloy, (width(z) + 0.02) * side, y + 0.005, z, 0.026, 0.022, 0.149, 0.196, chromeID)
+    }
+    c.box(
+      black,
+      0.897 * side,
+      waist(-0.824) + 0.052,
+      -0.824,
+      0.128,
+      0.041,
+      0.071,
+      0.29,
+      0,
+      0,
+      0,
+      side * 0.136,
+    )
+    c.oval(color, 0.979 * side, waist(-0.824) + 0.09, -0.807, 0.234, 0.111, 0.161, 0.24, paintID)
+    c.oval(steel, 0.982 * side, waist(-0.824) + 0.084, -0.747, 0.175, 0.081, 0.046, 0.093, chromeID)
+  }
+  // Hood and boot crowns, including longitudinal press lines above the lamps.
+  const bonnet = (z: number, t: number): V => [
+    t * shoulder(z),
+    edge(z) + (0.051 + 0.017 * Math.exp(-100 * (Math.abs(t) - 0.73) ** 2)) * (1 - t * t),
+    z,
+  ]
+  hull(
+    skin(
+      stations.map((z) => sample(12, (t) => bonnet(z, 2 * t - 1))),
+      true,
+    ),
+  )
+  for (const sign of [-1, 1]) {
+    const z = sign < 0 ? front : tail
+    const face = (x: number, h: number, lift = 0): V => [
+      shoulder(z) * x,
+      blend(base, edge(z) + 0.051 * (1 - x * x), h),
+      z + sign * (0.094 * (1 - x * x) + lift),
+    ]
+    hull(
+      skin(
+        rows(5, (u) => sample(12, (v) => face(2 * v - 1, u))),
+        sign < 0,
+      ),
+    )
+    // Join the rolled edge of the grille to the press line and fill
+    // the narrow corner between each lamp and the wheel arch.
+    hull(
+      skin(
+        [sample(12, (t) => bonnet(z, 2 * t - 1)), sample(12, (t) => face(2 * t - 1, 1))],
+        sign > 0,
+      ),
+    )
+    for (const side of [-1, 1]) {
+      const half = shoulder(z),
+        widthAt = width(z),
+        top = edge(z)
+      const arc = [
+        [widthAt - 0.054, base],
+        [widthAt - 0.017, blend(base, top, 0.083)],
+        [widthAt - 0.009, blend(base, top, 0.21)],
+        [widthAt + 0.007, blend(base, top, 0.68)],
+        [widthAt + 0.002, blend(base, top, 0.874)],
+        [widthAt - 0.009, blend(base, top, 0.955)],
+        [half, top],
+      ]
+      hull(
+        skin(
+          arc.map(([x, y]): V[] => [
+            [half * side, y, z],
+            [x * side, y, z],
+          ]),
+          sign !== side,
+        ),
+      )
+      const tipZ = sign === 1 ? 2.096 : -2.131
+      const tint = sign === 1 ? 0x981818 : 0xdabca3
+      c.box(
+        tint,
+        0.784 * side,
+        blend(base, top, 0.748),
+        tipZ,
+        0.205,
+        0.073,
+        0.055,
+        0.173,
+        parked ? 0 : 2,
+        0,
+        side * sign * 0.67,
+      )
+    }
+    const feature = (
+      left: number,
+      right: number,
+      low: number,
+      high: number,
+      mat: number,
+      shine: number,
+      mode: number,
+      depth: number,
+    ) => {
+      hull(
+        skin(
+          rows(1, (h) =>
+            sample(10, (t) => face(blend(left, right, t), blend(low, high, h), depth)),
+          ),
+          sign < 0,
+        ),
+        mat,
+        shine,
+        mode,
+      )
+    }
+    feature(-1, 1, 0.009, 0.166, black, 0.57, 0, 0.007)
+    feature(-0.86, 0.86, 0.112, 0.144, alloy, 0.24, chromeID, 0.014)
+    if (sign === -1) {
+      feature(-0.691, 0.691, 0.146, utility ? 0.62 : 0.429, black, 0.41, 0, 0.012)
+      for (let j = 0; j < (utility ? 5 : 3); j++)
+        feature(-0.611, 0.611, 0.18 + 0.07 * j, 0.195 + 0.07 * j, steel, 0.25, chromeID, 0.019)
+      if (!utility) feature(-0.86, 0.86, 0.71, 0.745, ivory, 0.182, parked ? 0 : 1, 0.009)
+    } else {
+      feature(-0.924, 0.924, 0.677, 0.82, 0x35141c, 0.22, 0, 0.009)
+      feature(-0.96, 0.96, 0.76, 0.798, 0xad1716, 0.18, parked ? 0 : 2, 0.016)
+      feature(-0.32, 0.32, 0.328, 0.611, black, 0.28, 0, 0.005)
+    }
+    for (const side of [-1, 1]) {
+      const start = side < 0 ? -0.996 : 0.496,
+        end = side < 0 ? -0.496 : 0.996
+      feature(start, end, 0.656, 0.838, black, 0.229, 0, 0.019)
+      const tint = sign < 0 ? 0xf1faff : 0xb91b18
+      for (const y of [0.694, 0.781])
+        feature(start, end, y, y + 0.041, tint, 0.14, parked ? 0 : sign < 0 ? 1 : 2, 0.028)
+      if (sign < 0) {
+        // The projector and the running-light sprite in headlights.ts
+        // are concentric at driver eye level.
+        c.oval(0xe8f3ff, 0.593 * side, 0.606, -2.214, 0.152, 0.062, 0.032, 0.154, parked ? 0 : 1)
+        feature(start + 0.011, end - 0.018, 0.23, 0.54, dark, 0.46, 0, 0.013)
+        const q = face(side * 0.789, 0.419, 0.042)
+        c.oval(0xffebb9, ...q, 0.085, 0.089, 0.03, 0.23, parked ? 0 : 1)
+      } else {
+        const q = face(side * 0.667, 0.087, 0.017)
+        c.oval(steel, ...q, 0.207, 0.071, 0.053, 0.21, chromeID)
+        c.oval(black, q[0], q[1], q[2] + 0.022, 0.169, 0.049, 0.041, 0.41)
+      }
+    }
+    const numberPlate = face(0, sign === 1 ? 0.46 : 0.273, 0.035)
+    c.box(ivory, ...numberPlate, 0.334, 0.153, 0.012, 0.41)
+    const [x, y, depth] = numberPlate
+    c.box(0x385677, x, y + 0.044, depth + 0.009 * sign, 0.302, 0.014, 0.006)
+    // Procedural plate glyphs, all fabricated for these vehicle models.
+    for (let k = 0; k < 6; k++) {
+      const glyph = [0x79, 0x39, 0x06, 0x5b, 0x6d, 0x66][k]
+      const px = x + sign * (k - 2.5) * 0.043
+      for (let i = 0; i < 7; i++) {
+        if (!(glyph & (1 << i))) continue
+        const dx = [0, 1, 1, 0, -1, -1, 0][i],
+          dy = [2, 1, -1, -2, -1, 1, 0][i]
+        const mid = px + sign * dx * 0.012,
+          row = y - 0.013 + dy * 0.014
+        hull(
+          skin(
+            [0, 1].map((j) =>
+              sample(1, (t) => [
+                mid + (t - 0.5) * (dx ? 0.006 : 0.027),
+                row + (j - 0.5) * (dx ? 0.031 : 0.006),
+                depth + 0.01 * sign,
+              ]),
+            ),
+            sign < 0,
+          ),
+          0x18243d,
+          0.52,
+          0,
+        )
+      }
+    }
+  }
+  c.box(black, 0, base + 0.025, 0, 1.618, 0.084, 4.217)
+  // Sweep the cabin from the beltline to the rails. The windshields, roof
+  // and panes share boundaries. Pillars follow the glass instead of clipping it.
+  const leading = (u: number) =>
+    blend(utility ? -1.21 : -1.18, utility ? -0.594 : -0.313, u) - 0.044 * Math.sin(Math.PI * u)
+  const trailing = (u: number) =>
+    blend(utility ? 1.986 : 1.822, utility ? 1.49 : 0.864, u) + 0.051 * Math.sin(Math.PI * u)
+  const pane = (u: number, t: number, foam = 0): V => {
+    const z = blend(leading(u), trailing(u), t)
+    const x =
+      blend(0.831, utility ? 0.733 : 0.653, u) +
+      0.019 * Math.sin(Math.PI * u) -
+      0.046 * (2 * t - 1) ** 4
+    const h = blend(waist(z) - 0.025, roof - 0.059 + 0.054 * Math.sin(Math.PI * t), u)
+    return [x + foam, h, z]
+  }
+  for (const side of [-1, 1]) {
+    const patch = (
+      a: number,
+      b: number,
+      lo: number,
+      hi: number,
+      d: number,
+      mat: number,
+      rough: number,
+      id: number,
+    ) => {
+      const geom = rows(b - a > 0.4 ? 9 : 2, (u) =>
+        sample(4, (v) => {
+          const angle = a === 0.856 ? blend(0.912, 0.791, v) : a
+          const [x, y, z] = pane(blend(lo, hi, v), blend(angle, b, u), d)
+          return [x * side, y, z]
+        }),
+      )
+      hull(skin(geom, side < 0), mat, rough, id)
+    }
+    patch(0, 1, 0, 1, 0, glass, 0.099, windowID)
+    patch(0, 1, 0, 0.052, 0.011, alloy, 0.19, chromeID)
+    patch(0, 1, 0.934, 1, 0.009, color, 0.24, paintID)
+    patch(0, 0.047, 0, 1, 0.016, color, 0.234, paintID)
+    patch(0.413, 0.458, 0.053, 0.983, 0.008, black, 0.29, 0)
+    patch(0.856, 1, 0, 1, 0.015, color, 0.21, paintID)
+    if (utility) {
+      patch(0.696, 0.731, 0.057, 1, 0.009, black, 0.29, 0)
+      c.box(steel, 0.632 * side, roof + 0.028, 0.436, 0.047, 0.056, 1.501, 0.202, chromeID)
+    }
+  }
+  for (const end of [0, 1]) {
+    const windshield = (u: number, v: number): V => {
+      const [x, y, z] = pane(u, end)
+      const bow = 1 - v * v
+      return [x * v, y + bow * 0.042, z + (end === 1 ? 1 : -1) * bow * (0.077 - 0.041 * u)]
+    }
+    const blade = (
+      lo: number,
+      hi: number,
+      left: number,
+      right: number,
+      offset: number,
+      tone = black,
+    ) => {
+      hull(
+        skin(
+          rows(1, (u) =>
+            sample(8, (t) => {
+              const [x, y, z] = windshield(blend(lo, hi, u), blend(left, right, t))
+              return [x, y + offset * 0.58, z + (end ? 1 : -1) * offset]
+            }),
+          ),
+          !end,
+        ),
+        tone,
+        0.4,
+        0,
+      )
+    }
+    blade(0.065, 0.101, -1, 1, 0.01)
+    blade(0.943, 0.998, -1, 1, 0.014)
+    blade(0.099, 0.943, -1, -0.956, 0.011)
+    blade(0.099, 0.943, 0.956, 1, 0.011)
+    if (end) {
+      for (let n = 0; n < 7; n++)
+        blade(0.231 + n * 0.093, 0.234 + n * 0.093, -0.911, 0.911, 0.009, 0x37262a)
+      if (utility) {
+        blade(0.135, 0.16, -0.014, 0.51, 0.03)
+        blade(0.141, 0.187, 0.26, 0.834, 0.033)
+        const [x, y, z] = windshield(0.139, 0)
+        c.pole(black, x, y + 0.015, z + 0.023, 0.052, 0.053, 'z')
+      }
+    }
+    hull(
+      skin(
+        rows(6, (u) => sample(10, (t) => windshield(u, t * 2 - 1))),
+        !end,
+      ),
+      glass,
+      0.106,
+      windowID,
+    )
+  }
+  hull(
+    skin(
+      rows(9, (t) =>
+        sample(10, (v) => {
+          const [x, y, z] = pane(1, t)
+          const bow = 1 - (v * 2 - 1) ** 2
+          return [x * (2 * v - 1), y + bow * 0.042, z + bow * (2 * t - 1) * 0.036]
+        }),
+      ),
+      true,
+    ),
+  )
+  if (utility) {
+    c.oval(color, 0, roof - 0.036, 1.532, 1.436, 0.099, 0.217, 0.204, paintID)
+    c.box(0xbd1711, 0, roof - 0.051, 1.631, 0.612, 0.022, 0.019, 0.161, parked ? 0 : 2)
+  } else {
+    c.oval(color, 0, 1.02, 2.043, 1.454, 0.072, 0.174, 0.218, paintID)
+    c.box(0xad1511, 0, 1.049, 1.855, 0.501, 0.016, 0.021, 0.161, parked ? 0 : 2)
+  }
+  return new Fleet(
+    parked ? 'Curbside parking' : 'District traffic',
+    c,
+    307,
+    false,
+    distantCar(color, utility, parked),
+  )
+}
+
+export function rollingWheel() {
+  const kit = new StreetKit()
+  const axleX = (
+    color: number,
+    x: number,
+    diameter: number,
+    length: number,
+    rough: number,
+    id = 0,
+  ) => {
+    kit.add(
+      new T.CylinderGeometry(diameter * 0.5, diameter * 0.5, length, 22),
+      color,
+      x,
+      0,
+      0,
+      1,
+      1,
+      1,
+      rough,
+      id,
+      0,
+      0,
+      -Math.PI / 2,
+    )
+  }
+  axleX(black, -0.034, 0.678, 0.174, 0.738)
+  axleX(0x191c22, 0.049, 0.646, 0.04, 0.612)
+  axleX(steel, 0.065, 0.504, 0.014, 0.273, chromeID)
+  axleX(dark, 0.074, 0.468, 0.009, 0.36)
+  axleX(0x4a525b, 0.079, 0.348, 0.008, 0.426)
+  for (let j = 0; j < 5; j++) {
+    for (const offset of [-0.08, 0.08]) {
+      const a = j * Math.PI * 0.4 + offset
+      kit.box(
+        alloy,
+        0.089,
+        0.132 * Math.cos(a),
+        0.132 * Math.sin(a),
+        0.016,
+        0.192,
+        0.021,
+        0.214,
+        chromeID,
+        a + offset * 1.9,
+      )
+    }
+  }
+  axleX(steel, 0.095, 0.104, 0.017, 0.194, chromeID)
+  const far = new StreetKit()
+  far.pole(black, -0.011, 0, 0, 0.678, 0.192, 'x')
+  far.pole(steel, 0.089, 0, 0, 0.423, 0.016, 'x')
+  return new Fleet('Road wheels', kit, 307, false, far)
+}
+
+export function brakeBar() {
+  const kit = new StreetKit()
+  for (const side of [-1, 1])
+    kit.box(0xff0b03, 0.557 * side, 0.777, 2.203, 0.328, 0.052, 0.026, 0.14, 1, 0, 0.077 * side)
+  return new Fleet('Brake lamps', kit)
+}
+
+const wheelPose = new T.Matrix4(),
+  local = new T.Matrix4()
+const mounting = new T.Euler(0, 0, 0, 'YXZ')
+export function mountWheels(fleet: Fleet, chassis: T.Matrix4, spin: number, still: boolean) {
+  for (const s of [-1, 1])
+    for (const z of [focal, rear]) {
+      mounting.set(s * spin, s < 0 ? Math.PI : 0, 0)
+      local.makeRotationFromEuler(mounting).setPosition(0.844 * s, axle, z)
+      wheelPose.multiplyMatrices(chassis, local)
+      // Each wheel tracks the actual DEM independently. The chassis
+      // remains rigid on crests while the suspension takes up the offset.
+      const a = wheelPose.elements
+      a[13] = terrainHeight(a[12], a[14]) + axle + 0.033
+      if (still) fleet.park(wheelPose)
+      else fleet.move(wheelPose)
+    }
+}

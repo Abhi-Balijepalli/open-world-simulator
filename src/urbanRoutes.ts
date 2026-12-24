@@ -36,7 +36,6 @@ export const lightState = (time: number, phase: number) => {
 }
 
 type Stop = { at: number; phase: number; setback: number }
-export type Car = { at: number; speed: number; cruise: number; paint: number }
 export function circuits(roads: Road[]) {
   const rand = random(821)
   return loops.flatMap((waypoints) => {
@@ -94,6 +93,7 @@ export function circuits(roads: Road[]) {
     const cars = Array.from({ length: count }, (_, i) => ({
       at: ((i + 0.12 + rand() * 0.67) / count) * length,
       speed: 5,
+      braking: false,
       cruise: 8.6 + rand() * 3.7,
       paint: Math.floor(rand() * 6),
     }))
@@ -114,6 +114,7 @@ export function advance(route: Circuit, t: number, dt: number) {
       if (gap < clearance && lightState(t, signal.phase) !== 'green') clearance = gap
     }
     const target = Math.min(car.cruise, Math.sqrt(Math.max(0, 2 * 3.25 * clearance)))
+    car.braking = car.speed < 0.36 || target < car.speed - 0.15
     car.speed = T.MathUtils.clamp(target, Math.max(0, car.speed - dt * 6), car.speed + dt * 2.3)
     car.at = (car.at + Math.min(Math.max(0, clearance), car.speed * dt)) % length
   }

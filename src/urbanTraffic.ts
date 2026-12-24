@@ -1,190 +1,14 @@
 import * as T from 'three'
-import { dark, Fleet, heading, ivory, steel, StreetKit, type Frame } from './urbanKit'
+import { dark, Fleet, heading, steel, StreetKit, type Frame } from './urbanKit'
 import { parkingRows, lotEast, stallWidth, type Road } from './urbanNetwork'
 import { cos30 } from './elevation'
 import { circuits, advance } from './urbanRoutes'
 import { random, terrainHeight } from './world'
 import { walkCycle, stride, kneeFlex } from './urbanStride'
 
-// Transverse sections from bumper to bumper. Widths are half-widths.
-// A separate shoulder line and beltline let the paint catch the sky.
-function coachwork(sections: number[][]) {
-  const xyz: number[] = [],
-    idx: number[] = []
-  const n = 12
-  for (const [z, bottom, h, w, roof] of sections) {
-    const profile = [
-      [0.91 * w, bottom],
-      [0.97 * w, bottom + 0.026],
-      [w, bottom + (h - bottom) * 0.52],
-      [0.979 * w, h - 0.069],
-      [roof, h - 0.013],
-      [0.82 * roof, h],
-    ]
-    for (const [x, y] of profile) xyz.push(x, y, z)
-    for (const [x, y] of profile.reverse()) xyz.push(-x, y, z)
-  }
-  for (let i = 0; i < sections.length - 1; i++) {
-    for (let j = 0; j < n; j++) {
-      const a = i * n + j,
-        b = i * n + ((j + 1) % n)
-      idx.push(a, b, a + n, b, b + n, a + n)
-    }
-  }
-  const last = (sections.length - 1) * n
-  for (let i = 1; i < n - 1; i++) idx.push(0, i + 1, i, last, last + i, last + i + 1)
-  const g = new T.BufferGeometry()
-  g.setIndex(idx)
-  g.setAttribute('position', new T.Float32BufferAttribute(xyz, 3))
-  g.setAttribute('uv', new T.Float32BufferAttribute(new Float32Array((xyz.length / 3) * 2), 2))
-  g.computeVertexNormals()
-  return g
-}
-const roundTire = new T.CylinderGeometry(0.335, 0.335, 0.247, 20)
+import { automobile, rollingWheel, mountWheels, brakeBar } from './urbanVehicles'
 const tire = 0x17191d,
-  glass = 0x243344
-function automobile(color: number, wagon: boolean, parked: boolean) {
-  const c = new StreetKit()
-  const h = wagon ? 1.57 : 1.448
-  const body = coachwork([
-    [-2.24, 0.27, 0.63, 0.73, 0.65],
-    [-2.12, 0.22, 0.706, 0.876, 0.76],
-    [-1.62, 0.195, 0.82, 0.92, 0.762],
-    [-1.09, 0.19, 0.87, 0.929, 0.805],
-    [0.8, 0.19, 0.901, 0.931, 0.826],
-    [1.4, 0.192, 0.941, 0.947, 0.795],
-    [1.98, 0.215, 0.937, 0.919, 0.81],
-    [2.14, 0.235, 0.901, 0.863, 0.768],
-    [2.21, 0.31, 0.805, 0.803, 0.726],
-  ])
-  c.add(body, color, 0, 0, 0, 1, 1, 1, 0.245)
-  c.add(
-    coachwork([
-      [-1.17, 0.79, 0.881, 0.777, 0.766],
-      [-0.868, 0.789, 1.136, 0.813, 0.73],
-      [-0.45, 0.815, h - 0.069, 0.817, 0.674],
-      [-0.174, 0.832, h, 0.823, 0.64],
-      [0.62, 0.85, h - 0.014, 0.831, 0.655],
-      [wagon ? 1.6 : 1.02, 0.87, h - 0.069, 0.822, 0.669],
-      [wagon ? 2.005 : 1.74, 0.856, 0.974, 0.81, 0.723],
-    ]),
-    glass,
-    0,
-    0,
-    0,
-    1,
-    1,
-    1,
-    0.116,
-  )
-  c.add(
-    coachwork([
-      [-0.465, h - 0.091, h - 0.014, 0.655, 0.591],
-      [-0.215, h - 0.045, h + 0.029, 0.698, 0.619],
-      [0.74, h - 0.054, h + 0.013, 0.699, 0.625],
-      [wagon ? 1.61 : 1.01, h - 0.089, h - 0.009, 0.663, 0.593],
-    ]),
-    color,
-    0,
-    0,
-    0,
-    1,
-    1,
-    1,
-    0.24,
-  )
-  c.box(tire, 0, 0.483, 2.216, 0.472, 0.241, 0.009)
-  c.box(steel, 0, 0.658, 2.215, 0.801, 0.022, 0.015, 0.218)
-  c.box(0x7c8589, 0, 0.513, 2.233, 0.235, 0.051, 0.01)
-  c.box(tire, 0, 0.428, -2.243, 1.15, 0.203, 0.014)
-  for (let j = 0; j < 3; j++) c.box(steel, 0, 0.36 + j * 0.061, -2.255, 1.14, 0.013, 0.018, 0.23)
-  c.box(ivory, 0, 0.491, 2.226, 0.338, 0.164, 0.018)
-  c.box(ivory, 0, 0.435, -2.27, 0.323, 0.154, 0.014)
-  c.box(tire, 0, 0.263, 0, 1.77, 0.132, 3.57)
-  for (const side of [-1, 1]) {
-    c.box(
-      ivory,
-      0.593 * side,
-      0.606,
-      -2.225,
-      0.413,
-      0.082,
-      0.048,
-      0.136,
-      parked ? 0 : 1,
-      0,
-      -0.142 * side,
-    )
-    c.box(
-      0xd42a19,
-      0.605 * side,
-      0.756,
-      2.2,
-      0.406,
-      0.104,
-      0.04,
-      0.144,
-      parked ? 0 : 2,
-      0,
-      0.11 * side,
-    )
-    c.box(steel, 0.912 * side, 0.748, 0.883, 0.026, 0.026, 0.176, 0.26)
-    c.box(steel, 0.915 * side, 0.739, -0.044, 0.025, 0.029, 0.172, 0.26)
-    c.box(tire, 0.929 * side, 0.577, 0.137, 0.008, 0.596, 0.013, 0.59, 0, 0.032)
-    c.box(tire, 0.924 * side, 0.354, 0.017, 0.024, 0.038, 2.36)
-    c.box(steel, 0.841 * side, 0.882, 0.314, 0.027, 0.025, 2.52, 0.259, 0, -0.029)
-    c.box(
-      tire,
-      0.828 * side,
-      (h + 0.866) / 2,
-      0.183,
-      0.033,
-      h - 0.888,
-      0.115,
-      0.264,
-      0,
-      -0.093,
-      0,
-      side * 0.047,
-    )
-    // A- and C-pillars wrap into the beltline and roof.
-    const trim = (front: number, back: number, half: number, depth: number) => {
-      const rise = h - 0.95,
-        run = back - front
-      c.box(
-        color,
-        half * side,
-        0.895 + rise * 0.5,
-        (front + back) * 0.5,
-        0.073,
-        Math.hypot(rise, run),
-        depth,
-        0.238,
-        0,
-        Math.atan2(run, rise),
-        0,
-        side * 0.055,
-      )
-    }
-    trim(-1.042, -0.392, 0.801, 0.082)
-    trim(wagon ? 1.944 : 1.68, wagon ? 1.52 : 0.94, 0.807, 0.125)
-    if (wagon) c.box(tire, 0.832 * side, 1.18, 1.074, 0.021, 0.584, 0.082, 0.245)
-    c.box(tire, 0.515 * side, 0.277, 2.188, 0.549, 0.096, 0.056)
-    c.box(steel, 0.559 * side, 0.266, 2.224, 0.224, 0.051, 0.032, 0.203)
-    c.box(0x861c1a, 0.791 * side, 0.751, 2.129, 0.193, 0.097, 0.109, 0.175, 0, 0, 0.69 * side)
-    c.box(ivory, 0.601 * side, 0.744, 2.221, 0.269, 0.021, 0.01, 0.19)
-    c.oval(color, 0.933 * side, 0.964, -0.786, 0.244, 0.133, 0.141, 0.235)
-    for (const z of [-1.42, 1.36]) {
-      c.add(roundTire, tire, 0.828 * side, 0.334, z, 1, 1, 1, 0.696, 0, 0, 0, Math.PI / 2)
-      c.pole(steel, 0.95 * side, 0.334, z, 0.471, 0.013, 'x')
-      c.pole(dark, 0.961 * side, 0.334, z, 0.359, 0.012, 'x')
-      for (const a of [0, 1.047, 2.094]) {
-        c.box(steel, 0.973 * side, 0.334, z, 0.014, 0.385, 0.048, 0.29, 0, a)
-      }
-    }
-  }
-  return new Fleet(parked ? 'Curbside parking' : 'District traffic', c, 307)
-}
+  glass = 0x273743
 
 // Tapered cloth profiles keep cuffs, hems and backpack straps distinct
 // at pedestrian height without per-person skeletons or texture uploads.
@@ -384,7 +208,9 @@ export function cityTraffic(scene: T.Scene, roads: Road[], walks: Road[]) {
     commuter(0x363442, 0xe4bda3, 0xa17848, 3),
   ]
   const legs = trousers()
-  const motion = [...motorists, ...visitors.flat(), ...legs]
+  const wheels = rollingWheel(),
+    brakes = brakeBar()
+  const motion = [wheels, brakes, ...motorists, ...visitors.flat(), ...legs]
   const feet = new T.Matrix4(),
     pose = new T.Matrix4(),
     rotation = new T.Euler(0, 0, 0, 'YXZ')
@@ -410,6 +236,7 @@ export function cityTraffic(scene: T.Scene, roads: Road[], walks: Road[]) {
   function park(frame: Frame, sign: number) {
     const m = ground(frame, sign, 0.036)
     parked[Math.floor(rand() * parked.length)].park(m)
+    mountWheels(wheels, m, frame.x, true)
     stationary.push(m.clone().scale(carShadow))
   }
   for (const road of roads) {
@@ -474,6 +301,8 @@ export function cityTraffic(scene: T.Scene, roads: Road[], walks: Road[]) {
     }
   }
   const capacity = routes.reduce((n, r) => n + r.cars.length, 0)
+  wheels.mount(scene, 4 * capacity)
+  brakes.mount(scene, capacity)
   for (const group of motorists) group.mount(scene, capacity)
   for (const group of parked) group.mount(scene)
   for (const group of [...visitors.flat(), ...legs]) group.mount(scene, pedestrians.length * 2)
@@ -489,7 +318,7 @@ export function cityTraffic(scene: T.Scene, roads: Road[], walks: Road[]) {
     const { x, y, z } = camera.position
     const near = (px: number, py: number, pz: number, radius: number) =>
       (px - x) ** 2 + ((py - y) * 0.65) ** 2 + (pz - z) ** 2 < (radius * scale) ** 2
-    for (const group of parked) group.refresh(camera, quality)
+    for (const group of parked) group.refresh(camera, quality, true)
     for (const group of motion) group.refresh(camera, quality, true)
     shadow.count = 0
     for (const m of stationary) {
@@ -505,6 +334,8 @@ export function cityTraffic(scene: T.Scene, roads: Road[], walks: Road[]) {
         route.curve.getTangentAt(u, dir)
         const m = ground({ x: pos.x, z: pos.z, dx: dir.x, dz: dir.z }, 1, 0.038)
         motorists[car.paint].move(m)
+        mountWheels(wheels, m, -car.at / 0.339, false)
+        if (car.braking) brakes.move(m)
         shadow.setMatrixAt(shadow.count++, m.scale(carShadow))
       }
     }
