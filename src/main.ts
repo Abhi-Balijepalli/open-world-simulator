@@ -1,3 +1,7 @@
+import { streetNames, nearby } from './streets'
+import { followStreet, streetTarget } from './navigation'
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
+import pathData from '../data/paths.json' with {type:'json'}
 import './style.css'
 import { visor } from './visor'
 import * as T from 'three'
@@ -70,6 +74,7 @@ const buildings = city(scene),
   physics = damage(scene, buildings, sun),
   suit = armor(camera)
 const flash = box(camera, new T.MeshBasicMaterial({ color: 0x8bffef }), 0, 0, -45, 0.08, 0.08, 89)
+let reflections:T.Texture|undefined
 const p = spawn(),
   keys = new Set<string>(),
   previous = new T.Vector3()
@@ -89,6 +94,15 @@ let sample = 0,
   frames = 0
 function resize() {
   const quality = pref.selectedIndex
+  if(quality>0&&!reflections){
+    const pmrem=new T.PMREMGenerator(renderer)
+    const studio=new RoomEnvironment()
+    reflections=pmrem.fromScene(studio,.055).texture
+    studio.dispose()
+    pmrem.dispose()
+  }
+  scene.environment=quality>0?reflections!:null
+  scene.environmentIntensity=.65
   renderer.shadowMap.enabled = quality > 0
   sun.shadow.needsUpdate = true
   lod(quality === 0, camera.position)
@@ -105,7 +119,7 @@ function resize() {
   el('qualityInfo').textContent = [
     'Reduced resolution, shorter draw distance and no shadows.',
     'Native resolution up to 1.35×. Recommended for flight.',
-    'Experimental supersampling, 1.5–2×. The city still uses procedural models and textures.',
+    'Ultra adds fine waves, layered cloud shading and 1.5–2× supersampling. The city still uses procedural models and textures.',
   ][quality]
   el('device').textContent =
     'WebGL 2 • ' +
@@ -177,6 +191,7 @@ function home() {
   charge = 100
   shot = 0
   target = 0
+  clearStreet()
   panel.close()
   say('Seattle Center')
 }
@@ -189,6 +204,7 @@ function openPage(title: string) {
     help: 'Controls',
     prefs: 'Settings',
     atlas: 'City map',
+    credits:'Credits',
   }))
     el(id).hidden = title !== page
   if (title === 'City map') chart(p, buildings, target, true)
@@ -209,12 +225,45 @@ sites.forEach((s, i) => {
   const b = document.createElement('button')
   b.textContent = s.name
   b.onclick = () => {
+    clearStreet()
     target = i
     panel.close()
     say('Tracking ' + s.name)
   }
   el('locations').append(b)
 })
+const input=el('streetSearch') as HTMLInputElement
+for(const name of streetNames)el('streetNames').append(new Option(name,name))
+function clearStreet(){
+  followStreet('',p)
+  input.value=''
+  input.setCustomValidity('')
+}
+function findStreet(){
+  const name=input.value.trim().toUpperCase()
+  if(!followStreet(name,p)){
+    input.setCustomValidity('Choose a street from the Seattle list.')
+    input.reportValidity()
+    return false
+  }
+  input.setCustomValidity('')
+  input.value=name
+  chart(p,buildings,target,true)
+  return true
+}
+input.oninput=()=>input.setCustomValidity('')
+input.onchange=()=>{if(input.value)findStreet()}
+input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();findStreet()}}
+el('overview').onclick=()=>{clearStreet();chart(p,buildings,target,true)}
+el('streetGo').onclick=()=>{
+  if(!findStreet())return
+  panel.close()
+  say('Tracking '+streetTarget!.name)
+}
+const download=el('dataDownload') as HTMLAnchorElement
+download.onclick=()=>{
+  if(!download.hasAttribute('href'))download.href=URL.createObjectURL(new Blob([JSON.stringify(pathData)],{type:'application/json'}))
+}
 el('return').onclick = home
 el('reset').onclick = () => {
   physics.reset()
@@ -227,7 +276,7 @@ panel.onclose = () => {
 }
 const shortcuts: Record<string, string> = { KeyH: 'Controls', KeyM: 'City map', KeyP: 'Paused' }
 window.onkeydown = (e) => {
-  if (e.repeat) return
+  if (e.repeat || e.target instanceof HTMLInputElement) return
   if (shortcuts[e.code]) {
     if (panel.open) panel.close()
     else openPage(shortcuts[e.code])
@@ -313,7 +362,7 @@ function tick(now: number) {
   lod(pref.selectedIndex === 0, camera.position)
   camera.rotation.set(p.pitch, Math.PI - p.yaw, 0, 'YXZ')
   camera.updateMatrixWorld()
-  suit(elapsed, first, boost && p.speed > 0, tool, shot / 0.21)
+  suit(elapsed, first, boost && p.speed > 0, tool, shot / 0.21, charge)
   flash.visible = shot > 0.1
   weather(elapsed, camera, pref.selectedIndex >= 2)
   charge = Math.min(100, charge + dt * 5)
@@ -333,6 +382,7 @@ function tick(now: number) {
   compass(p)
   track(camera, target)
   if (elapsed - lastChart > 0.1) {
+    el('nearStreet').textContent=land(p.x,p.z)?nearby(p.x,p.z).name:''
     chart(p, buildings, target)
     lastChart = elapsed
   }

@@ -1,0 +1,31 @@
+# Seattle street and path data
+
+Bounds span 47.593° to 47.633° N and 122.372° to 122.318° W. Each line is clipped to that rectangle. Coordinates are latitude and longitude in WGS84 rounded to six decimals. The layers come from separate sources and can overlap. Neither is a live feed or a complete navigation graph.
+
+## Municipal streets
+
+`streets.json` contains 2,042 centerline segments with 287 distinct names. Each record stores `[ONSTREET, widthInMeters, [[latitude, longitude], ...]]`. Names retain the city's uppercase abbreviations. Surface widths are converted from feet to meters. Zero means that the source provides no positive width.
+
+Credit the City of Seattle, Seattle Open Data street centerlines, via [zwake313/seattle-walkability](https://github.com/zwake313/seattle-walkability/tree/382cb05a31555935b06ee1954ae4a939db84dc25). The upstream file is `data/processed/sidewalk_eligible_streets.gpkg`, dated September 25, 2026 in the GeoPackage. It filters out roads unsuitable for pedestrians, including interstate highways. The export uses the original street fields and converts the horizontal coordinate system from EPSG 26910 to EPSG 4326. Consult [Seattle Open Data](https://data.seattle.gov/) for current municipal terms. Retain the credit and verify the applicable distribution terms before publication.
+
+## OpenStreetMap walking network
+
+`paths.json` contains 26,838 lines, each stored as `[[latitude, longitude], ...]`. These include streets, sidewalks, crossings, paths and trails. They have no route names or classification in the source tiles. They are suitable for map context. Tile simplification and clipping may affect alignment.
+
+**© [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)**. The derived path database is offered under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Include that attribution and share the path database under ODbL when distributing the game. Keep the derived database available in a machine-readable form.
+
+The original source is the [Geofabrik Washington extract](https://download.geofabrik.de/north-america/us/washington.html) via [singhh213/seattle-walkability](https://github.com/singhh213/seattle-walkability/tree/c78e50cb281f7fa407b8a57917383acf9b37b17f). The upstream manifest records a December 1, 2026 OSM snapshot. The export reads `web/public/data/20261204T184015Z/streets.pmtiles` at zoom 14, removes tile buffers and discards the walkability scores. The source is independent of the municipal dataset.
+
+## Reproduction
+
+Use Python 3.12 in a fresh virtual environment and run the script from an empty working directory. It downloads two pinned GitHub archives, verifies SHA-256 for the source files and writes the source caches and JSON outputs in the working directory. Keep only the two JSON files for distribution.
+
+```sh
+python -m pip install pmtiles==3.8.2 mapbox-vector-tile==2.3.0 pyproj==3.8.0 shapely==2.2.0
+python /path/to/extract.py
+```
+
+| File | SHA-256 from the verified export |
+| --- | --- |
+| streets.json | `c7bc186fb73f3adf04cf11ce4224f281baa4dd80caa39f9187d766eb6e7c4513` |
+| paths.json | `f11bb2bf792199bbd97990f0591d03997def455b42540b672df2d1fde38bdc6a` |

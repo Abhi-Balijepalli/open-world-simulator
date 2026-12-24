@@ -54,6 +54,7 @@
         <button id="map" title="Open Seattle map (M)" aria-label="Open Seattle map">
           <canvas width="384" height="384" id="mini"></canvas>
         </button>
+        <div id="nearStreet"></div>
         <div class="location"><i data-lucide="map-pin"></i><span id="district"></span><kbd>M</kbd></div>
       </section>
       <div id="hints">
@@ -83,6 +84,7 @@
         <button data-page="Controls">Flight controls <kbd>H</kbd></button>
         <button data-page="City map">City map <kbd>M</kbd></button>
         <button data-page="Settings">Settings <i data-lucide="settings"></i></button>
+        <button data-page="Credits">Credits &amp; map sources</button>
         <button id="return">Return to Seattle Center <i data-lucide="navigation"></i></button>
         <button id="reset">Restore buildings &amp; restart <i data-lucide="rotate-ccw"></i></button>
       </div>
@@ -108,7 +110,7 @@
         </dl>
         <p>
           Aim at a city block. Three pulses or one impact wave breaks it apart. Scan to check distance
-          and integrity. Landmarks are protected in this build.
+          and integrity. Only block buildings take damage in this build.
         </p>
       </div>
       <div id="prefs">
@@ -116,7 +118,7 @@
           >Graphics<select id="quality">
             <option>Performance</option>
             <option selected>Realistic</option>
-            <option>Photorealistic</option>
+            <option>Ultra · Photorealistic</option>
           </select></label
         >
         <p id="qualityInfo"></p>
@@ -125,9 +127,26 @@
         <p id="device"></p>
         <button id="check">Run 3-second graphics check</button>
       </div>
-      <div id="atlas">
+      <div id="credits">
+<h3>Emerald City</h3>
+<p>Original flight simulation, armor and procedural scenery • Apache 2.0</p>
+<h3>Streets and paths</h3>
+<p><a href="https://data.seattle.gov/" target="_blank" rel="noopener">City of Seattle • Seattle Open Data</a><br>
+Street centerlines and pavement widths via <a href="https://github.com/zwake313/seattle-walkability/tree/382cb05a31555935b06ee1954ae4a939db84dc25" target="_blank" rel="noopener">Seattle Walkability Explorer</a>. This pedestrian subset excludes interstate highways and some other roads.</p>
+<p>© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. Walkable paths via <a href="https://download.geofabrik.de/north-america/us/washington.html" target="_blank" rel="noopener">Geofabrik</a> and <a href="https://github.com/singhh213/seattle-walkability/tree/c78e50cb281f7fa407b8a57917383acf9b37b17f" target="_blank" rel="noopener">Seattle Walkability</a>. <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL 1.0</a> • <a id="dataDownload" download="paths.json">Download path database</a>.</p>
+<p>The skyline, terrain, shoreline and building footprints are approximate. Geography covers part of central Seattle.</p>
+<h3>Built with</h3>
+<p>Three.js (MIT), Lucide icons (ISC and MIT), Space Grotesk by Florian Karsten and Barlow Condensed by Jeremy Tribby (SIL OFL 1.1).</p>
+</div>
+<div id="atlas">
+  <div id="searchBar">
+    <input id="streetSearch" aria-label="Street name" list="streetNames" placeholder="Find a street • e.g. PIKE ST" autocomplete="off">
+    <datalist id="streetNames"></datalist>
+    <button id="streetGo">Track street</button>
+    <button id="overview">Overview</button>
+  </div>
         <canvas width="1200" height="1080" id="bigMap"></canvas>
-        <p>Approximate Seattle • Select a landmark to track it. North is up.</p>
+        <p>North up • Partial street coverage • City of Seattle • © OpenStreetMap contributors (ODbL)</p>
         <div id="locations"></div>
       </div>
       <button class="primary" id="resume">Resume flight <i data-lucide="play"></i></button>

@@ -1,3 +1,4 @@
+import {sheet,surface,fitBlock,nearby} from './streets'
 import * as T from 'three'
 import { random, blocks, ground, shore, sites, type Block } from './world.ts'
 
@@ -85,23 +86,8 @@ function batch(scene: T.Scene, geo: T.BufferGeometry, mat: T.Material | T.Materi
   }
 }
 function terrain(scene: T.Scene) {
-  const road = texture(512, (c) => {
-    c.fillStyle = '#45474b'
-    c.fillRect(0, 0, 512, 512)
-    c.fillStyle = '#b9afa3'
-    c.fillRect(30, 30, 452, 452)
-    c.fillStyle = '#7a7970'
-    c.fillRect(42, 42, 428, 428)
-    for (let i = 0; i < 4; i++) {
-      c.translate(512, 0)
-      c.rotate(Math.PI / 2)
-      c.fillStyle = '#eee4d1'
-      for (let j = 0; j < 6; j++) c.fillRect(35, 2 + j * 4, 11, 2)
-      for (let j = 66; j < 460; j += 23) c.fillRect(j, 13, 12, 1)
-      c.fillStyle = '#edba5d'
-      c.fillRect(45, 0, 420, 1)
-    }
-  })
+  const road = texture(4096, c=>surface(c,false))
+  road.wrapS=road.wrapT=T.ClampToEdgeWrapping
   const outline = new T.Shape()
   outline.moveTo(shore(-3400), 3400)
   outline.lineTo(4900, 3400)
@@ -110,33 +96,9 @@ function terrain(scene: T.Scene) {
   outline.lineTo(shore(1200), -1200)
   outline.closePath()
   const geo = new T.ExtrudeGeometry(outline, { depth: ground + 120, bevelEnabled: false })
-  road.repeat.set(1 / 150, 1 / 170)
-  road.offset.set(0.5, 0.5)
+  road.repeat.set(1/sheet.size,1/sheet.size)
+  road.offset.set(-sheet.x/sheet.size,1+sheet.z/sheet.size)
   part(scene, geo, new T.MeshLambertMaterial({ map: road }), 0, -120).rotation.x = -Math.PI / 2
-  const grass = texture(512, (c) => {
-    c.fillStyle = '#617344'
-    c.fillRect(0, 0, 512, 512)
-    for (let i = 0; i < 14000; i++) {
-      c.fillStyle = rand() > 0.5 ? '#59603933' : '#bdbe8533'
-      c.fillRect(rand() * 512, rand() * 512, 9, 9)
-    }
-    c.strokeStyle = '#cfbfaa'
-    c.lineWidth = 8
-    for (let i = 0; i < 5; i++) {
-      c.beginPath()
-      c.moveTo(i * 105, 0)
-      c.lineTo(i * 105, 512)
-      c.stroke()
-      c.beginPath()
-      c.moveTo(0, 100 * i)
-      c.lineTo(512, 100 * i)
-      c.stroke()
-    }
-    c.beginPath()
-    c.arc(260, 260, 180, 0, Math.PI * 2)
-    c.stroke()
-  })
-  box(scene, new T.MeshLambertMaterial({ map: grass }), -150, ground, 0, 730, 0.6, 1000)
   const trees = batch(
     scene,
     new T.IcosahedronGeometry(1, 0),
@@ -146,7 +108,7 @@ function terrain(scene: T.Scene) {
   for (let i = 0; i < 4500; i++) {
     const x = rand() * 3200 - 1000,
       z = rand() * 5000 - 1500
-    if (x < shore(z) || Math.hypot(x, z) < 48) continue
+    if (x < shore(z) || Math.hypot(x, z) < 48 || nearby(x,z,12).clearance<3) continue
     const s = rand() * 5 + 2
     trees.add(x, ground + s, z, s, s * 1.7, s, [0x284331, 0x3a5436, 0x566834, 0x344833][i % 4])
   }
@@ -223,7 +185,7 @@ export function city(scene: T.Scene) {
     }
     buildings.push({ ...b, pieces, hp: 3 })
   }
-  blocks().forEach(building)
+  blocks().flatMap(fitBlock).forEach(building)
   for (const i of [1, 2, 5, 6, 7]) {
     const p = sites[i]
     building({ ...p, w: 65, d: 67 })
