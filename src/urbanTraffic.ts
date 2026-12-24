@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { dark, Fleet, heading, steel, StreetKit, type Frame } from './urbanKit'
+import { Fleet, heading, steel, StreetKit, type Frame } from './urbanKit'
 import { parkingRows, lotEast, stallWidth, type Road } from './urbanNetwork'
 import { cos30 } from './elevation'
 import { circuits, advance } from './urbanRoutes'
@@ -8,9 +8,9 @@ import { walkCycle, stride, kneeFlex } from './urbanStride'
 
 import { coupePanels } from './urbanCoupe'
 import { automobile, rollingWheel, mountWheels, brakeBar } from './urbanVehicles'
-const tire = 0x17191d,
-  glass = 0x273743
+import { companion, dress, profile, wardrobe, denim } from './urbanWalkers'
 
+const tire = 0x17191d
 // Tapered cloth profiles keep cuffs, hems and backpack straps distinct
 // at pedestrian height without per-person skeletons or texture uploads.
 function cloth(rings: number[][]) {
@@ -19,114 +19,63 @@ function cloth(rings: number[][]) {
     12,
   )
 }
-function commuter(coat: number, skin: number, hair: number, style: number) {
-  const body = new StreetKit()
-  body.add(
-    cloth([
-      [0.015, 0.901],
-      [0.204, 0.905],
-      [0.198, 0.925],
-      [0.214, 0.962],
-      [0.193, 1.064],
-      [0.21, 1.26],
-      [0.227, 1.329],
-      [0.179, 1.413],
-      [0.047, 1.464],
-    ]),
-    coat,
-    0,
-    0,
-    0,
-    1,
-    1,
-    0.733,
-    0.789,
-  )
-  body.box(dark, 0, 1.199, -0.149, 0.012, 0.48, 0.007, 0.56)
-  body.pole(skin, 0, 1.469, 0, 0.109, 0.151)
-  body.oval(skin, 0, 1.614, -0.026, 0.184, 0.239, 0.221, 0.71)
-  body.oval(skin, 0, 1.574, -0.068, 0.133, 0.147, 0.118, 0.699)
-  body.oval(skin, 0, 1.599, -0.133, 0.033, 0.065, 0.041, 0.718)
-  body.oval(hair, 0, 1.681, -0.003, 0.203, 0.15, 0.223, 0.829)
-  body.oval(hair, 0, 1.63, 0.052, 0.176, 0.177, 0.104, 0.826)
-  if (style === 0) {
-    body.oval(coat, 0, 1.694, -0.014, 0.221, 0.153, 0.237, 0.746)
-    body.oval(coat, 0, 1.663, -0.122, 0.195, 0.019, 0.158, 0.761)
-  } else if (style === 1) body.oval(hair, 0, 1.59, 0.089, 0.133, 0.252, 0.115, 0.8)
-  else if (style === 2) body.oval(hair, 0, 1.711, 0.039, 0.241, 0.173, 0.232, 0.88)
-  body.box(tire, 0, 1.619, -0.138, 0.041, 0.01, 0.013)
-  for (const d of [-1, 1]) {
-    body.oval(skin, d * 0.087, 1.592, -0.013, 0.035, 0.064, 0.048, 0.719)
-    body.oval(glass, d * 0.042, 1.611, -0.131, 0.078, 0.049, 0.024, 0.21)
-    body.box(tire, d * 0.079, 1.616, -0.076, 0.012, 0.013, 0.116)
-    body.oval(dark, d * 0.128, 1.27, -0.059, 0.048, 0.337, 0.211)
-  }
-  body.oval(coat, 0, 1.42, 0.066, 0.329, 0.151, 0.267, 0.74)
-  body.add(
-    cloth([
-      [0.044, 0.995],
-      [0.141, 1.02],
-      [0.165, 1.182],
-      [0.144, 1.345],
-      [0.122, 1.392],
-      [0.023, 1.398],
-    ]),
-    dark,
-    0,
-    0,
-    0.17,
-    1,
-    1,
-    0.642,
-    0.789,
-  )
-  body.box(0x424345, 0, 1.122, 0.248, 0.193, 0.141, 0.037, 0.769)
-  body.box(steel, 0, 1.184, 0.269, 0.17, 0.006, 0.008)
-  const arm = new StreetKit()
+function commuter(index: number) {
+  const body = new StreetKit(),
+    far = new StreetKit(),
+    arm = new StreetKit()
+  const { skin, coat, trim } = wardrobe[index]
+  dress(body, index, false)
+  dress(far, index, true)
   arm.add(
-    cloth([
-      [0.019, -0.565],
-      [0.049, -0.565],
-      [0.062, -0.525],
-      [0.066, -0.431],
-      [0.079, -0.353],
-      [0.074, -0.307],
-      [0.08, -0.237],
-      [0.087, -0.072],
-      [0.071, 0.011],
-      [0.018, 0.042],
-    ]),
+    profile(
+      [
+        [0.039, -0.546, 0.043, -0.089],
+        [0.052, -0.52, 0.06, -0.082],
+        [0.058, -0.48, 0.066, -0.073],
+        [0.064, -0.383, 0.076, -0.032],
+        [0.068, -0.319, 0.083, -0.01],
+        [0.061, -0.284, 0.078, 0],
+        [0.071, -0.259, 0.084, 0.003],
+        [0.078, -0.071, 0.09],
+        [0.076, 0.016, 0.089],
+        [0.048, 0.058, 0.053],
+        [0.0001, 0.077, 0.0001],
+      ],
+      10,
+    ),
     coat,
     0,
     0,
     0,
     1,
     1,
-    1.159,
-    0.753,
-    0,
-    0.091,
+    1,
+    0.84,
   )
-  arm.pole(dark, 0, -0.565, -0.054, 0.109, 0.044)
-  arm.oval(skin, 0, -0.625, -0.066, 0.078, 0.158, 0.109, 0.72)
-  return [new Fleet('Sidewalk visitors', body), new Fleet('Coat sleeves', arm)]
+  arm.pole(trim, 0, -0.544, -0.089, 0.097, 0.041)
+  arm.oval(skin, 0, -0.611, -0.109, 0.062, 0.151, 0.094, 0.71)
+  arm.oval(skin, 0, -0.608, -0.147, 0.033, 0.077, 0.035, 0.73)
+  return [new Fleet('Sidewalk visitors', body, 270, false, far), new Fleet('Coat sleeves', arm)]
 }
 
-function trousers() {
+function trousers(fabric: number, shoeColor: number) {
   const thigh = new StreetKit(),
     calf = new StreetKit(),
     shoe = new StreetKit()
-  const fabric = 0x303948
   thigh.add(
     cloth([
+      [0.0001, -0.474],
       [0.041, -0.465],
       [0.077, -0.429],
       [0.079, -0.401],
       [0.086, -0.385],
       [0.083, -0.377],
       [0.089, -0.352],
-      [0.099, -0.145],
-      [0.096, 0.081],
+      [0.092, -0.145],
+      [0.093, -0.018],
+      [0.082, 0.04],
+      [0.051, 0.066],
+      [0.0001, 0.08],
     ]),
     fabric,
     0,
@@ -134,7 +83,7 @@ function trousers() {
     0,
     1,
     1,
-    1.138,
+    1.04,
     0.853,
   )
   calf.add(
@@ -154,11 +103,29 @@ function trousers() {
     0,
     1,
     1,
-    1.104,
+    1.01,
     0.853,
   )
-  shoe.oval(tire, 0, 0.004, -0.032, 0.134, 0.122, 0.285, 0.691)
-  shoe.oval(0x979894, 0, -0.057, -0.043, 0.137, 0.049, 0.287)
+  shoe.oval(shoeColor, 0, 0.004, -0.032, 0.134, 0.122, 0.285, 0.691)
+  shoe.add(
+    profile(
+      [
+        [0.006, -0.081, 0.015],
+        [0.065, -0.079, 0.143],
+        [0.068, -0.049, 0.147],
+        [0.055, -0.04, 0.127],
+      ],
+      10,
+    ),
+    0x979894,
+    0,
+    0,
+    -0.037,
+    1,
+    1,
+    1,
+    0.82,
+  )
   for (let i = 0; i < 3; i++)
     shoe.box(steel, 0, 0.056 - i * 0.006, -0.05 - i * 0.019, 0.081, 0.005, 0.006)
   return [
@@ -223,16 +190,11 @@ export function cityTraffic(scene: T.Scene, roads: Road[], walks: Road[]) {
   const parked = palette.map((p, i) =>
     i === 2 || i === 5 ? grandTourer(p, true) : automobile(p, i % 2 === 1, true),
   )
-  const visitors = [
-    commuter(0x32444c, 0xa46441, 0x171612, 0),
-    commuter(0xbc6631, 0xd89e74, 0x452b1e, 1),
-    commuter(0x84413e, 0x6a4332, 0x171311, 2),
-    commuter(0x363442, 0xe4bda3, 0xa17848, 3),
-  ]
-  const legs = trousers()
+  const visitors = wardrobe.map((_, i) => commuter(i))
+  const legs = [trousers(denim[0], tire), trousers(denim[1], 0x794936)]
   const wheels = rollingWheel(),
     brakes = brakeBar()
-  const motion = [wheels, brakes, ...motorists, ...visitors.flat(), ...legs]
+  const motion = [wheels, brakes, ...motorists, ...visitors.flat(), ...legs.flat()]
   const feet = new T.Matrix4(),
     pose = new T.Matrix4(),
     rotation = new T.Euler(0, 0, 0, 'YXZ')
@@ -312,7 +274,7 @@ export function cityTraffic(scene: T.Scene, roads: Road[], walks: Road[]) {
     pedestrians.push({
       ...person,
       side: side * (person.road.width * 0.5 + 2.131),
-      index: (person.index + 1 + Math.floor(companions() * 3)) % visitors.length,
+      index: companion(person.index, companions()),
       delay: person.delay + companions() * 0.868 + 0.14,
       height: 0.88 + companions() * 0.171,
     })
@@ -336,11 +298,13 @@ export function cityTraffic(scene: T.Scene, roads: Road[], walks: Road[]) {
   brakes.mount(scene, capacity)
   for (const group of motorists) group.mount(scene, capacity)
   for (const group of parked) group.mount(scene)
-  for (const group of [...visitors.flat(), ...legs]) group.mount(scene, pedestrians.length * 2)
+  for (const group of [...visitors.flat(), ...legs.flat()])
+    group.mount(scene, pedestrians.length * 2)
   const shadow = occlusion(scene, capacity + pedestrians.length + stationary.length)
   const pos = new T.Vector3(),
     dir = new T.Vector3()
-  const rel = new T.Matrix4()
+  const rel = new T.Matrix4(),
+    shoulders = new T.Matrix4()
   let lastTime = 0
   return (t: number, camera: T.Camera, quality: number) => {
     const dt = T.MathUtils.clamp(t - lastTime, 0, 0.1)
@@ -380,10 +344,11 @@ export function cityTraffic(scene: T.Scene, roads: Road[], walks: Road[]) {
       const frame = road.frame(from + (sign === 1 ? travel : 2 * span - travel), lateral)
       if (!near(frame.x, 23, frame.z, 168)) continue
       const [torso, arms] = visitors[index]
-      const [thighs, calves, shoes] = legs
+      const [thighs, calves, shoes] = legs[index % legs.length]
+      const { fit } = wardrobe[index]
       const lift = road.walkLift ? road.walkLift + 0.005 : 0.156
       const py = terrainHeight(frame.x, frame.z) + lift
-      const phase = (delay + speed * t) / (stride * height)
+      const phase = (delay + speed * t) / (stride * height) + (index % 2) * 0.33
       const hip = walkCycle(phase).hip
       shadow.setMatrixAt(shadow.count++, ground(frame, sign, lift + 0.009).scale(footShadow))
       const slope = rotation.x
@@ -391,28 +356,31 @@ export function cityTraffic(scene: T.Scene, roads: Road[], walks: Road[]) {
       const yaw =
         heading(frame, sign) +
         pivot * Math.sign(span - travel) * (travel < span * 0.5 || travel > 1.5 * span ? -1 : 1)
-      feet.makeRotationY(yaw).scale(pos.setScalar(height)).setPosition(frame.x, py, frame.z)
+      feet
+        .makeRotationY(yaw)
+        .scale(pos.set(height * fit, height, height))
+        .setPosition(frame.x, py, frame.z)
       const twist = 0.063 * Math.cos(2 * Math.PI * phase)
       rel
-        .makeRotationFromEuler(rotation.set(0.045, twist, 0.011 * Math.sin(phase * 2 * Math.PI)))
+        .makeRotationFromEuler(rotation.set(-0.053, twist, 0.011 * Math.sin(phase * 2 * Math.PI)))
         .setPosition(0.014 * Math.sin(phase * 2 * Math.PI), hip - 0.885, 0.044)
-      torso.move(pose.multiplyMatrices(feet, rel))
+      torso.move(shoulders.multiplyMatrices(feet, rel))
       for (const s of [-1, 1]) {
         const { forward, ankle, swing } = walkCycle(phase + (s < 0 ? 0.5 : 0))
         const level = ankle + forward * Math.tan(slope)
         const gait = kneeFlex(hip - level, forward)
-        rel.makeRotationX(gait.thigh).setPosition(0.09 * s, hip, 0)
+        rel.makeRotationX(gait.thigh).setPosition(0.097 * s, hip, 0)
         thighs.move(pose.multiplyMatrices(feet, rel))
-        rel.makeRotationX(gait.calf).setPosition(0.09 * s, hip - gait.kneeDown, -gait.kneeForward)
+        rel.makeRotationX(gait.calf).setPosition(0.097 * s, hip - gait.kneeDown, -gait.kneeForward)
         calves.move(pose.multiplyMatrices(feet, rel))
         rel
           .makeRotationX(slope - 0.51 * Math.sin(2 * swing * Math.PI) * Math.sin(Math.PI * swing))
-          .setPosition(0.09 * s, level, -forward)
+          .setPosition(0.097 * s, level, -forward)
         shoes.move(pose.multiplyMatrices(feet, rel))
         rel
-          .makeRotationX(-0.061 - 0.86 * forward)
-          .setPosition(0.218 * s, hip + 0.469, -0.021 - s * 0.218 * twist)
-        arms.move(pose.multiplyMatrices(feet, rel))
+          .makeRotationFromEuler(rotation.set(-0.107 - 0.79 * forward, 0, s * 0.082))
+          .setPosition(0.203 * s, 1.329, 0)
+        arms.move(pose.multiplyMatrices(shoulders, rel))
       }
     }
     shadow.instanceMatrix.needsUpdate = true
