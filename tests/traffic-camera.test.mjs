@@ -37,7 +37,7 @@ test('chase boom clears sloping glass, low hoods and parked cars on inclined str
 test('parked and moving cars clip against the same transforms as their drawn instances', async (t) => {
   const vite = await createServer({
     configFile: false,
-    server: { middlewareMode: true, hmr: false, watch: null },
+    server: { middlewareMode: true, hmr: false, ws: false, watch: null },
     appType: 'custom',
     optimizeDeps: { noDiscovery: true },
   })

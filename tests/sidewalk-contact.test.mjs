@@ -33,7 +33,7 @@ test('contact handles negative grid edges, opposite windings, overlaps and verti
 test('the indexed supporting surface matches downward rays against real campus paving', async (t) => {
   const vite = await createServer({
     configFile: false,
-    server: { middlewareMode: true, hmr: false, watch: null },
+    server: { middlewareMode: true, hmr: false, ws: false, watch: null },
     appType: 'custom',
     optimizeDeps: { noDiscovery: true },
   })
