@@ -3,6 +3,7 @@ import { Fleet, heading, steel, StreetKit, type Frame } from './urbanKit'
 import { parkingRows, lotEast, stallWidth, type Road } from './urbanNetwork'
 import { cos30 } from './elevation'
 import { circuits, advance } from './urbanRoutes'
+import { cameraSweep, type CarBody } from './trafficCamera'
 import { random, terrainHeight } from './world'
 import { walkCycle, stride, kneeFlex } from './urbanStride'
 
@@ -180,16 +181,28 @@ function grandTourer(color: number, parked: boolean) {
   )
 }
 
+function vehicleKind(paint: number, parked: boolean): CarBody {
+  if (paint === 2 || paint === 5) return 'coupe'
+  return paint % 2 === Number(parked) ? 'utility' : 'sedan'
+}
+
+let probe: (eye: T.Vector3, desired: T.Vector3, elapsed?: number) => number = () => Infinity
+/** Supply elapsed before drawing traffic to check the upcoming frame. */
+export function trafficCameraDistance(eye: T.Vector3, desired: T.Vector3, elapsed?: number) {
+  return probe(eye, desired, elapsed)
+}
+
 export function cityTraffic(scene: T.Scene, roads: Road[], walks: Road[]) {
   const routes = circuits(roads),
     rand = random(82323)
   const palette = [0xdedfdc, 0x202529, 0xcd6828, 0x853329, 0x264360, 0x4780a7]
-  const motorists = palette.map((p, i) =>
-    i === 2 || i === 5 ? grandTourer(p, false) : automobile(p, i % 2 === 0, false),
-  )
-  const parked = palette.map((p, i) =>
-    i === 2 || i === 5 ? grandTourer(p, true) : automobile(p, i % 2 === 1, true),
-  )
+  const cars = (still: boolean) =>
+    palette.map((p, i) => {
+      const kind = vehicleKind(i, still)
+      return kind === 'coupe' ? grandTourer(p, still) : automobile(p, kind === 'utility', still)
+    })
+  const motorists = cars(false)
+  const parked = cars(true)
   const visitors = wardrobe.map((_, i) => commuter(i))
   const legs = [trousers(denim[0], tire), trousers(denim[1], 0x794936)]
   const wheels = rollingWheel(),
@@ -216,13 +229,13 @@ export function cityTraffic(scene: T.Scene, roads: Road[], walks: Road[]) {
     speed: number
     height: number
   }[] = []
-  const stationary: T.Matrix4[] = []
+  const stationary: { chassis: T.Matrix4; shadow: T.Matrix4; kind: CarBody }[] = []
   let lastVariant = -1
   function park(frame: Frame, sign: number) {
     const m = ground(frame, sign, 0.036)
     const variant = Math.floor(rand() * parked.length)
     // Keep the deterministic seed while avoiding matching parked pairs.
-    const previous = stationary.at(-1)?.elements
+    const previous = stationary.at(-1)?.chassis.elements
     const repeated =
       variant === lastVariant &&
       previous &&
@@ -230,7 +243,11 @@ export function cityTraffic(scene: T.Scene, roads: Road[], walks: Road[]) {
     lastVariant = repeated ? (variant + 1) % parked.length : variant
     parked[lastVariant].park(m)
     mountWheels(wheels, m, frame.x, true)
-    stationary.push(m.clone().scale(carShadow))
+    stationary.push({
+      chassis: m.clone(),
+      shadow: m.clone().scale(carShadow),
+      kind: vehicleKind(lastVariant, true),
+    })
   }
   for (const road of roads) {
     const room = road.length - road.begin.inset - road.end.inset
@@ -301,14 +318,57 @@ export function cityTraffic(scene: T.Scene, roads: Road[], walks: Road[]) {
   for (const group of [...visitors.flat(), ...legs.flat()])
     group.mount(scene, pedestrians.length * 2)
   const shadow = occlusion(scene, capacity + pedestrians.length + stationary.length)
-  const pos = new T.Vector3(),
-    dir = new T.Vector3()
+  const dir = new T.Vector3(),
+    pedestrianScale = new T.Vector3()
   const rel = new T.Matrix4(),
     shoulders = new T.Matrix4()
-  let lastTime = 0
-  return (t: number, camera: T.Camera, quality: number) => {
-    const dt = T.MathUtils.clamp(t - lastTime, 0, 0.1)
+  const moving = routes.flatMap((route) =>
+    route.cars.map((car) => ({
+      route,
+      car,
+      kind: vehicleKind(car.paint, false),
+      pos: new T.Vector3(),
+      chassis: new T.Matrix4(),
+      ready: false,
+    })),
+  )
+  // Chase runs before display. Share one traffic step between them and build
+  // a road-aligned pose lazily, only if a car is visible or near the camera.
+  let lastTime: number | undefined
+  function advanceTraffic(t: number) {
+    if (lastTime === t) return
+    const dt = T.MathUtils.clamp(t - (lastTime ?? 0), 0, 0.1)
     lastTime = t
+    for (const route of routes) advance(route, t, dt)
+    for (const item of moving) {
+      item.route.curve.getPointAt(item.car.at / item.route.length, item.pos)
+      item.ready = false
+    }
+  }
+  function chassis(item: (typeof moving)[number]) {
+    if (!item.ready) {
+      const { route, car, pos } = item
+      route.curve.getTangentAt(car.at / route.length, dir)
+      item.chassis.copy(ground({ x: pos.x, z: pos.z, dx: dir.x, dz: dir.z }, 1, 0.038))
+      item.ready = true
+    }
+    return item.chassis
+  }
+  const sweep = cameraSweep()
+  probe = (eye, desired, elapsed = lastTime ?? 0) => {
+    advanceTraffic(elapsed)
+    sweep.begin(eye, desired)
+    for (const item of stationary) {
+      const a = item.chassis.elements
+      if (sweep.near(a[12], a[14])) sweep.check(item.chassis, item.kind)
+    }
+    for (const item of moving) {
+      if (sweep.near(item.pos.x, item.pos.z)) sweep.check(chassis(item), item.kind)
+    }
+    return sweep.distance
+  }
+  return (t: number, camera: T.Camera, quality: number) => {
+    advanceTraffic(t)
     const scale = [0.5, 0.75, 1, 1.45][quality]
     const { x, y, z } = camera.position
     const near = (px: number, py: number, pz: number, radius: number) =>
@@ -316,23 +376,18 @@ export function cityTraffic(scene: T.Scene, roads: Road[], walks: Road[]) {
     for (const group of parked) group.refresh(camera, quality, true)
     for (const group of motion) group.refresh(camera, quality, true)
     shadow.count = 0
-    for (const m of stationary) {
-      const a = m.elements
-      if (near(a[12], a[13], a[14], 301)) shadow.setMatrixAt(shadow.count++, m)
+    for (const item of stationary) {
+      const a = item.shadow.elements
+      if (near(a[12], a[13], a[14], 301)) shadow.setMatrixAt(shadow.count++, item.shadow)
     }
-    for (const route of routes) {
-      advance(route, t, dt)
-      for (const car of route.cars) {
-        const u = car.at / route.length
-        route.curve.getPointAt(u, pos)
-        if (!near(pos.x, 22, pos.z, 343)) continue
-        route.curve.getTangentAt(u, dir)
-        const m = ground({ x: pos.x, z: pos.z, dx: dir.x, dz: dir.z }, 1, 0.038)
-        motorists[car.paint].move(m)
-        mountWheels(wheels, m, -car.at / 0.339, false)
-        if (car.braking) brakes.move(m)
-        shadow.setMatrixAt(shadow.count++, m.scale(carShadow))
-      }
+    for (const item of moving) {
+      const { pos, car } = item
+      if (!near(pos.x, 22, pos.z, 343)) continue
+      const m = chassis(item)
+      motorists[car.paint].move(m)
+      mountWheels(wheels, m, -car.at / 0.339, false)
+      if (car.braking) brakes.move(m)
+      shadow.setMatrixAt(shadow.count++, pose.copy(m).scale(carShadow))
     }
     for (const { road, delay, side, index, speed, height } of pedestrians) {
       const from = road.begin.inset + 6
@@ -358,7 +413,7 @@ export function cityTraffic(scene: T.Scene, roads: Road[], walks: Road[]) {
         pivot * Math.sign(span - travel) * (travel < span * 0.5 || travel > 1.5 * span ? -1 : 1)
       feet
         .makeRotationY(yaw)
-        .scale(pos.set(height * fit, height, height))
+        .scale(pedestrianScale.set(height * fit, height, height))
         .setPosition(frame.x, py, frame.z)
       const twist = 0.063 * Math.cos(2 * Math.PI * phase)
       rel
