@@ -44,6 +44,49 @@ const lighting = `
     RE_Direct(lamp,geometryPosition,geometryNormal,geometryViewDir,geometryClearcoatNormal,material,reflectedLight);
   }
 `
+export const pilotSun = { value: new T.Vector3() }
+export const localSky = { value: null as T.CubeTexture | null }
+const probeEnabled = {
+  get value() {
+    return localSky.value !== null
+  },
+}
+
+// Feed the local horizon to the physical material *before* its BRDF and
+// clearcoat Fresnel evaluation. World-space reflections stay anchored to
+// the city as the player turns. The coarser mip levels soften rough metal.
+const reflection = `
+  #include <lights_fragment_maps>
+  vec3 nw=inverseTransformDirection(geometryNormal,viewMatrix);
+  vec3 rw=inverseTransformDirection(reflect(-geometryViewDir,geometryNormal),viewMatrix);
+  float skyView=smoothstep(-.14,.42,rw.y);
+  vec3 dusk=mix(vec3(.066,.073,.089),vec3(.28,.39,.56),skyView);
+  vec3 localLight=hasLocalSky?textureLod(localSky,rw,clamp(roughnessFactor*8.5,1.4,6.)).rgb:dusk;
+  // Cloud cover produces broad cool highlights, with a much narrower
+  // warm band reflecting the western horizon on the lacquer.
+  vec3 openSky=normalize(vec3(-pilotSun.x,.68,-pilotSun.z));
+  float northLight=pow(max(0.,dot(rw,openSky)),5.);
+  vec3 skylight=vec3(.56,.73,1.)*northLight;
+  vec3 reflectionLight=localLight*1.48 + dusk*.67 + skylight*.84;
+  float facing=smoothstep(-.53,.91,dot(nw,openSky));
+  reflectionLight+=vec3(.144,.173,.208)*facing;
+  radiance=radiance*.6 + reflectionLight;
+  #ifdef USE_CLEARCOAT
+    vec3 coatDir=inverseTransformDirection(reflect(-geometryViewDir,geometryClearcoatNormal),viewMatrix);
+    vec3 coatSky=hasLocalSky?textureLod(localSky,coatDir,max(1.1,material.clearcoatRoughness*7.5)).rgb:dusk;
+    clearcoatRadiance=clearcoatRadiance*.65+coatSky*2.15+skylight*2.45;
+  #endif
+  iblIrradiance+=PI*mix(vec3(.069,.07,.077),vec3(.218,.278,.405),nw.y*.5+.5);
+`
+// Preserve the supplied texture, inlays, gold, graphite and edge wear.
+// Oxblood and red use a warmer pigment under a neutral clear lacquer.
+const paint = `
+  #include <color_fragment>
+  float redPaint=smoothstep(.048,.16,diffuseColor.r)* (1.-smoothstep(.13,.36,
+    max(diffuseColor.g,diffuseColor.b)/max(diffuseColor.r,.001)));
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(diffuseColor.r*1.18,
+    diffuseColor.g*.88+diffuseColor.r*.019,diffuseColor.b*.62),redPaint);
+`
 const finished = new WeakSet<T.Material>()
 export function lightPilot(...objects: T.Object3D[]) {
   for (const group of objects)
@@ -54,13 +97,19 @@ export function lightPilot(...objects: T.Object3D[]) {
         finished.add(mat)
         const build = mat.onBeforeCompile,
           key = mat.customProgramCacheKey()
-        mat.customProgramCacheKey = () => key + '-pilot-lamp'
+        mat.customProgramCacheKey = () => key + '-pilot-local-sky'
         mat.onBeforeCompile = (program, renderer) => {
           build.call(mat, program, renderer)
           program.uniforms.pilotLamp = { value: bulbs }
+          program.uniforms.pilotSun = pilotSun
+          program.uniforms.localSky = localSky
+          program.uniforms.hasLocalSky = probeEnabled
           program.fragmentShader =
-            'uniform vec3 pilotLamp[2];\n' +
-            program.fragmentShader.replace('#include <lights_fragment_begin>', lighting)
+            'uniform vec3 pilotLamp[2], pilotSun; uniform samplerCube localSky; uniform bool hasLocalSky;\n' +
+            program.fragmentShader
+              .replace('#include <lights_fragment_begin>', lighting)
+              .replace('#include <lights_fragment_maps>', reflection)
+              .replace('#include <color_fragment>', paint)
         }
       }
     })

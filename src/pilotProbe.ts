@@ -1,0 +1,94 @@
+import * as T from 'three'
+import { skyUniforms } from './climate'
+import { localSky, pilotSun } from './pilotLighting'
+
+// Reflect the *visible* dusk gradient. The source HDR by itself is a different
+// colour and contains no skyline. Reuse the world buffers without the city
+// materials, water pass, pilot, headlights or particles in the capture.
+export function pilotProbe(renderer: T.WebGLRenderer, scene: T.Scene) {
+  pilotSun.value = skyUniforms.solar.value
+  const env = new T.Scene()
+  const sky = scene.getObjectByName('Dusk sky')!.clone()
+  env.add(sky)
+  const backdrop = new T.ShaderMaterial({
+    uniforms: { solar: skyUniforms.solar, mist: skyUniforms.storm },
+    side: T.DoubleSide,
+    vertexShader: `
+      varying vec3 p, n;
+      void main(){
+        p=(modelMatrix*vec4(position,1.)).xyz;
+        n=mat3(modelMatrix)*normal;
+        gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
+      }`,
+    fragmentShader: `
+      varying vec3 p,n;
+      uniform vec3 solar;
+      uniform float mist;
+      void main(){
+        vec3 side=normalize(n);
+        float lit=max(dot(side,solar),0.);
+        vec3 base=mix(vec3(.059,.071,.09),vec3(.128,.143,.165),abs(side.y));
+        vec2 room=vec2((p.x+p.z)*.31,p.y*.307);
+        float pane=fract(sin(dot(floor(room),vec2(13.2,67.3)))*415.27);
+        vec2 frame=abs(fract(room)-.5);
+        float lamp=step(.81,pane)*step(max(frame.x,frame.y),.35)*(1.-abs(side.y));
+        vec3 color=base+vec3(1.,.49,.19)*(.25*lit*(1.-mist)+1.38*lamp);
+        gl_FragColor=vec4(color,1.);
+      }`,
+  })
+  scene.updateMatrixWorld()
+  scene.traverse((o) => {
+    if (
+      !(o instanceof T.Mesh) ||
+      o instanceof T.InstancedMesh ||
+      !(o.userData.district || o.userData.campusSolid)
+    )
+      return
+    const mesh = new T.Mesh(o.geometry, backdrop)
+    mesh.matrixAutoUpdate = false
+    mesh.matrix.copy(o.matrixWorld)
+    env.add(mesh)
+  })
+  const ground = new T.Mesh(
+    new T.PlaneGeometry(14000, 14000),
+    new T.MeshBasicMaterial({ color: 0x424757 }),
+  )
+  ground.rotateX(-Math.PI / 2)
+  env.add(ground)
+  const map = new T.WebGLCubeRenderTarget(128, {
+    type: renderer.extensions.has('EXT_color_buffer_float') ? T.HalfFloatType : T.UnsignedByteType,
+    minFilter: T.LinearMipmapLinearFilter,
+    generateMipmaps: true,
+  })
+  map.texture.name = 'Pilot • local sunset'
+  const probe = new T.CubeCamera(0.12, 250000, map)
+  let last = -Infinity,
+    mist = -1,
+    loaded = false
+  return (t: number, at: T.Vector3, floor: number, quality: number) => {
+    if (quality === 0 || at.y < 0) {
+      localSky.value = null
+      last = -Infinity
+      return
+    }
+    // Walking updates after a few paces. At speed, cap the capture rate
+    // and refresh immediately on a jump to a new viewpoint or visibility.
+    const distance = at.distanceToSquared(probe.position)
+    if (
+      mist === skyUniforms.storm.value &&
+      loaded === skyUniforms.hasSky.value &&
+      distance < 160 ** 2 &&
+      t - last < 5 &&
+      (t - last < 0.28 || distance < (at.y - floor < 13 ? 3 : 19) ** 2)
+    )
+      return
+    probe.position.copy(at)
+    sky.position.copy(at)
+    ground.position.set(at.x, Math.min(at.y - 0.4, floor), at.z)
+    probe.update(renderer, env)
+    localSky.value = map.texture
+    last = t
+    mist = skyUniforms.storm.value
+    loaded = skyUniforms.hasSky.value
+  }
+}

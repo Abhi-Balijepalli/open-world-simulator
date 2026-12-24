@@ -78,29 +78,6 @@ function cameraFrame(bind: T.Matrix4, back: T.Vector3) {
   const y = new T.Vector3().crossVectors(z, x)
   return new T.Matrix4().makeBasis(x, y, z).copyPosition(bind).invert()
 }
-// A camera-local strip reflection keeps the metallic lacquer legible in
-// street shadow without adding a light to the rest of Seattle.
-function helmetFinish(original: T.Material) {
-  if (!(original instanceof T.MeshStandardMaterial)) return original
-  const coat = original.clone()
-  coat.envMapIntensity = 2.4
-  coat.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace(
-      '#include <opaque_fragment>',
-      `
-      vec3 glance=reflect(-normalize(vViewPosition),normal);
-      float rim=pow(clamp(1.-abs(dot(normal,normalize(vViewPosition))),0.,1.),3.);
-      float panel=pow(max(0.,dot(glance,normalize(vec3(.15,.8,.25)))),16.);
-      float stripe=smoothstep(.92,.99,abs(glance.x))*smoothstep(-.5,.1,glance.y);
-      outgoingLight+=diffuseColor.rgb*(.19+.34*max(0.,normal.y)+.22*rim);
-      outgoingLight+=vec3(.54,.71,1.)*(.25*panel+.18*stripe+.04*rim);
-      #include <opaque_fragment>
-    `,
-    )
-  }
-  return coat
-}
-
 function gauntlet(group: T.Group, source: T.Object3D, side: Side) {
   const arm = new T.Bone(),
     wrist = new T.Bone()
@@ -155,7 +132,7 @@ function gauntlet(group: T.Group, source: T.Object3D, side: Side) {
       inverses.push(new T.Matrix4().makeTranslation(-pivot.x, -pivot.y, -pivot.z).multiply(frame))
     })
     const skeleton = new T.Skeleton(joints, inverses)
-    const sleeve = new T.SkinnedMesh(geometry, helmetFinish(mesh.material))
+    const sleeve = new T.SkinnedMesh(geometry, mesh.material.clone())
     sleeve.name = mesh.name + ' cockpit ' + side
     sleeve.bind(skeleton, mesh.bindMatrix)
     sleeve.frustumCulled = false

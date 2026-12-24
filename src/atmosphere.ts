@@ -107,6 +107,10 @@ function surface(sky: boolean, tex: T.Texture) {
       float shelf=smoothstep(.38,.67,.34*bend.y+.66*wool);
       float band=smoothstep(.003,.042,h)*(1.-smoothstep(.054,.11,h));
       L=mix(L,vec3(.022,.041,.082)+edge*.28*fiery,.72*band*shelf*(1.-.62*fiery));
+      // Backscattered sunset above the blue shadow of the earth. Keep
+      // the eastern light to a low, broken band under the cloud deck.
+      float belt=exp(-pow(abs(h-.094)*8.8,2.))*(1.-west)*(1.-storm);
+      L+=vec3(.135,.049,.017)*belt*(.38+.88*rim+.20*silver);
       L+=vec3(1.,.50,.14)*(.28*pow(sun,23.)+.92*pow(sun,415.)+21.*smoothstep(.999946,.999979,sun))*(1.-storm);
       return mix(L,vec3(.009,.021,.067),alt*(.44+.54*smoothstep(.02,.45,h)));
     }
@@ -167,6 +171,14 @@ function surface(sky: boolean, tex: T.Texture) {
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
       if (cameraPosition.y>0.0) {
+        ${
+          sky
+            ? ''
+            : `
+          float marineHaze=(1.-exp(-path*path*.00000077))*smoothstep(.01,.35,storm);
+          gl_FragColor.rgb=mix(gl_FragColor.rgb,linearToOutputTexel(vec4(horizon,1.)).rgb,marineHaze);
+        `
+        }
         float rim=(1.-smoothstep(.0,${sky ? '.033' : '.012'},abs(d.y)))*(1.-.78*max(0.,dot(d,solar)));
         gl_FragColor.rgb=mix(gl_FragColor.rgb,linearToOutputTexel(vec4(horizon,1.)).rgb,rim*.86);
       }
@@ -248,6 +260,7 @@ export function environment(scene: T.Scene) {
     air = surface(true, tex),
     water = surface(false, tex)
   const sky = part(scene, new T.SphereGeometry(225000, 32, 24), air)
+  sky.name = 'Dusk sky'
   sky.renderOrder = 10
   const ocean = part(scene, new T.PlaneGeometry(340000, 340000), water)
   ocean.rotation.x = -Math.PI / 2

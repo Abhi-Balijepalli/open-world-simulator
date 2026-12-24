@@ -49,36 +49,6 @@ function disposeMeshes(...groups: T.Object3D[]) {
   }
 }
 
-// Broad sky and high-rise reflections on very metallic personal assets.
-// Use view-space light shapes for legible highlights on the shaded side
-// of the suit without adding a lamp to every material in Seattle.
-function visorFill(mat: T.Material) {
-  if (!(mat instanceof T.MeshStandardMaterial)) return
-  mat.customProgramCacheKey = () => 'powered-finish'
-  mat.onBeforeCompile = (s) => {
-    s.fragmentShader = s.fragmentShader.replace(
-      '#include <opaque_fragment>',
-      `
-      vec3 eye=normalize(vViewPosition);
-      vec3 r=reflect(-eye,normal);
-      float edge=pow(1.-max(0.,dot(eye,normal)),3.);
-      float cool=pow(max(0.,dot(r,normalize(vec3(-.74,.54,.37)))),9.);
-      float warm=pow(max(0.,dot(r,normalize(vec3(.49,.77,.53)))),17.);
-      float window=smoothstep(.87,.985,abs(r.x))*smoothstep(-.6,.34,r.y);
-      float keyLight=max(0.,dot(normal,normalize(vec3(-.42,.78,1.))));
-      vec3 polished=mix(vec3(.075), diffuseColor.rgb,metalnessFactor);
-      vec3 skyBounce=vec3(.69,.82,1.)*(.11+.24*keyLight)+vec3(.16,.091,.053);
-      float gold=smoothstep(.36,.80,diffuseColor.r)*smoothstep(.11,.36,diffuseColor.g);
-      outgoingLight+=diffuseColor.rgb*skyBounce*(1.-.58*gold);
-      vec3 buildings=(vec3(.7,.86,1.)*(cool*1.21+window*.88)+vec3(1.,.8,.58)*warm*1.92);
-      outgoingLight+=(polished+.082)*buildings*(1.-roughnessFactor*.68)*(1.-.27*gold);
-      outgoingLight+=vec3(.087,.115,.164)*edge;
-      #include <opaque_fragment>
-    `,
-    )
-  }
-}
-
 function character(camera: T.PerspectiveCamera, asset: GLTF) {
   const body = asset.scene
   const mixer = flightMixer(body, asset.animations)
@@ -104,7 +74,6 @@ function character(camera: T.PerspectiveCamera, asset: GLTF) {
   // already hidden explicitly in helmet and scenery views.
   body.traverse((m) => {
     if (m instanceof T.Mesh) {
-      for (const mat of Array.isArray(m.material) ? m.material : [m.material]) visorFill(mat)
       m.frustumCulled = false
       m.receiveShadow = true
     }

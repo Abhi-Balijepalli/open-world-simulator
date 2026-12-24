@@ -1,4 +1,5 @@
 import { streetParticles } from './streetParticles'
+import { pilotProbe } from './pilotProbe'
 import { renderBackend } from './renderBackend'
 import { trafficCameraDistance } from './urbanTraffic'
 import { optics } from './optics'
@@ -95,6 +96,7 @@ const buildings = city(scene, localLayer?.buildings),
   physics = damage(scene, buildings, sun)
 const personal = localSuit(camera, scene)
 const reflections = renderer instanceof T.WebGLRenderer ? shoreline(renderer, scene) : undefined
+const pilotSky = renderer instanceof T.WebGLRenderer ? pilotProbe(renderer, scene) : undefined
 const canopy = vegetation(scene, buildings)
 const particles = streetParticles(scene, backend.device)
 const streetscape = urban(scene, particles.emit)
@@ -627,6 +629,13 @@ function tick(now: number) {
   )
   nativeFrame?.()
   renderer.info.reset()
+  if (actor && !scenic)
+    pilotSky?.(
+      elapsed,
+      actor.model.position,
+      Math.max(0, terrainHeight(p.x, p.z)),
+      pref.selectedIndex,
+    )
   reflections?.(camera, pref.selectedIndex, elapsed)
   renderer.render(scene, camera)
   lens?.draw()
