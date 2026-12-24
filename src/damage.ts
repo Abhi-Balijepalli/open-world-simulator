@@ -215,7 +215,7 @@ export function damage(scene: T.Scene, buildings: Building[], sun: T.Directional
     },
     tick(dt: number, camera: T.Camera) {
       settle(dt)
-      fx.tick(dt, camera, debrisContact)
+      fx.tick(dt, camera, debrisContact, player)
       for (const [index, event] of secondary) impact(index, event)
       secondary.clear()
     },
