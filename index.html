@@ -37,7 +37,9 @@
           <button id="settings" title="Settings" aria-label="Settings">
             <i data-lucide="settings"></i>
           </button>
-          <button id="pause" title="Pause (P)" aria-label="Pause"><i data-lucide="pause"></i></button>
+          <button id="pause" title="Pause (P)" aria-label="Pause">
+            <i data-lucide="pause"></i>
+          </button>
         </nav>
       </header>
       <div id="poi">
@@ -55,7 +57,9 @@
           <canvas width="384" height="384" id="mini"></canvas>
         </button>
         <div id="nearStreet"></div>
-        <div class="location"><i data-lucide="map-pin"></i><span id="district"></span><kbd>M</kbd></div>
+        <div class="location">
+          <i data-lucide="map-pin"></i><span id="district"></span><kbd>M</kbd>
+        </div>
       </section>
       <div id="hints">
         <span><kbd>WASD</kbd> Move</span><span><kbd>Space</kbd> Ascend</span
@@ -66,12 +70,16 @@
         <div id="equipment">
           <span id="toolName">Pulse cannon</span>
           <div id="slots">
-            <button title="Pulse cannon (1)" class="selected"><i data-lucide="crosshair"></i>1</button>
+            <button title="Pulse cannon (1)" class="selected">
+              <i data-lucide="crosshair"></i>1
+            </button>
             <button title="Impact wave (2)"><i data-lucide="waves"></i>2</button>
             <button title="Survey scanner (3)"><i data-lucide="scan-line"></i>3</button>
           </div>
         </div>
-        <div id="charge"><i data-lucide="zap"></i> Suit energy <strong id="energy">100%</strong></div>
+        <div id="charge">
+          <i data-lucide="zap"></i> Suit energy <strong id="energy">100%</strong>
+        </div>
         <div id="meter"></div>
       </section>
     </div>
@@ -91,7 +99,8 @@
       </div>
       <div id="help">
         <p>
-          Click the world to capture your mouse. Aim with the mouse or arrow keys. Press Esc to release.
+          Click the world to capture your mouse. Aim with the mouse or arrow keys. Press Esc to
+          release.
         </p>
         <dl>
           <dt>Fly forward / back · strafe</dt>
@@ -114,7 +123,9 @@
           <dd>M · P · R</dd>
         </dl>
         <p>
-          Aim at a building to fracture its facade. Scan to check distance and integrity. Damage persists locally until you restore buildings in the pause menu. Land with Q, walk with WASD and lift off with Space.
+          Aim at a building to fracture its facade. Scan to check distance and integrity. Damage
+          persists locally until you restore buildings in the pause menu. Land with Q, walk with
+          WASD and lift off with Space.
         </p>
       </div>
       <div id="prefs">
@@ -128,7 +139,9 @@
         >
         <p id="qualityInfo"></p>
         <label>Sunset atmosphere<select id="climate"></select></label>
-        <label>Look sensitivity<input type="range" min="1" max="10" id="sensitivity" value="5" /></label>
+        <label
+          >Look sensitivity<input type="range" min="1" max="10" id="sensitivity" value="5"
+        /></label>
         <label>Flight hints<input type="checkbox" id="showHints" checked /></label>
         <p id="device"></p>
         <button id="check">Run 3-second graphics check</button>
@@ -137,16 +150,18 @@
         <p>Active layer • <span id="layerName"></span></p>
         <h3>Building outlines</h3>
         <p>
-          Choose a Seattle ZIP with a shapefile or GeoJSON. A local import replaces the building layer in
-          this browser until you restore the bundled map. Missing heights use compatible bundled outlines and LiDAR estimates. Distinct tower footprints may be retained.
+          Choose a Seattle ZIP with a shapefile or GeoJSON. A local import replaces the building
+          layer in this browser until you restore the bundled map. Missing heights use compatible
+          bundled outlines and LiDAR estimates. Distinct tower footprints may be retained.
         </p>
         <input type="file" id="zip" aria-label="Building outlines ZIP" accept=".zip" />
         <button id="applyLayer" hidden>Apply outlines and restart</button>
         <button id="restoreLayer" hidden>Restore bundled map and restart</button>
         <h3>Historical street comparison</h3>
         <p>
-          Compare <a href="https://www.maptiler.com/copyright/" target="_blank" rel="noopener">MapTiler</a> OpenMapTiles street names to the Seattle street index. The active streets stay
-          unchanged.
+          Compare
+          <a href="https://www.maptiler.com/copyright/" target="_blank" rel="noopener">MapTiler</a>
+          OpenMapTiles street names to the Seattle street index. The active streets stay unchanged.
         </p>
         <input type="file" id="mbtiles" aria-label="Street comparison MBTiles" accept=".mbtiles" />
         <p id="mapStatus" role="status">Files stay on your device.</p>
@@ -156,8 +171,18 @@
         <p>Original flight simulation, armor and procedural scenery • Apache 2.0</p>
         <h3>Streets and paths</h3>
         <p>
-          <a href="https://data.seattle.gov/" target="_blank" rel="noopener"
+          <a
+            href="https://data.seattle.gov/dataset/Seattle-Streets/w3hh-bqt5"
+            target="_blank"
+            rel="noopener"
             >City of Seattle • Seattle Open Data</a
+          >
+          ·
+          <a
+            href="https://data.seattle.gov/stories/s/Data-Policy/6ukr-wvup/"
+            target="_blank"
+            rel="noopener"
+            >Data policy</a
           ><br />
           Street centerlines and pavement widths via
           <a
@@ -192,7 +217,8 @@
         </p>
         <p>
           Building and water layers • ©
-          <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> and ©
+          <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a>
+          and ©
           <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener"
             >OpenStreetMap contributors</a
           >. ODbL 1.0 via
@@ -210,18 +236,55 @@
         </p>
         <h3>Terrain and lighting</h3>
         <p>
-          <a href="https://www.usgs.gov/3d-elevation-program" target="_blank" rel="noopener">USGS 3DEP</a>
+          <a href="https://www.usgs.gov/3d-elevation-program" target="_blank" rel="noopener"
+            >USGS 3DEP</a
+          >
           elevation and King County LiDAR •
-          <a href="https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPImagery/ImageServer/" target="_blank" rel="noopener">USDA NAIP</a>
-          aerial photography via The National Map (public domain). Roof estimates supplement the ODbL
-          outlines. <a id="heightDownload" download="roof-heights.json">Download the height supplement</a>.
+          <a
+            href="https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPImagery/ImageServer/"
+            target="_blank"
+            rel="noopener"
+            >USDA NAIP</a
+          >
+          aerial photography via The National Map (public domain). Roof estimates supplement the
+          ODbL outlines.
+          <a id="heightDownload" download="roof-heights.json">Download the height supplement</a>.
         </p>
-        <p><a href="https://polyhaven.com/a/belfast_sunset_puresky" rel="noopener" target="_blank">Belfast Sunset (Pure Sky)</a> by Dimitrios Savva, Greg Zaal and Jarod Guest, and <a href="https://polyhaven.com/a/leafy_grass" target="_blank" rel="noopener">Leafy Grass</a> by Charlotte Baglioni, Poly Haven (CC0).</p>
-        <p>Optional local <a href="https://www.arcgis.com/home/item.html?id=1ea2f226716e417e8a554476f4337c51" target="_blank" rel="noopener">Building Outlines 2023</a> from the City of Seattle Enterprise GIS Data Team.</p>
+        <p>
+          <a href="https://polyhaven.com/a/belfast_sunset_puresky" rel="noopener" target="_blank"
+            >Belfast Sunset (Pure Sky)</a
+          >
+          by Dimitrios Savva, Greg Zaal and Jarod Guest, and
+          <a href="https://polyhaven.com/a/leafy_grass" target="_blank" rel="noopener"
+            >Leafy Grass</a
+          >
+          by Charlotte Baglioni, Poly Haven (CC0).
+        </p>
+        <p>
+          Optional local
+          <a
+            href="https://www.arcgis.com/home/item.html?id=1ea2f226716e417e8a554476f4337c51"
+            target="_blank"
+            rel="noopener"
+            >Building Outlines 2023</a
+          >
+          from the City of Seattle Enterprise GIS Data Team.
+        </p>
+        <p>
+          <a href="https://polyhaven.com/a/asphalt_02" target="_blank" rel="noopener">Asphalt 02</a>
+          and
+          <a href="https://polyhaven.com/a/concrete_floor_02" target="_blank" rel="noopener"
+            >Concrete Floor 02</a
+          >
+          by Rob Tuytel, Poly Haven (CC0).
+        </p>
         <h3>Built with</h3>
         <p>
-          Three.js, fflate, proj4 (MIT), wa-sqlite, Mapbox Vector Tile, Pbf, Lucide icons (ISC and MIT),
-          Space Grotesk by Florian Karsten and Barlow Condensed by Jeremy Tribby (SIL OFL 1.1).
+          Three.js, fflate, proj4, wa-sqlite, Mapbox Vector Tile, Pbf, Lucide icons, Space Grotesk
+          by Florian Karsten and Barlow Condensed by Jeremy Tribby (SIL OFL 1.1).
+          <a href="%BASE_URL%licensing/notices.txt" target="_blank" rel="noopener"
+            >Third-party license notices</a
+          >.
         </p>
       </div>
       <div id="atlas">
@@ -239,8 +302,8 @@
         </div>
         <canvas width="1200" height="1080" id="bigMap"></canvas>
         <p>
-          North up • Partial street coverage • City of Seattle • © OpenMapTiles • © OpenStreetMap
-          contributors (ODbL)
+          North up • Partial street coverage • City of Seattle • © OpenMapTiles.org • ©
+          OpenStreetMap contributors (ODbL)
         </p>
         <div id="locations"></div>
       </div>
