@@ -2,7 +2,7 @@ import { drawCampus } from './campus'
 import { skyline } from './buildings'
 import { landscape } from './terrain'
 import * as T from 'three'
-import { terrainHeight, sites } from './world.ts'
+import { waterfront } from './waterfront'
 
 export function part(
   parent: T.Object3D,
@@ -45,27 +45,7 @@ export function city(scene: T.Scene, local?: import('./local').Outlines) {
   landscape(scene)
   drawCampus(scene)
   const buildings = skyline(scene, local)
-  const wheel = sites[3]
-  part(
-    scene,
-    new T.TorusGeometry(26, 1, 8, 48),
-    0xeee6dc,
-    wheel.x,
-    terrainHeight(wheel.x, wheel.z) + 27,
-    wheel.z,
-  ).rotation.y = Math.PI / 2
-  for (let i = 0; i < 10; i++) {
-    box(
-      scene,
-      0xdbdfda,
-      wheel.x,
-      terrainHeight(wheel.x, wheel.z) + 27,
-      wheel.z,
-      1,
-      52,
-      0.4,
-    ).rotation.x = i * 0.314
-  }
+  waterfront(scene, buildings)
   scene.traverse((obj) => {
     if (
       obj instanceof T.Mesh &&

@@ -15,7 +15,7 @@ export const sites = [
   point('Space Needle', 47.6205, -122.3493, 184),
   point('Pike Place Market', 47.6095, -122.3425, 24),
   point('Columbia Center', 47.6049, -122.3303, 284),
-  point('Great Wheel', 47.6062, -122.3425, 54),
+  point('Great Wheel', 47.606145, -122.342487, 53),
   point('Climate Pledge Arena', 47.6221, -122.354, 45),
   point('Smith Tower', 47.6019, -122.3318, 148),
   point('Rainier Square', 47.609, -122.3355, 259),
