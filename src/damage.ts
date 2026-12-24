@@ -1,3 +1,4 @@
+import { landmarkCollision } from './landmarkCollision'
 import { reflectionLayer } from './reflections'
 import * as T from 'three'
 import { inside, land, random, terrainHeight, type Player } from './world'
@@ -16,6 +17,7 @@ import { crush, fractureRadius, shellGeometry, rubbleHeight, rubbleGeometry } fr
 import type { SecondaryContact } from './particles'
 
 export function damage(scene: T.Scene, buildings: Building[], sun: T.DirectionalLight) {
+  const landmarks = landmarkCollision(scene)
   const fx = particles(scene)
   const journal = damageJournal(() => localStorage)
   // A crushed building no longer takes shots, but its rubble still supports a pilot.
@@ -187,6 +189,11 @@ export function damage(scene: T.Scene, buildings: Building[], sun: T.Directional
           contact.copy(hit)
         }
       }
+      const landmark = landmarks.scan(ray, nearest)
+      if (landmark)
+        return tool === 2
+          ? landmark.name + ' • ' + Math.round(landmark.distance) + ' m'
+          : landmark.name + ' • Protected'
       if (index < 0) return 'No structure in range'
       if (tool === 2)
         return (
@@ -201,12 +208,13 @@ export function damage(scene: T.Scene, buildings: Building[], sun: T.Directional
     },
     collide(p: Player, previous: T.Vector3) {
       player = p
-      return moveAgainstBuildings(p, previous, sweep, impact)
+      const notice = landmarks.collide(p, previous, sweep)
+      return moveAgainstBuildings(p, previous, sweep, impact) ?? notice
     },
     cameraDistance(eye: T.Vector3, desired: T.Vector3) {
       const length = eye.distanceTo(desired)
       const hit = sweep(eye, desired, 0.17, 0.17)
-      let distance = hit.t * length
+      let distance = Math.min(hit.t, landmarks.sweep(eye, desired, 0.17, 0.17).t) * length
       for (let d = 0.25; d <= distance + 0.25; d += 0.25) {
         const u = Math.min(d, distance) / (length || 1)
         const x = eye.x + u * (desired.x - eye.x),
