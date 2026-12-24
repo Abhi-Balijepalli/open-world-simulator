@@ -74,3 +74,46 @@ test('save identities match unchanged geometry and quarantine altered footprints
   assert.notEqual(structureKey(b), structureKey(rectangle(64, 8.1)))
   assert.notEqual(structureKey(b), structureKey({ ...b, h: 24 }))
 })
+
+import { ShapeUtils, Vector2 } from 'three'
+import { cutFace, shellGeometry, crush } from '../src/fracture.ts'
+
+test('fracture cuts conserve the original surface area even across a facade corner', () => {
+  const square = (x, y, r) => [
+    new Vector2(x - r, y - r),
+    new Vector2(x + r, y - r),
+    new Vector2(x + r, y + r),
+    new Vector2(x - r, y + r),
+  ]
+  for (const [x, expected] of [
+    [0, 4],
+    [5, 2],
+    [8, 0],
+  ]) {
+    const { pieces, center } = cutFace(square(0, 0, 5), square(x, 0, 1))
+    assert.equal(ShapeUtils.area(center), expected)
+    assert.equal(pieces.reduce((total, poly) => total + ShapeUtils.area(poly), 0) + expected, 100)
+  }
+})
+test('a hit reveals a recessed core and leaves an intact roof, then floors fall to a stable collider', () => {
+  const b = rectangle()
+  const g = shellGeometry(b, [{ ...point(60), joules: 450000 }])
+  assert.deepEqual(
+    g.groups.map((q) => q.materialIndex),
+    [0, 1, 2],
+  )
+  const pos = g.getAttribute('position')
+  assert.ok(pos.array.every(Number.isFinite))
+  assert.ok(pos.array.some((x, i) => i % 3 === 0 && x > 61 && x < 62))
+  const deform = crush(b, g)
+  const height = () => {
+    g.computeBoundingBox()
+    return g.boundingBox.max.y - b.base
+  }
+  assert.equal(height(), 12)
+  assert.ok(Math.abs(deform(0.5).height - height()) < 0.00001)
+  assert.ok(height() > 10 && height() < 12)
+  const rest = deform(3)
+  assert.ok(rest.settled && Math.abs(rest.height - height()) < 0.00001 && rest.height > 0)
+  assert.deepEqual(deform(10), rest)
+})
