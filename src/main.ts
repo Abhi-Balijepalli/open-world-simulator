@@ -23,7 +23,8 @@ import {
   RotateCcw,
   Play,
 } from 'lucide'
-import { clamp, move, spawn, sites, land } from './world'
+import { chase } from './chase'
+import { clamp, move, spawn, sites, land, grid, terrainHeight } from './world'
 import { city, box, detailLevel } from './scenery'
 import { environment } from './atmosphere'
 import { armor } from './armor'
@@ -55,15 +56,32 @@ if (!canvas.getContext('webgl2', { antialias: true, alpha: false })) {
 }
 const localLayer = await stored().catch(() => undefined)
 localMenu(localLayer)
-const renderer = new T.WebGLRenderer({ canvas, antialias: true })
+const renderer = new T.WebGLRenderer({ canvas, antialias: true, reversedDepthBuffer: true })
 const scene = new T.Scene()
-const camera = new T.PerspectiveCamera(57, 1, 0.08, 65000)
+const camera = new T.PerspectiveCamera(57, 1, 0.12, 250000)
 scene.add(camera)
+const follow = chase(camera)
+const controls = {
+  distance: 4.45,
+  shake: true,
+  open: false,
+  wear: 1,
+  orbit: 0,
+  tilt: 0,
+  center: 1.03,
+}
 const sun = new T.DirectionalLight(0xffd2a3, 2.8)
 sun.position.set(-1050, 785, 460)
 sun.castShadow = true
 sun.shadow.mapSize.set(2048, 2048)
-Object.assign(sun.shadow.camera, { left: -840, right: 840, top: 840, bottom: -840, near: 20, far: 2900 })
+Object.assign(sun.shadow.camera, {
+  left: -840,
+  right: 840,
+  top: 840,
+  bottom: -840,
+  near: 20,
+  far: 2900,
+})
 sun.shadow.camera.updateProjectionMatrix()
 sun.shadow.normalBias = 0.45
 sun.shadow.autoUpdate = false
@@ -282,7 +300,9 @@ for (const [id, data] of [
   ['waterDownload', waterData],
 ] as const) {
   const download = el(id) as HTMLAnchorElement
-  download.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }))
+  download.href = URL.createObjectURL(
+    new Blob([JSON.stringify(data)], { type: 'application/json' }),
+  )
 }
 el('return').onclick = home
 el('reset').onclick = () => {
@@ -306,6 +326,8 @@ window.onkeydown = (e) => {
   if (e.code === 'Space') e.preventDefault()
   keys.add(e.code)
   if (e.code === 'KeyV') view()
+  if (e.code === 'KeyO') controls.open = !controls.open
+  if (e.code === 'KeyU') el('hud').hidden = !el('hud').hidden
   if (e.code === 'KeyR') home()
   if (e.code === 'KeyF') fire()
   if (/^Digit[123]$/.test(e.code)) select(Number(e.code.slice(-1)) - 1)
@@ -358,6 +380,10 @@ function tick(now: number) {
   const boost = !!(key('ShiftLeft') || key('ShiftRight'))
   const wasWet = p.y < 0,
     oldY = p.y
+  const entry = Math.abs(p.vy)
+  const forward = key('KeyW') - key('KeyS')
+  const strafe = key('KeyD') - key('KeyA')
+  const braking = !!key('KeyB')
   const steps = Math.ceil(dt * 120)
   for (let i = 0; i < steps; i++) {
     previous.set(p.x, p.y, p.z)
@@ -368,21 +394,44 @@ function tick(now: number) {
       key('Space') - Number(keys.has('KeyQ') || keys.has('ControlLeft')),
       boost,
       dt / steps,
+      braking,
+      !!key('KeyG'),
     )
     const result = physics.collide(p, previous)
     if (result) say(result)
   }
   const wet = p.y < 0
-  if (wet !== wasWet) physics.splash(p)
+  if (wet !== wasWet) physics.splash(p, Math.max(entry, Math.abs(p.vy)))
+  const warning = physics.saveWarning()
+  if (warning) say(warning)
   if (wet !== wasWet) say(wet ? 'Submerged • Seal engaged' : 'Surface reached')
   fog.color.set(wet ? 0x064957 : 0xffd5b6)
   fog.density = wet ? 0.016 : 0.000276 / (1 + Math.max(0, p.y - 350) * 0.0009)
   physics.tick(dt, camera)
-  camera.position.set(p.x, p.y, p.z)
+  const close = follow(
+    p,
+    dt,
+    first,
+    physics.cameraDistance,
+    controls.distance,
+    controls.shake,
+    controls.orbit,
+    controls.tilt,
+    controls.center,
+  )
   lod(pref.selectedIndex === 0, camera.position)
-  camera.rotation.set(p.pitch, Math.PI - p.yaw, 0, 'YXZ')
   camera.updateMatrixWorld()
-  suit(elapsed, first, boost && p.speed > 0, tool, shot / 0.21, charge)
+  suit(elapsed, first || close, boost && p.speed > 0, tool, shot / 0.21, charge, {
+    ...p,
+    wet,
+    ...{ freefall: !!key('KeyG') },
+    forward,
+    strafe,
+    braking,
+    wear: controls.wear,
+    open: controls.open,
+    crouch: !!key('KeyC'),
+  })
   flash.visible = shot > 0.1
   if (flash.visible) {
     const origin = first ? new T.Vector3(0.44, -0.26, -1.1) : new T.Vector3(0.6, -1.9, -6.4)
@@ -416,5 +465,28 @@ function tick(now: number) {
     lastChart = elapsed
   }
   renderer.render(scene, camera)
+}
+if (import.meta.env.DEV && new URLSearchParams(location.search).has('qa')) {
+  Object.assign(window, {
+    sim: {
+      camera,
+      scene,
+      renderer,
+      physics,
+      buildings,
+      p,
+      controls,
+      pref,
+      view,
+      resize,
+      home,
+      say,
+      fire,
+      suit,
+      grid,
+      terrainHeight,
+      select,
+    },
+  })
 }
 renderer.setAnimationLoop(tick)
