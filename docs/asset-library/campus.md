@@ -10,7 +10,7 @@ The architectural links below supplied dimensions and visual references. No thir
 
 | Site | Triangles | Geometry bytes | Main details |
 | --- | ---: | ---: | --- |
-| Space Needle | 34,648 | 1,748,796 | Six curved beam assemblies, lifts, louvers, viewing decks, beacon, uplighting |
+| Space Needle | 33,268 | 2,058,612 | Six curved beam assemblies, lifts, louvers, viewing decks, beacon, uplighting |
 | Climate Pledge Arena | 15,438 | 855,560 | Ruled roof quadrants, tripods, atrium photovoltaics, skylight and entry plaza |
 | Museum of Pop Culture | 21,110 | 659,036 | Six lofted metal surfaces, varied cladding, track passage |
 | Guideway and train | 13,488 | 949,248 | Twin beams, 68 piers, four animated cars |
@@ -43,3 +43,9 @@ Coordinates in this section use meters east and south of each site's local origi
 - The [city's solar array presentation](https://www.seattle.gov/Documents/Departments/Neighborhoods/HistoricPreservation/Landmarks/LandmarksPreservationBoard/MeetingDocuments/ArenaCoA_newPVs_mech.pdf) informed the dark photovoltaic strips and central glazing of the arena atrium. The layout is illustrative.
 
 The [roof tests](../../tests/campus-roofs.test.mjs) sample the physical surfaces with downward rays and check four draws per venue, including signs. The pool shader perturbs the environment reflection. The basins are static and the shallow pools retain the campus collision mesh.
+
+## Space Needle glazing comparison
+
+A [close view before](needle-before.jpg) and [the same camera after](needle-after.jpg) show the difference between full-floor emission and the revised dark glass with local ceiling strips. Both captures use the browser renderer at grid position (−39, −53), 152 m above terrain, yaw −0.63 and pitch 0.06. The [renovation fact sheet](https://www.spaceneedle.com/wp-content/uploads/2018/08/Fact-Sheet-Renovation-Construction.pdf) informed the 48 outward-leaning guard panel edges, with visible bench supports and low brackets. The rim hardware suggests the glass. The outer guard has no continuous transparent sheet. The roof uses [the restored white finish](https://www.longpainting.com/projects/space-needle/), with radial seams and shaded inner edges. Lobby framing and uplights are approximations. Lift cars remain stationary.
+
+The Needle retains five mesh batches. Replacing some circular components with rectangular support members saves 1,380 triangles. The additional flat faces raise vertex and index storage by 309,816 bytes. The existing [collision tests](../../tests/landmark-collision.test.mjs) cover the open waist, mast and occupied floors.
