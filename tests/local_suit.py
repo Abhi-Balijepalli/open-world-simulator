@@ -3,8 +3,8 @@
     python3 tests/local_suit.py [http://127.0.0.1:5173/] [--file /path/to/pack.glb] [--manual]
 
 Defaults to .tools/local-suits/steel-man-mock.glb. When the server links a
-pack, the test checks saved choices and live reload. Pass --manual to test
-starting in Kestrel and choosing the file without automatic loading.
+pack, the test checks automatic activation and live reload. Pass --manual to
+start without a character, fly, then choose the GLB through the file input.
 
 Uses Python Playwright, an isolated profile and CHROMIUM_PATH or Playwright's
 Chromium. Reads motion names from the source GLB. Writes no captures or assets.
@@ -17,7 +17,7 @@ import os
 from pathlib import Path
 import struct
 import sys
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 from playwright.sync_api import Page, expect, sync_playwright
 
@@ -57,7 +57,7 @@ def check_views(page: Page):
     expect(page.locator("#view span")).to_have_text("Helmet view")
     assert page.evaluate(
         """!!sim.suit.hands.getObjectByName('WristComputer') &&
-        sim.suit.hands.parent === sim.camera && !sim.camera.getObjectByName('HelmetArms').visible"""
+        sim.suit.hands.parent === sim.camera && sim.suit === sim.personal.active()"""
     )
     key("u")
     expect(hud).to_be_hidden()
@@ -72,6 +72,24 @@ def check_views(page: Page):
     key("v")
     wait("sim.suit.model.visible && !sim.suit.hands.visible")
     print("Inspect, helmet, HUD and scenic camera passed", flush=True)
+
+
+def boot_clearance(page: Page) -> float:
+    """Sample animated world-space vertices and the actual contact elevation."""
+    return page.evaluate("""() => {
+      const {p,suit,pavementHeight}=sim
+      const v=suit.model.position.clone()
+      let low=Infinity
+      suit.model.traverse(m=>{
+        if (!m.isSkinnedMesh) return
+        m.skeleton.update()
+        for(let i=0;i<m.geometry.attributes.position.count;i++){
+          m.getVertexPosition(i,v).applyMatrix4(m.matrixWorld)
+          low=Math.min(low,v.y)
+        }
+      })
+      return low-pavementHeight(p.x,p.z)
+    }""")
 
 
 def check_animation(page: Page, names: list[str]):
@@ -91,7 +109,9 @@ def check_animation(page: Page, names: list[str]):
         preview("n", name)
         if name == "Walk":
             # Confirm that the preview moves an actual leg joint.
-            thigh = page.evaluate("sim.suit.model.getObjectByName('Thigh_L').quaternion.toArray()")
+            thigh = page.evaluate(
+                "sim.suit.model.getObjectByName('Thigh_L').quaternion.toArray()"
+            )
             wait(
                 """q => sim.suit.model.getObjectByName('Thigh_L').quaternion.toArray()
                 .some((v,i) => Math.abs(q[i] - v) > .01)""",
@@ -118,8 +138,20 @@ def check_animation(page: Page, names: list[str]):
     page.select_option("#viewpoint", label="Broad Street sidewalk")
     page.click("#visit")
     wait("sim.p.grounded && sim.suit.state === 'Idle'")
+    page.wait_for_timeout(560)
+    offsets = [boot_clearance(page)]
+    if "HardLand" in names:
+        with held(page, "c"):
+            wait("sim.suit.state==='Crouch'")
+            page.wait_for_timeout(570)
+            offsets.append(boot_clearance(page))
+        page.wait_for_timeout(460)
     with held(page, "w"):
         wait("sim.suit.state === 'Walk' && sim.p.speed > 1")
+        page.wait_for_timeout(400)
+        offsets.append(boot_clearance(page))
+        print("Boot clearance in mm", [round(x * 1000, 2) for x in offsets], flush=True)
+        assert all(abs(delta) < 0.015 for delta in offsets), offsets
         with held(page, "Shift"):
             wait("sim.suit.state === 'Run' && sim.p.speed > 5")
     with held(page, "Space"):
@@ -129,40 +161,70 @@ def check_animation(page: Page, names: list[str]):
     print(f"{len(names)} previews, movement resume, flight, fire and walking passed", flush=True)
 
 
+def open_settings(page: Page):
+    page.click("#settings")
+    # The picker can be displayed inline or inside a disclosure.
+    disclosure = page.locator("#prefs details:has(#characterFile):not([open]) > summary")
+    if disclosure.count():
+        disclosure.click()
+    expect(page.locator("#characterFile")).to_be_visible()
+
+
 def exercise(page: Page, path: Path, manual: bool):
     wait = page.wait_for_function
-    choice = page.locator("#character")
     status = page.locator("#characterStatus")
     picker = page.locator("#characterFile")
+    credit = page.locator("#characterCredit")
+    preview = page.locator("#clipPreview")
+    reload_button = page.locator("#reloadSuit")
     names = motions(path)
     wait("window.sim?.personal && document.querySelector('#alt').textContent")
+    expect(page.locator("#character")).to_have_count(0)
     auto = not manual and bool(page.locator("meta[name=local-suit]").count())
-    assert page.locator("#reloadSuit").evaluate("button => !button.hidden") == auto
+    if not manual and DEFAULT.is_file() and path.samefile(DEFAULT):
+        assert auto, "Vite did not advertise the linked GLB"
+    expect(picker).to_be_enabled()
     if auto:
-        wait("!document.querySelector('#characterFile').disabled")
         assert page.evaluate("!!sim.personal.active()"), status.text_content()
+        expect(status).to_contain_text("motions")
     else:
-        expect(choice).to_have_value("original")
-        assert page.evaluate("!sim.personal.active() && sim.suit.model.name === 'Kestrel'")
+        assert page.evaluate("!sim.personal.active() && !sim.suit")
+        assert credit.evaluate("element => element.hidden")
+        assert preview.evaluate("element => element.hidden")
+        with held(page, "w"):
+            wait("sim.p.speed > 5 && !sim.personal.active()")
+        page.keyboard.press("r")
+        wait("sim.p.speed === 0")
+
+    open_settings(page)
+    if auto:
+        expect(reload_button).to_be_visible()
+    else:
+        expect(reload_button).to_be_hidden()
     if not auto or not DEFAULT.is_file() or not path.samefile(DEFAULT):
         picker.set_input_files(path)
     expect(status).to_contain_text(f"{len(names)} motions")
-    expect(choice).to_have_value("local")
-    wait("sim.personal.active()?.state === 'Hover'")
+    expect(preview).to_be_visible()
     assert page.eval_on_selector_all("#clips option", "opts => opts.map(o => o.value)") == [
         "",
         *names,
     ]
+    page.click("#resume")
+    wait("sim.personal.active()?.state === 'Hover'")
+    page.keyboard.press("p")
+    page.click('[data-page="Credits"]')
+    expect(credit).to_be_visible()
+    expect(credit.locator("#characterNotice")).not_to_be_empty()
+    page.click("#resume")
     check_views(page)
     check_animation(page, names)
 
-    page.click("#settings")
-    expect(page.locator("#clipPreview")).to_be_visible()
-    page.locator("#prefs summary").click()
+    open_settings(page)
     page.evaluate("() => { window.priorSuit = sim.personal.active() }")
     picker.set_input_files({"name": "bad.glb", "mimeType": "model/gltf-binary", "buffer": b"bad"})
     expect(status).to_contain_text("GLB 2")
     expect(picker).to_be_enabled()
+    expect(preview).to_be_visible()
     assert page.evaluate("sim.personal.active() === priorSuit"), "Bad file replaced the live suit"
     picker.set_input_files(path)
     expect(status).to_contain_text(f"{len(names)} motions")
@@ -174,36 +236,28 @@ def exercise(page: Page, path: Path, manual: bool):
         page.select_option("#clips", "Fly")
         page.click("#playClip")
         wait("sim.suit.previewing && sim.suit.state === 'Fly'")
-        page.click("#settings")
+        open_settings(page)
         page.evaluate("() => { window.priorSuit = sim.personal.active() }")
-        page.click("#reloadSuit")
+        reload_button.click()
         wait("sim.suit !== priorSuit && sim.suit.previewing && !priorSuit.model.parent")
         page.click("#resume")
         wait("sim.suit.state === 'Fly' && sim.suit.model.visible")
         page.keyboard.press("r")
         wait("!sim.suit.previewing && sim.suit.state === 'Hover'")
-        page.click("#settings")
-    choice.select_option("original")
-    expect(page.locator("#clipPreview")).to_be_hidden()
-    page.click("#resume")
-    wait("!sim.personal.active() && sim.suit.model.name === 'Kestrel' && sim.suit.model.visible")
-    assert page.evaluate("localStorage.getItem('emerald.suit') === 'original'")
+    else:
+        page.click("#resume")
+        wait("sim.personal.active()?.model.visible")
+
+    # Only a linked GLB can be loaded again after a page refresh.
+    page.reload()
+    wait("window.sim?.personal && document.querySelector('#alt').textContent")
     if auto:
-        page.reload()
-        expect(status).to_contain_text("motions")
-        expect(choice).to_have_value("original")
-        wait("!sim.personal.active() && sim.suit.model.visible")
-    page.click("#settings")
-    choice.select_option("local")
-    page.click("#resume")
-    wait("sim.personal.active()?.model.visible && !sim.scene.getObjectByName('Kestrel').visible")
-    assert page.evaluate("localStorage.getItem('emerald.suit') === 'local'")
-    if auto:
-        page.reload()
-        wait("window.sim?.personal.active()?.state === 'Hover'")
-        expect(choice).to_have_value("local")
+        wait("sim.personal.active()?.state === 'Hover' && sim.suit.model.visible")
+    else:
+        assert page.evaluate("!sim.personal.active() && !sim.suit")
+        assert credit.evaluate("element => element.hidden")
     assert page.evaluate("!sim.renderer.getContext().isContextLost()")
-    print("Invalid upload, replacement and suit selection passed • automatic reload", auto)
+    print("Credits, invalid file, replacement and refresh passed • linked GLB", auto)
 
 
 def main():
@@ -228,12 +282,19 @@ def main():
         try:
             page = browser.new_page(viewport={"width": 1120, "height": 720})
             page.on("pageerror", lambda error: errors.append(str(error)))
-            page.on("console", lambda msg: errors.append(msg.text) if msg.type == "error" else None)
-            page.add_init_script("localStorage.setItem('emerald.settings', '[0,5,true]')")
+            page.on(
+                "console", lambda msg: errors.append(msg.text) if msg.type == "error" else None
+            )
+            # An old browser profile must never suppress the linked GLB.
+            page.add_init_script(
+                """localStorage.setItem('emerald.settings', '[0,5,true]')
+                   localStorage.setItem('emerald.suit', 'original')"""
+            )
             expect.set_options(timeout=30_000)
-            query = "qa&suit=original" if args.manual else "qa"
+            manual = args.manual or "1" in parse_qs(url.query).get("manual", [])
+            query = "qa&manual=1" if manual else "qa"
             page.goto(url._replace(query=query, fragment="").geturl())
-            exercise(page, args.file, args.manual)
+            exercise(page, args.file, manual)
         finally:
             browser.close()
             for error in errors:
