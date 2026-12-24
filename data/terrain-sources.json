@@ -1,0 +1,38 @@
+[
+  {
+    "corridor.dem": {
+      "url": "https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?bbox=-122.362100000,47.611866906,-122.342900000,47.624816547&bboxSR=4326&size=960,960&imageSR=4326&format=tiff&pixelType=F32&interpolation=RSP_BilinearInterpolation&adjustAspectRatio=false&f=image",
+      "sha256": "499f9837ff024c0560f7889affa5b8deee8c42e0ffe066b8c18b4f6bc3b07df4"
+    },
+    "corridor.jpg": {
+      "url": "https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPImagery/ImageServer/exportImage?bbox=-122.362100000,47.611866906,-122.342900000,47.624816547&bboxSR=4326&size=3200,3200&imageSR=4326&format=jpg&compressionQuality=92&adjustAspectRatio=false&f=image",
+      "sha256": "22ed47ba1dfd2fce60c022aba6e2da81697dd819e649e0491eb6fb19bec77f79"
+    }
+  },
+  {
+    "city.dem": {
+      "url": "https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?bbox=-122.381300000,47.588125899,-122.311966667,47.638485612&bboxSR=4326&size=1344,1344&imageSR=4326&format=tiff&pixelType=F32&interpolation=RSP_BilinearInterpolation&adjustAspectRatio=false&f=image",
+      "sha256": "339c116bb8fbae6dff019301a35f52436b0d1067273c13d3379d98851859ec2a"
+    },
+    "city.jpg": {
+      "url": "https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPImagery/ImageServer/exportImage?bbox=-122.381300000,47.588125899,-122.311966667,47.638485612&bboxSR=4326&size=2720,2800&imageSR=4326&format=jpg&compressionQuality=92&adjustAspectRatio=false&f=image",
+      "sha256": "7bf67def78d3e1cddcfd0983bbc6db170484f355f6421f9a7b2dd41ff9b68994"
+    }
+  },
+  {
+    "sound.dem": {
+      "url": "https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?bbox=-122.615966667,47.440643885,-122.082633333,47.800356115&bboxSR=4326&size=640,640&imageSR=4326&format=tiff&pixelType=F32&interpolation=RSP_BilinearInterpolation&adjustAspectRatio=false&f=image",
+      "sha256": "76b33ca6df66465f26ec10811c4b8b5c452f21f09eb09c87356c8af8bff583e7"
+    },
+    "sound.jpg": {
+      "url": "https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPImagery/ImageServer/exportImage?bbox=-122.615966667,47.440643885,-122.082633333,47.800356115&bboxSR=4326&size=1920,1920&imageSR=4326&format=jpg&compressionQuality=92&adjustAspectRatio=false&f=image",
+      "sha256": "4f837e8c70c0901d7749ab5351fc58cf63fb864ca93876f8fc2be527025378f4"
+    }
+  },
+  {
+    "ranges.dem": {
+      "url": "https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?bbox=-124.215966667,46.361507194,-120.482633333,48.879492806&bboxSR=4326&size=1100,1100&imageSR=4326&format=tiff&pixelType=F32&interpolation=RSP_BilinearInterpolation&adjustAspectRatio=false&f=image",
+      "sha256": "9b3e612d7032181f9e30cfa4b1b90c5659eb2f9f53f2c80281f37e5a9773489c"
+    }
+  }
+]

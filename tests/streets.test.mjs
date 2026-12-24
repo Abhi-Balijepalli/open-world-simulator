@@ -30,10 +30,10 @@ test('every street and path has drawable points within the shared map sheet', ()
 test('WGS84 street centerlines project into the correct local cells and resolve by proximity', () => {
   // Fixed mid-segment samples of the imported geometry, in degrees and local meters.
   for (const [name, lat, lon, localX, localZ] of [
-    ['PIKE ST', 47.611837, -122.3328005, 590, 1453],
+    ['PIKE ST', 47.611837, -122.3328005, 593, 1454],
     ['BROAD ST', 47.618629, -122.350294, -169, 143],
     ['ALASKAN WAY', 47.6130725, -122.351681, -568, 626],
-    ['YESLER WAY', 47.601717, -122.331774, 94, 2466],
+    ['YESLER WAY', 47.601717, -122.331774, 97, 2467],
   ]) {
     const { x, z } = grid(lat, lon)
     assert.ok(Math.hypot(x - localX, z - localZ) < 1, name)

@@ -46,3 +46,11 @@ Keep `extract.py`, `footprints.py` and `water.py` in the same directory. In the 
 | --- | --- |
 | buildings.json | `b94bf2795d8fa38d60f027a4e2fa0f9f878d0149545e45f06567c61d5ba733af` |
 | water.json | `c01b5499b03c84dbf016376738bd0f6749a2fd94225eb5af2d2a5e7e9c9fd517` |
+
+## Terrain and aerial photography
+
+The [USGS 3DEP bare-earth service](https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer) and [National Map NAIP natural-color imagery](https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPImagery/ImageServer/) provided public-domain US government mapping products on 2026-12-24. Credit USGS and USDA NAIP. Photography is a snapshot, with its own shadows and time of capture. The map is not a survey or live imagery. The image service can use overviews. Aerial photos are distinct from the vector layer credits above.
+
+The [USGS vertical reference](https://data.usgs.gov/datacatalog/data/USGS%3A77ae0551-c61e-4979-aedd-d797abdcde0e) is NAVD88 in meters in this part of the US. The local approximation at 47.6205° N uses WGS84 differential scales 75,171.005 m per degree longitude and 111,182.946 m per degree latitude, then a 30° rotation. No geoid height is added. The tidal plane at zero and a 1.6 m minimum dry deck at mapped land edges are gameplay approximations. Lake Union, ramps, bridges, tunnels, docks and offshore areas need additional hydrologic or structural layers.
+
+Rebuild with Python 3.11, numpy 2.4.6, rasterio 1.4.4, scipy 1.17.1 and requests 2.34.2 using `python tools/geography/terrain.py /path/to/empty-cache`. The process records URLs, bounds, pixel sizes and original SHA-256 digests in `terrain-sources.json`. For identical reproduction keep the checked source cache. Network responses can change. The JPEGs are original exports. Grids use 4 m nominal spacing on campus, 10 m downtown, 100 m regionally and 500 m in the distant mountains, with 0.1 m vertical quantization except distant ranges at 1 m. Each layer stores zlib-compressed little-endian signed 16-bit deltas in row order from the northwest. Coarse boundary values are interpolated onto neighboring edges. Mesh and gameplay queries share the same triangle diagonal.

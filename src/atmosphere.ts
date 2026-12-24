@@ -90,64 +90,6 @@ function surface(sky: boolean, tex: T.Texture) {
   })
 }
 
-// Mountain silhouettes are scenic stand-ins, independent of the playable terrain.
-function mountains(scene: T.Scene, tex: T.Texture) {
-  const rand = random(145)
-  const tint = [0xb1a9b2, 0x8d909e, 0x586d7a]
-  for (let j = 0; j < 3; j++) {
-    const segments = 512,
-      rows = 14
-    const geo = new T.PlaneGeometry(1, 1, segments, rows)
-    const pos = geo.attributes.position
-    for (let y = 0; y <= rows; y++)
-      for (let x = 0; x <= segments; x++) {
-        const i = y * (segments + 1) + x
-        const a = (x / segments) * Math.PI * 2,
-          t = y / rows
-        const theta = a + j * 0.79
-        const f =
-          Math.sin(theta * 23) * 0.23 +
-          Math.sin(theta * 49) * 0.12 +
-          Math.sin(theta * 87) * 0.075 +
-          Math.sin(theta * 6) * 0.28 +
-          Math.sin(theta * 163) * 0.038
-        const delta = Math.atan2(Math.sin(a + 0.15), Math.cos(a + 0.15))
-        const peak = Math.exp(-((delta / (0.141 + 0.12 * (1 - t))) ** 2))
-        const ridge =
-          Math.sin(a * 93 + 3 * t) * Math.sin(a * 29 - t) * 0.08 + Math.cos(a * 185 + 6 * t) * 0.035
-        const r = 11000 - j * 2400 + 1350 * t
-        const h =
-          (435 + 430 * f + rand() * 50 + (j === 0 ? (1140 + 1420 * ridge) * peak : 0) - j * 122) * t
-        pos.setXYZ(i, Math.sin(a) * r, h - 60, Math.cos(a) * r)
-        if (x === segments) pos.setXYZ(i, pos.getX(i - x), pos.getY(i - x), pos.getZ(i - x))
-      }
-    geo.computeVertexNormals()
-    const mat = new T.ShaderMaterial({
-      side: T.DoubleSide,
-      uniforms: { field: { value: tex }, tint: { value: new T.Color(tint[j]).convertLinearToSRGB() } },
-      vertexShader: `varying vec3 p,N;
-      void main(){p=position;N=normal;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`,
-      fragmentShader: `varying vec3 p,N;
-      uniform vec3 tint;
-      uniform sampler2D field;
-      ${noise}
-      void main(){
-        vec3 normal=normalize(N)*sign(N.y);
-        vec2 uv=p.xz*.018+p.y*.004;
-        float crags=fbm(uv);
-        float sun=dot(normal,normalize(vec3(-.9,.58,.3)));
-        float snow=smoothstep(965.,1200.,p.y+normal.y*255.+(crags-.5)*670.);
-        vec3 rock=tint*(.94+.12*sun+.18*(crags-.5));
-        vec3 ice=mix(vec3(.60,.64,.75),vec3(1.,.934,.87),smoothstep(-.18,.69,sun+crags*.36));
-        vec3 c=mix(rock,ice,snow);
-        c=mix(c,vec3(.96,.805,.733),.38*exp(-max(0.,p.y)*.005));
-        gl_FragColor=vec4(c,1.);
-      }`,
-    })
-    part(scene, geo, mat)
-  }
-}
-
 // Bake static parts into one vertex-colored mesh per craft, shared across routes.
 function model() {
   const shapes: T.BufferGeometry[] = []
@@ -207,7 +149,13 @@ function jet() {
     block(white, s * 4, 1, -20, 9, 0.4, 3, s * 0.33)
     block(blue, s * 20, 0, -5.2, 0.4, 2.5, 4)
     add(new T.CylinderGeometry(1.35, 1.05, 5, 12).rotateX(Math.PI / 2), blue, s * 6, -1.85, 2.2)
-    add(new T.CylinderGeometry(1.07, 1.07, 0.2, 12).rotateX(Math.PI / 2), 0x17283a, s * 6, -1.85, 4.7)
+    add(
+      new T.CylinderGeometry(1.07, 1.07, 0.2, 12).rotateX(Math.PI / 2),
+      0x17283a,
+      s * 6,
+      -1.85,
+      4.7,
+    )
   }
   return finish()
 }
@@ -215,13 +163,13 @@ export function environment(scene: T.Scene) {
   const tex = field(),
     air = surface(true, tex),
     water = surface(false, tex)
-  const sky = part(scene, new T.SphereGeometry(55000, 32, 24), air)
+  const sky = part(scene, new T.SphereGeometry(225000, 32, 24), air)
   sky.renderOrder = 10
-  const ocean = part(scene, new T.PlaneGeometry(65000, 65000), water)
+  const ocean = part(scene, new T.PlaneGeometry(340000, 340000), water)
   ocean.rotation.x = -Math.PI / 2
   ocean.renderOrder = 9
   box(scene, 0x165055, 0, -104, 0, 18000, 3, 18000)
-  mountains(scene, tex)
+
   const boat = ferry(),
     plane = jet()
   const ships = Array.from({ length: 7 }, () => boat.clone()),

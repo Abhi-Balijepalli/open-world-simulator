@@ -1,10 +1,11 @@
+import { elevation } from './elevation.ts'
 import water from '../data/water.json' with { type: 'json' }
 // Local meters. Grid south follows the approximate downtown avenue bearing.
 export const rad = Math.PI / 180
 export const clamp = (x: number, low: number, high: number) => Math.max(low, Math.min(high, x))
 export function grid(lat: number, lon: number) {
-  const e = (lon + 122.3493) * 75000,
-    s = (47.6205 - lat) * 111200
+  const e = (lon + 122.3493) * 75171.005,
+    s = (47.6205 - lat) * 111182.946
   return { x: e * Math.cos(Math.PI / 6) - s * 0.5, z: e * 0.5 + s * Math.cos(Math.PI / 6) }
 }
 function point(name: string, lat: number, lon: number, h: number) {
@@ -23,7 +24,11 @@ export const sites = [
 export function random(seed: number) {
   return () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
 }
-export const ground = 12
+// NAVD88 meters. Keep mapped piers above the simplified zero-height tidal plane.
+export function terrainHeight(x: number, z: number) {
+  return Math.max(1.6, elevation(x, z))
+}
+export const ground = terrainHeight(0, 0)
 // Open the clip edges into an offshore background beyond the surveyed rectangle.
 const coast = water[0].map(([lat, lon]) => grid(lat, lon))
 export const mainland = [
@@ -69,8 +74,20 @@ export function land(x: number, z: number) {
   return hit
 }
 export type Block = { x: number; z: number; w: number; d: number; h: number }
+export const sole = 1.02
 export function spawn() {
-  return { x: -230, y: 246, z: -460, yaw: 0.036, pitch: -0.19, speed: 0 }
+  return {
+    x: -230,
+    y: 246,
+    z: -460,
+    yaw: 0.036,
+    pitch: -0.19,
+    speed: 0,
+    vx: 0,
+    vy: 0,
+    vz: 0,
+    grounded: false,
+  }
 }
 export type Player = ReturnType<typeof spawn>
 export function move(
@@ -80,20 +97,68 @@ export function move(
   vertical: number,
   boost: boolean,
   dt: number,
+  brake = false,
+  freefall = false,
 ) {
-  const start = { x: p.x, y: p.y, z: p.z }
+  if (dt <= 0) return
   const wet = p.y < 0
-  const rate = wet ? (boost ? 40 : 13) : boost ? 310 : 62
-  const scale = rate / Math.max(1, Math.hypot(forward, strafe, vertical))
-  const vx = (-Math.sin(p.yaw) * Math.cos(p.pitch) * forward - Math.cos(p.yaw) * strafe) * scale
-  const vz = (Math.cos(p.yaw) * Math.cos(p.pitch) * forward - Math.sin(p.yaw) * strafe) * scale
-  const vy = (Math.sin(p.pitch) * forward + vertical) * scale
-  const x = clamp(p.x + vx * dt, -5000, 4750),
-    z = clamp(p.z + vz * dt, -3200, 5500)
-  if (p.y >= ground + 2 || !land(x, z)) {
+  const walking = p.grounded && vertical <= 0
+  const density = Math.exp(-Math.max(0, p.y) / 8500)
+  const speed = walking
+    ? boost
+      ? 7.1
+      : 2.25
+    : wet
+      ? boost
+        ? 40
+        : 13
+      : boost
+        ? 370 + (1 - density) * 70
+        : 62
+  const pitch = walking ? 0 : p.pitch
+  const c = Math.cos(p.yaw),
+    s = Math.sin(p.yaw)
+  const dx = -s * Math.cos(pitch) * forward - c * strafe
+  const dz = c * Math.cos(pitch) * forward - s * strafe
+  const dy = walking ? 0 : vertical + Math.sin(pitch) * forward
+  const scale = brake ? 0 : speed / Math.max(1, Math.hypot(dx, dy, dz))
+  // Exponential motor response keeps thrust independent of the display rate.
+  const tau = brake ? 0.055 : walking ? 0.09 : wet ? 0.075 : boost && (dx || dy || dz) ? 0.32 : 0.16
+  const thrust = 1 - Math.exp(-dt / tau)
+  if (freefall && !walking && !wet && !brake) {
+    const drag = 1 / (1 + p.speed * density * 0.00155 * dt)
+    p.vx *= drag
+    p.vz *= drag
+    p.vy = (p.vy - 9.81 * dt) * drag
+  } else {
+    p.vx += (dx * scale - p.vx) * thrust
+    p.vy += (dy * scale - p.vy) * thrust
+    p.vz += (dz * scale - p.vz) * thrust
+  }
+  const x = clamp(p.x + p.vx * dt, -5000, 4750)
+  const z = clamp(p.z + p.vz * dt, -3200, 5500)
+  const nextLand = land(x, z)
+  const crossedWall = nextLand && !land(p.x, p.z) && p.y < terrainHeight(x, z) + sole
+  if (!crossedWall) {
+    if (x === p.x) p.vx = 0
+    if (z === p.z) p.vz = 0
     p.x = x
     p.z = z
+  } else p.vx = p.vz = 0
+  const floor = nextLand && !crossedWall ? terrainHeight(p.x, p.z) + sole : -95
+  p.y += p.vy * dt
+  if (wet && !vertical && !forward && !brake) p.y += Math.min(1.25, -p.y * 1.6) * dt
+  p.grounded = floor > 0 && p.y <= floor + (walking ? 0.28 : 0.00001) && vertical <= 0
+  if (p.grounded || p.y < floor || p.y >= 18000) {
+    p.y = p.grounded ? floor : clamp(p.y, floor, 18000)
+    p.vy = 0
   }
-  p.y = clamp(p.y + vy * dt, land(p.x, p.z) ? ground + 2 : -95, 18000)
-  p.speed = dt ? Math.hypot(p.x - start.x, p.y - start.y, p.z - start.z) / dt : 0
+  if (!wet && p.y < 0) {
+    // Initial water impact dissipates most kinetic energy before submerged drag.
+    p.vx *= 0.22
+    p.vz *= 0.22
+    p.vy *= 0.22
+  }
+  p.speed = Math.hypot(p.vx, p.vy, p.vz)
+  if (p.speed < 0.003) p.speed = p.vx = p.vy = p.vz = 0
 }

@@ -1,7 +1,8 @@
 import { skyline } from './buildings'
-import { sheet, surface, nearby } from './streets'
+import { landscape } from './terrain'
+import { nearby } from './streets'
 import * as T from 'three'
-import { random, ground, land, mainland, lake, sites } from './world.ts'
+import { random, ground, terrainHeight, land, sites } from './world.ts'
 
 export function part(
   parent: T.Object3D,
@@ -40,18 +41,13 @@ export function pipe(p: T.Object3D, c: number, a: T.Vector3, b: T.Vector3, r: nu
   rod.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), b.clone().sub(a).normalize())
   return rod
 }
-function texture(n: number, paint: (c: CanvasRenderingContext2D) => void) {
-  const el = document.createElement('canvas')
-  el.width = el.height = n
-  paint(el.getContext('2d')!)
-  const t = new T.CanvasTexture(el)
-  t.colorSpace = T.SRGBColorSpace
-  t.anisotropy = 4
-  t.wrapS = t.wrapT = T.RepeatWrapping
-  return t
-}
 const rand = random(928)
-function batch(scene: T.Scene, geo: T.BufferGeometry, mat: T.Material | T.Material[], count: number) {
+function batch(
+  scene: T.Scene,
+  geo: T.BufferGeometry,
+  mat: T.Material | T.Material[],
+  count: number,
+) {
   const m = new T.InstancedMesh(geo, mat, count)
   m.count = 0
   const temp = new T.Object3D()
@@ -69,14 +65,7 @@ function batch(scene: T.Scene, geo: T.BufferGeometry, mat: T.Material | T.Materi
   }
 }
 function terrain(scene: T.Scene) {
-  const road = texture(4096, (c) => surface(c, false))
-  road.wrapS = road.wrapT = T.ClampToEdgeWrapping
-  const outline = new T.Shape(mainland.map((p) => new T.Vector2(p.x, -p.z)))
-  outline.holes.push(new T.Path(lake.map((p) => new T.Vector2(p.x, -p.z))))
-  const geo = new T.ExtrudeGeometry(outline, { depth: ground + 120, bevelEnabled: false })
-  road.repeat.set(1 / sheet.size, 1 / sheet.size)
-  road.offset.set(-sheet.x / sheet.size, 1 + sheet.z / sheet.size)
-  part(scene, geo, new T.MeshLambertMaterial({ map: road }), 0, -120).rotation.x = -Math.PI / 2
+  landscape(scene)
   const trees = batch(
     scene,
     new T.IcosahedronGeometry(1, 0),
@@ -88,7 +77,15 @@ function terrain(scene: T.Scene) {
       z = rand() * 5000 - 1500
     if (!land(x, z) || Math.hypot(x, z) < 48 || nearby(x, z, 12).clearance < 3) continue
     const s = rand() * 5 + 2
-    trees.add(x, ground + s, z, s, s * 1.7, s, [0x284331, 0x3a5436, 0x566834, 0x344833][i % 4])
+    trees.add(
+      x,
+      terrainHeight(x, z) + s,
+      z,
+      s,
+      s * 1.7,
+      s,
+      [0x284331, 0x3a5436, 0x566834, 0x344833][i % 4],
+    )
   }
 }
 function needle(scene: T.Scene) {
@@ -143,15 +140,42 @@ export function city(scene: T.Scene, local?: import('./local').Outlines) {
   needle(scene)
   const buildings = skyline(scene, local)
   const arena = sites[4]
-  part(scene, new T.CylinderGeometry(95, 66, 40, 8), 0xadb6b7, arena.x, ground + 20, arena.z).scale.z =
-    0.76
-  part(scene, new T.CylinderGeometry(61, 96, 9, 8), 0xdedacb, arena.x, ground + 44, arena.z).scale.z =
-    0.76
+  part(
+    scene,
+    new T.CylinderGeometry(95, 66, 40, 8),
+    0xadb6b7,
+    arena.x,
+    terrainHeight(arena.x, arena.z) + 20,
+    arena.z,
+  ).scale.z = 0.76
+  part(
+    scene,
+    new T.CylinderGeometry(61, 96, 9, 8),
+    0xdedacb,
+    arena.x,
+    terrainHeight(arena.x, arena.z) + 44,
+    arena.z,
+  ).scale.z = 0.76
   const wheel = sites[3]
-  part(scene, new T.TorusGeometry(26, 1, 8, 48), 0xeee6dc, wheel.x, ground + 27, wheel.z).rotation.y =
-    Math.PI / 2
+  part(
+    scene,
+    new T.TorusGeometry(26, 1, 8, 48),
+    0xeee6dc,
+    wheel.x,
+    terrainHeight(wheel.x, wheel.z) + 27,
+    wheel.z,
+  ).rotation.y = Math.PI / 2
   for (let i = 0; i < 10; i++) {
-    box(scene, 0xdbdfda, wheel.x, ground + 27, wheel.z, 1, 52, 0.4).rotation.x = i * 0.314
+    box(
+      scene,
+      0xdbdfda,
+      wheel.x,
+      terrainHeight(wheel.x, wheel.z) + 27,
+      wheel.z,
+      1,
+      52,
+      0.4,
+    ).rotation.x = i * 0.314
   }
   campus(scene)
   scene.traverse((obj) => {
@@ -161,14 +185,17 @@ export function city(scene: T.Scene, local?: import('./local').Outlines) {
       !(obj.material instanceof T.MeshBasicMaterial)
     ) {
       obj.receiveShadow = true
-      obj.castShadow = obj.position.y >= 0
+      obj.castShadow = obj.position.y >= 0 && !obj.userData.terrain
     }
   })
   return buildings
 }
 
 // A few low-rise campus forms and the elevated guideway.
-function campus(scene: T.Scene) {
+function campus(parent: T.Scene) {
+  const scene = new T.Group()
+  scene.position.y = ground - 12
+  parent.add(scene)
   const curve = new T.CatmullRomCurve3([
     new T.Vector3(32, 24, -174),
     new T.Vector3(81, 24, -60),
@@ -211,8 +238,12 @@ function campus(scene: T.Scene) {
 // lower-power devices, refreshing this list as the camera crosses the city.
 export function detailLevel(scene: T.Scene) {
   const districts = scene.children.filter((o) => o.userData.district) as T.Mesh[]
-  const batches: { source: T.InstancedMesh; draw: T.InstancedMesh; range: number; version: number }[] =
-    []
+  const batches: {
+    source: T.InstancedMesh
+    draw: T.InstancedMesh
+    range: number
+    version: number
+  }[] = []
   scene.traverse((obj) => {
     if (!(obj instanceof T.InstancedMesh) || obj.instanceMatrix.count < 4000) return
     const facades = Array.isArray(obj.material)
