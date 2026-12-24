@@ -51,7 +51,7 @@ export function chart(p:Player,buildings:Block[],target:number,large=false){
     c.fillStyle=target===i?'#6effd9':'#f6f7f5'
     c.fillRect(-16,-16,32,32)
     if(large){
-      c.rotate(-Math.PI/12);c.font='bold 41px sans-serif'
+      c.rotate(-Math.PI/12);c.font="bold 68px sans-serif";c.textAlign="left";c.shadowColor="black";c.shadowBlur=7
       c.fillText(s.name,34,15)
     }
     c.restore()

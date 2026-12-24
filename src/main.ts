@@ -1,8 +1,9 @@
 import './style.css'
+import {visor} from './visor'
 import * as T from 'three'
 import {createIcons, Video, Settings, Pause, MapPin, Crosshair, Waves, ScanLine, Zap, X, Navigation, RotateCcw, Play} from 'lucide'
 import {clamp,move,spawn,sites,land} from './world'
-import {city,box} from './scenery'
+import {city,box,detailLevel} from './scenery'
 import {environment} from './atmosphere'
 import {armor} from './armor'
 import {chart,compass,track} from './navigation'
@@ -21,12 +22,21 @@ const scene=new T.Scene()
 const camera=new T.PerspectiveCamera(57,1,.08,65000)
 scene.add(camera)
 const sun=new T.DirectionalLight(0xffd2a3,2.8)
-sun.position.set(-550,365,180)
+sun.position.set(-1050,785,460)
+sun.castShadow=true
+sun.shadow.mapSize.set(2048,2048)
+Object.assign(sun.shadow.camera,{left:-840,right:840,top:840,bottom:-840,near:20,far:2900})
+sun.shadow.camera.updateProjectionMatrix()
+sun.shadow.normalBias=.45
+sun.shadow.autoUpdate=false
+sun.shadow.needsUpdate=true
+renderer.shadowMap.enabled=true
+renderer.shadowMap.type=T.PCFShadowMap
 scene.add(sun,new T.HemisphereLight(0xe1f2ff,0xc1b5ad,1.74))
 const fog=new T.FogExp2(0xffd5b6,.00026)
 scene.fog=fog
 const weather=environment(scene)
-const buildings=city(scene),physics=damage(scene,buildings),suit=armor(camera)
+const buildings=city(scene),lod=detailLevel(scene),physics=damage(scene,buildings,sun),suit=armor(camera)
 const flash=box(camera,new T.MeshBasicMaterial({color:0x8bffef}),0,0,-45,.08,.08,89)
 const p=spawn(),keys=new Set<string>(),previous=new T.Vector3()
 let first=false,target=0,tool=0,charge=100,elapsed=0,shot=0,noticeUntil=0
@@ -38,10 +48,13 @@ const check=el('check') as HTMLButtonElement
 let sample=0,frames=0
 function resize(){
   const quality=pref.selectedIndex
+  renderer.shadowMap.enabled=quality>0
+  sun.shadow.needsUpdate=true
+  lod(quality===0,camera.position)
   renderer.setPixelRatio(quality===0?.7:quality===1?Math.min(1.35,devicePixelRatio):Math.min(2,Math.max(1.5,devicePixelRatio)))
   renderer.setSize(innerWidth,innerHeight,false)
   camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()
-  el('qualityInfo').textContent=['Reduced resolution for slower GPUs.','Native resolution up to 1.35×. Recommended for flight.','Experimental supersampling, 1.5–2×. The city still uses procedural models and textures.'][quality]
+  el('qualityInfo').textContent=['Reduced resolution, shorter draw distance and no shadows.','Native resolution up to 1.35×. Recommended for flight.','Experimental supersampling, 1.5–2×. The city still uses procedural models and textures.'][quality]
   el('device').textContent='WebGL 2 • '+canvas.width+' × '+canvas.height+' • '+navigator.hardwareConcurrency+' logical cores'
   sample=0;check.disabled=false
 }
@@ -83,7 +96,7 @@ function fire(){
   const cost=[9,38,0][tool]
   if(charge<cost){say('Recharging');return}
   charge-=cost;shot=.21
-  flash.material=new T.MeshBasicMaterial({color:[0x82ffec,0xffb555,0x80baff][tool]})
+  ;(flash.material as T.MeshBasicMaterial).color.set([0x82ffec,0xffb555,0x80baff][tool])
   flash.scale.x=flash.scale.y=tool===1?.18:.045
   say(physics.use(camera,tool))
 }
@@ -110,7 +123,7 @@ sites.forEach((s,i)=>{
 el('return').onclick=home
 el('reset').onclick=()=>{physics.reset();home()}
 el('resume').onclick=el('close').onclick=()=>panel.close()
-panel.onclose=()=>{keys.clear();sample=0;check.disabled=false;resize()}
+panel.onclose=()=>{sample=0;check.disabled=false}
 const shortcuts:Record<string,string>={KeyH:'Controls',KeyM:'City map',KeyP:'Paused'}
 window.onkeydown=e=>{
   if(e.repeat)return
@@ -124,7 +137,7 @@ window.onkeydown=e=>{
   if(e.code==='KeyV')view()
   if(e.code==='KeyR')home()
   if(e.code==='KeyF')fire()
-  if(/^Digit[123]$/.test(e.code))select(Number(e.key)-1)
+  if(/^Digit[123]$/.test(e.code))select(Number(e.code.slice(-1))-1)
 }
 window.onkeyup=e=>keys.delete(e.code)
 window.onblur=()=>keys.clear()
@@ -159,7 +172,7 @@ function tick(now:number){
   p.yaw=(p.yaw+Math.PI*2)%(Math.PI*2)
   p.pitch=clamp(p.pitch+(key('ArrowUp')-key('ArrowDown'))*dt,-1.51,1.51)
   const boost=!!(key('ShiftLeft')||key('ShiftRight'))
-  const wasWet=p.y<0
+  const wasWet=p.y<0,oldY=p.y
   const steps=Math.ceil(dt*120)
   for(let i=0;i<steps;i++){
     previous.set(p.x,p.y,p.z)
@@ -168,11 +181,13 @@ function tick(now:number){
     if(result)say(result)
   }
   const wet=p.y<0
+  if(wet!==wasWet)physics.splash(p)
   if(wet!==wasWet)say(wet?'Submerged • Seal engaged':'Surface reached')
   fog.color.set(wet?0x064957:0xffd5b6)
   fog.density=wet?.016:.000276/(1+Math.max(0,p.y-350)*.0009)
-  physics.tick(dt)
+  physics.tick(dt,camera)
   camera.position.set(p.x,p.y,p.z)
+  lod(pref.selectedIndex===0,camera.position)
   camera.rotation.set(p.pitch,Math.PI-p.yaw,0,'YXZ')
   camera.updateMatrixWorld()
   suit(elapsed,first,boost&&p.speed>0,tool,shot/.21)
@@ -185,7 +200,7 @@ function tick(now:number){
   el('alt').textContent=Math.round(Math.abs(p.y)).toLocaleString()
   el('spd').textContent=String(Math.round(p.speed*3.6))
   el('district').textContent=!land(p.x,p.z)?'Elliott Bay':p.z<550?'Seattle Center':p.z<1250?'Belltown':'Downtown'
-  compass(p);track(camera,target)
+  visor(p,first,(p.y-oldY)/Math.max(.001,dt));compass(p);track(camera,target)
   if(elapsed-lastChart>.1){chart(p,buildings,target);lastChart=elapsed}
   renderer.render(scene,camera)
 }

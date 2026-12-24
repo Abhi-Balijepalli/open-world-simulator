@@ -41,7 +41,7 @@ export function blocks() {
   return list
 }
 export function spawn(){
-  return {x:-230,y:246,z:-460,yaw:0,pitch:-.215,speed:0}
+  return {x:-230,y:246,z:-460,yaw:.036,pitch:-.19,speed:0}
 }
 export type Player = ReturnType<typeof spawn>
 export function move(p:Player,forward:number,strafe:number,vertical:number,boost:boolean,dt:number){

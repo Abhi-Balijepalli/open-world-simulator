@@ -2,7 +2,7 @@ import * as T from 'three'
 import {random, blocks, ground, shore, sites, type Block} from './world.ts'
 
 export function part(parent:T.Object3D,geometry:T.BufferGeometry,color:number|T.Material,x=0,y=0,z=0){
-  const mesh=new T.Mesh(geometry,typeof color==='number'?new T.MeshStandardMaterial({color}):color)
+  const mesh=new T.Mesh(geometry,typeof color==='number'?new T.MeshLambertMaterial({color}):color)
   mesh.position.set(x,y,z)
   parent.add(mesh)
   return mesh
@@ -75,7 +75,7 @@ function terrain(scene:T.Scene){
   outline.lineTo(shore(5800),-5800);outline.lineTo(shore(1200),-1200);outline.closePath()
   const geo=new T.ExtrudeGeometry(outline,{depth:ground+120,bevelEnabled:false})
   road.repeat.set(1/150,1/170);road.offset.set(.5,.5)
-  part(scene,geo,new T.MeshStandardMaterial({map:road}),0,-120).rotation.x=-Math.PI/2
+  part(scene,geo,new T.MeshLambertMaterial({map:road}),0,-120).rotation.x=-Math.PI/2
   const grass=texture(512,c=>{
     c.fillStyle='#617344';c.fillRect(0,0,512,512)
     for(let i=0;i<14000;i++){
@@ -89,8 +89,8 @@ function terrain(scene:T.Scene){
     }
     c.beginPath();c.arc(260,260,180,0,Math.PI*2);c.stroke()
   })
-  box(scene,new T.MeshStandardMaterial({map:grass}),-150,ground,0,730,.6,1000)
-  const trees=batch(scene,new T.IcosahedronGeometry(1,0),new T.MeshStandardMaterial({flatShading:true}),4500)
+  box(scene,new T.MeshLambertMaterial({map:grass}),-150,ground,0,730,.6,1000)
+  const trees=batch(scene,new T.IcosahedronGeometry(1,0),new T.MeshLambertMaterial({flatShading:true}),4500)
   for(let i=0;i<4500;i++){
     const x=rand()*3200-1000,z=rand()*5000-1500
     if(x<shore(z)||Math.hypot(x,z)<48)continue
@@ -130,9 +130,9 @@ function needle(scene:T.Scene){
 export type Building = Block & {pieces:[T.InstancedMesh,number][],hp:number}
 export function city(scene:T.Scene){
   terrain(scene);needle(scene)
-  const roof=new T.MeshStandardMaterial({color:0xb9b4ab})
+  const roof=new T.MeshLambertMaterial({color:0xb9b4ab})
   const sets=[6,15,36].map(rows=>{
-    const side=new T.MeshStandardMaterial({map:windows(rows)})
+    const side=new T.MeshLambertMaterial({map:windows(rows)})
     return batch(scene,cube,[side,side,roof,roof,side,side],6200)
   })
   const details=batch(scene,cube,roof,17000)
@@ -166,5 +166,79 @@ export function city(scene:T.Scene){
     box(scene,0x615445,shore(z)-50,3,z,134,9,47)
     box(scene,0x9c7660,shore(z)-54,15,z,94,16,35)
   }
+  campus(scene)
+  scene.traverse(obj=>{
+    if(obj instanceof T.Mesh && obj.material instanceof T.ShaderMaterial===false && !(obj.material instanceof T.MeshBasicMaterial)){
+      obj.receiveShadow=true
+      obj.castShadow=obj.position.y>=0
+    }
+  })
   return buildings
+}
+
+// A few low-rise campus forms and the elevated guideway.
+function campus(scene:T.Scene){
+  const curve=new T.CatmullRomCurve3([new T.Vector3(32,24,-174),new T.Vector3(81,24,-60),new T.Vector3(125,24,38),new T.Vector3(213,24,150),new T.Vector3(225,24,340),new T.Vector3(225,24,1200)])
+  part(scene,new T.TubeGeometry(curve,100,2.4,6),0xd7cab7)
+  for(let i=0;i<32;i++){
+    const {x,z}=curve.getPointAt(i/32)
+    box(scene,0xd3cbb9,x,18,z,2.8,12,3.8)
+  }
+  for(let i=0;i<6;i++){
+    const a=i*Math.PI/3
+    const m=part(scene,new T.SphereGeometry(1,18,10),[0xa14336,0xa8b1bd,0x9b754e,0x58618a,0x964f48,0x788299][i],63+31*Math.cos(a),14,-101+33*Math.sin(a))
+    m.scale.set(30,27-i,42);m.rotation.y=-a
+  }
+  for(const [x,z,w,d] of [[-80,145,119,45],[-126,225,62,83],[-243,210,100,78],[-415,128,86,107],[-345,-12,87,68],[-139,-65,95,38],[-386,-203,55,120],[18,350,96,50],[-300,398,114,80]]){
+    box(scene,0xa29487,x,22,z,w,20,d)
+    box(scene,0x455762,x,28,z,w+1,4,d+1)
+    box(scene,0xd8d3ca,x,32,z,w+3,2,d+3)
+    for(let i=0;i<5;i++)box(scene,0xb4aea7,x-w*.39+i*12,35,z,8,4,d*.58)
+  }
+  for(let j=0;j<5;j++){
+    const points=Array.from({length:31},(_,i)=>new T.Vector3(-240+j*13,14+49*Math.sin(Math.PI*i/30),105+i*1.7))
+    part(scene,new T.TubeGeometry(new T.CatmullRomCurve3(points),36,1.25,6),0xeee8df)
+  }
+  part(scene,new T.CylinderGeometry(55,55,1.5,48),0xc6b9a2,-259,13,-149)
+  part(scene,new T.CylinderGeometry(40,40,1.8,48),0x52848a,-259,13,-149)
+  part(scene,new T.SphereGeometry(10),0xc1c8bf,-259,13,-149)
+}
+
+// Keep canonical instance indices for damage. Draw only nearby instances on
+// lower-power devices, refreshing this list as the camera crosses the city.
+export function detailLevel(scene:T.Scene){
+  const batches:{source:T.InstancedMesh,draw:T.InstancedMesh,range:number,version:number}[]=[]
+  scene.traverse(obj=>{
+    if(!(obj instanceof T.InstancedMesh) || obj.instanceMatrix.count<4000)return
+    const facades=Array.isArray(obj.material)
+    const draw=new T.InstancedMesh(obj.geometry,obj.material,obj.instanceMatrix.count)
+    draw.visible=false;draw.frustumCulled=false
+    batches.push({source:obj,draw,range:facades?2400:820,version:-1})
+  })
+  for(const {draw} of batches)scene.add(draw)
+  const last=new T.Vector3(Infinity,Infinity,Infinity)
+  const m=new T.Matrix4(),tint=new T.Color()
+  return (low:boolean,eye:T.Vector3)=>{
+    const moved=last.distanceTo(eye)>125
+    if(moved)last.copy(eye)
+    for(const entry of batches){
+      const {source,draw,range}=entry
+      if(!low){source.visible=true;draw.visible=false;continue}
+      const version=source.instanceMatrix.version+source.instanceColor!.version
+      if(!source.visible&&!moved&&entry.version===version)continue
+      entry.version=version
+      source.visible=false;draw.visible=true;draw.count=0
+      for(let n=0;n<source.count;n++){
+        source.getMatrixAt(n,m)
+        const a=m.elements
+        const distance=(a[12]-eye.x)**2+(a[14]-eye.z)**2
+        if(distance>range**2 && a[5]<95)continue
+        source.getColorAt(n,tint)
+        draw.setColorAt(draw.count,tint)
+        draw.setMatrixAt(draw.count++,m)
+      }
+      draw.instanceMatrix.needsUpdate=true
+      if(draw.instanceColor)draw.instanceColor.needsUpdate=true
+    }
+  }
 }

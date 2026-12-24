@@ -22,3 +22,26 @@ test('submersion slows propulsion and a seawall stops a submerged suit',()=>{
   move(p,0,-1,0,true,1)
   assert.ok(land(p.x,p.z))
 })
+import {emitter,integrate} from '../src/particles.ts'
+test('concrete falls, rebounds with energy loss and settles',()=>{
+  const {pool,emit}=emitter()
+  emit('concrete',1,25,1,1,0)
+  const q=pool[0]
+  let upward=false
+  for(let i=0;i<600;i++){
+    integrate(q,1/120)
+    if(q.vy>0)upward=true
+    assert.ok(q.y>=12+q.size/2)
+  }
+  assert.ok(upward && q.sleep)
+})
+test('spray is bounded and bubbles expire at the surface',()=>{
+  const {pool,emit}=emitter(32)
+  emit('spray',-1100,.5,0,100,8)
+  assert.equal(pool.length,32)
+  emit('bubble',-1100,-.1,0,32,0)
+  for(const q of pool){
+    for(let i=0;i<100;i++)integrate(q,1/120)
+    assert.ok(q.age>=q.life)
+  }
+})

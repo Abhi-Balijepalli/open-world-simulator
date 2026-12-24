@@ -50,18 +50,20 @@ function surface(sky:boolean){
 }
 export function environment(scene:T.Scene){
   const sky=part(scene,new T.SphereGeometry(55000,32,24),surface(true))
-  sky.renderOrder=-10
+  sky.renderOrder=10
   const water=surface(false)
-  part(scene,new T.PlaneGeometry(65000,65000),water).rotation.x=-Math.PI/2
+  const ocean=part(scene,new T.PlaneGeometry(65000,65000),water)
+  ocean.rotation.x=-Math.PI/2
+  ocean.renderOrder=9
   box(scene,0x165055,0,-104,0,18000,3,18000)
   const rand=random(145)
   // Layered Cascade foothills and a snow-capped Rainier silhouette.
   for(let j=0;j<3;j++){
-    const geo=new T.PlaneGeometry(1,1,560,32)
+    const geo=new T.PlaneGeometry(1,1,320,18)
     const pos=geo.attributes.position
     const colors=[]
     for(let i=0;i<pos.count;i++){
-      const a=(i%561)/560*Math.PI*2, t=Math.floor(i/561)/32
+      const a=(i%321)/320*Math.PI*2, t=Math.floor(i/321)/18
       const f=Math.sin(a*23)*.25+Math.sin(a*49)*.12+Math.sin(a*87)*.08+Math.sin(a*6)*.32
       const peak=Math.exp(-((Math.atan2(Math.sin(a+.15),Math.cos(a+.15))/.155)**2))
       const r=9200-j*2000+1400*t+rand()*160

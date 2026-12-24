@@ -79,7 +79,7 @@ export function armor(camera:T.Camera){
     }
     const wrist=new T.Group()
     hands.add(wrist)
-    wrist.position.set(s*.49,-.386,-.75)
+    wrist.position.set(s*.49,-.44,-.75)
     wrist.rotation.set(.37,-s*.39,s*-.15)
     plate(wrist,shell,0,0,0,.255,.21,.68)
     plate(wrist,dark,0,.087,0,.194,.12,.56)
@@ -96,7 +96,7 @@ export function armor(camera:T.Camera){
   return (t:number,first:boolean,boost:boolean,tool:number,shot:number)=>{
     suit.visible=!first;hands.visible=first
     light.color.set([0x66fff1,0xffac54,0x84baff][tool])
-    suit.position.set(0,-1.03+Math.sin(t*2)*.031,-5.85)
+    suit.position.set(0,-1.26+Math.sin(t*2)*.031,-6.46)
     suit.rotation.x=boost?1.09:.075
     hands.position.set(0,Math.sin(t*2)*.006,shot*.085)
     plumes.forEach(m=>{

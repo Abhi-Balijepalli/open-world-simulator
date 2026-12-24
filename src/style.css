@@ -90,3 +90,22 @@ input{accent-color:var(--mint)}
   nav button{height:35px;width:35px}h1{font-size:21px}.identity svg{width:32px}.identity{gap:7px}
   #poi span{font-size:11px}
 }
+#flight{position:absolute;inset:0}
+.first #instruments,.first #hints{display:none}
+.first .identity h1{font-size:19px}
+.first .identity svg{width:31px}
+.first .identity,.first nav{opacity:.72}
+.first nav:hover{opacity:1}
+.first #map{width:clamp(124px,16vh,180px)}
+.first .visor{border-radius:15% 15% 23% 23% / 10% 10% 12% 12%;box-shadow:inset 0 0 0 5px #041016,inset 0 0 0 7px #aaffee73,inset 0 0 0 15px #111f25b0,inset 0 0 67px 30px #001823cc;background:linear-gradient(110deg,#8cffff0f,transparent 27% 70%,#b1ffff0d)}
+.first #poi span,.first nav button,.first #degree{background:#08232c66;border-radius:2px;color:#dbfff8}
+.first #aim{border:1px dashed #abffef;height:50px;width:50px}
+.first #aim:before,.first #aim:after{background:#abffef;width:14px}
+.first #charge,.first #equipment,.first #poi,.first #degree{font-family:monospace;color:#adffed}
+.first #slots button{border-radius:2px;height:42px}
+.first #meter{height:4px}
+dialog:has(#atlas:not([hidden])){width:min(740px,95vw)}
+#atlas:not([hidden]){display:grid;grid-template-columns:1fr 170px;align-items:start;gap:10px;margin-top:12px}
+#atlas p{grid-column:1/-1;grid-row:2;margin:0}
+#locations{grid-template-columns:1fr}
+@media(max-width:650px){#atlas:not([hidden]){display:block}#locations{grid-template-columns:1fr 1fr}}
