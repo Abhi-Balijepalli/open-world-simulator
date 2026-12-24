@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { pavementIndex } from './sidewalkContact.ts'
 import { cos30, eastScale, southScale, grids } from './elevation'
 import { terrainHeight } from './world'
 import { parkingRows, lotEast, stallWidth, type Road } from './urbanNetwork'
@@ -335,7 +336,17 @@ class Batch {
     return m
   }
 }
+let contacts: ReturnType<typeof pavementIndex>[] = []
+
+/** Top of the rendered paving in the same local meter frame as terrainHeight. */
+export function pavementHeight(x: number, z: number) {
+  let y = terrainHeight(x, z)
+  for (let i = 0; i < contacts.length; i++) y = contacts[i](x, z, y)
+  return y
+}
+
 export function pavement(scene: T.Scene, roads: Road[], walks: Road[]) {
+  const next: ReturnType<typeof pavementIndex>[] = []
   for (const walk of [false, true]) {
     const batch = new Batch(walk)
     for (const r of roads) batch.draw(r)
@@ -344,6 +355,9 @@ export function pavement(scene: T.Scene, roads: Road[], walks: Road[]) {
       batch.forecourt()
       for (const path of walks) batch.draw(path)
     }
-    scene.add(batch.mesh())
+    const mesh = batch.mesh()
+    next.push(pavementIndex(mesh.geometry))
+    scene.add(mesh)
   }
+  contacts = next
 }
