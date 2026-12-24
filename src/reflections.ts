@@ -46,7 +46,7 @@ export function shoreline(renderer: T.WebGLRenderer, scene: T.Scene) {
     }
     // A cached pass remains locked to world positions, even when the main
     // view moves. Refresh at most 30 or 60 times per second.
-    if (t - last < (quality === 3 ? 1 / 60 : 1 / 30) - 0.0004) return
+    if (t >= last && t - last < (quality === 3 ? 1 / 60 : 1 / 30) - 0.0004) return
     last = t
     const width = quality === 3 ? 1024 : 640
     target.setSize(width, Math.min(1280, Math.round(width / camera.aspect)))

@@ -36,6 +36,10 @@ const diffuse = `
   float warmth=texture2D(pools,vec2(pavingUV.x,1.-pavingUV.y)).r;
   vec3 bulb = vec3(1.,.57,.246);
   outgoingLight+=bulb*warmth*(diffuseColor.rgb*.72+.036);
+  vec3 pilot=streetP-pilotPosition;
+  float lift=max(0.,-pilot.y-1.);
+  float softShadow=exp(-dot(pilot.xz,pilot.xz)/(0.195+lift*.49));
+  outgoingLight*=1.-.63*softShadow*(1.-smoothstep(.02,3.1,lift));
 `
 function lampField(positions: T.Vector3[]) {
   const canvas = document.createElement('canvas')
@@ -93,6 +97,7 @@ function glow(scene: T.Scene, positions: T.Vector3[]) {
 }
 
 export function cityLight(scene: T.Scene) {
+  const pilotPosition = new T.Vector3()
   const traffic = headlights(scene)
   const m = scene.getObjectByName('Streetlights')
   const poses: T.Matrix4[] = m?.userData.lampPoses ?? []
@@ -137,8 +142,9 @@ export function cityLight(scene: T.Scene) {
       if (ground) {
         Object.assign(s.uniforms, {
           pools: { value: pools },
+          pilotPosition: { value: pilotPosition },
         })
-        decl += 'uniform sampler2D pools;\n'
+        decl += 'uniform sampler2D pools;uniform vec3 pilotPosition;\n'
         if (road) {
           s.uniforms.trafficBeam = { value: traffic.poses }
           decl += headlightDecl
@@ -160,7 +166,8 @@ export function cityLight(scene: T.Scene) {
         setup(mat, road || !!o.userData.terrain, road)
     })
   }
-  return (t: number, eye: T.Vector3, pixels: number) => {
+  return (t: number, eye: T.Vector3, pixels: number, pilot: T.Vector3Like) => {
+    pilotPosition.copy(pilot)
     traffic.update(eye, pixels)
     halos.uniforms.screen.value = pixels
     uniforms.hazeTime.value = t

@@ -1,3 +1,4 @@
+import { optics } from './optics'
 import { viewpoints, destinations as sites } from './viewpoints'
 import { cityLight } from './cityLight'
 import { shoreline } from './reflections'
@@ -64,6 +65,8 @@ if (!canvas.getContext('webgl2', { antialias: true, alpha: false })) {
 const localLayer = await stored().catch(() => undefined)
 localMenu(localLayer)
 const renderer = new T.WebGLRenderer({ canvas, antialias: true, reversedDepthBuffer: true })
+const lens = optics(renderer)
+renderer.info.autoReset = false
 const scene = new T.Scene()
 const camera = new T.PerspectiveCamera(57, 1, 0.12, 250000)
 scene.add(camera)
@@ -139,13 +142,14 @@ function resize() {
     ],
   )
   renderer.setSize(innerWidth, innerHeight, false)
+  lens.resize(canvas.width, canvas.height, quality === 3)
   camera.aspect = innerWidth / innerHeight
   camera.updateProjectionMatrix()
   el('qualityInfo').textContent = [
     'Fast flight with a shorter view, reduced resolution and no sun shadows.',
     'Native resolution with a 1K shadow map and sky reflections.',
     'Detailed terrain, 2K shadows and skyline reflections. Up to 1.35× resolution.',
-    '4K shadows, sharper bay reflections, fine waves and 1.5–2× supersampling.',
+    '4K shadows, light bloom, fine waves and 1.5–2× supersampling.',
   ][quality]
   el('device').textContent =
     'WebGL 2 • ' +
@@ -393,7 +397,10 @@ function tick(now: number) {
   last = now
   if (panel.open) {
     if (sample) {
+      renderer.info.reset()
+      reflections(camera, pref.selectedIndex, elapsed + (now - sample) / 1000)
       renderer.render(scene, camera)
+      lens.draw()
       frames++
       if (now - sample > 3000) {
         const fps = Math.round((frames * 1000) / (now - sample))
@@ -501,9 +508,11 @@ function tick(now: number) {
     chart(p, buildings, target)
     lastChart = elapsed
   }
-  mist(elapsed, camera.position, canvas.height)
+  mist(elapsed, camera.position, canvas.height, p)
+  renderer.info.reset()
   reflections(camera, pref.selectedIndex, elapsed)
   renderer.render(scene, camera)
+  lens.draw()
 }
 if (import.meta.env.DEV && new URLSearchParams(location.search).has('qa')) {
   Object.assign(window, {
@@ -511,6 +520,7 @@ if (import.meta.env.DEV && new URLSearchParams(location.search).has('qa')) {
       camera,
       scene,
       renderer,
+      lens,
       physics,
       buildings,
       p,
