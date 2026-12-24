@@ -1,3 +1,4 @@
+import { skyUniforms } from './climate'
 import * as T from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { box, part } from './scenery'
@@ -26,7 +27,12 @@ function surface(sky: boolean, tex: T.Texture) {
   return new T.ShaderMaterial({
     side: T.DoubleSide,
     depthWrite: !sky,
-    uniforms: { time: { value: 0 }, field: { value: tex }, ultra: { value: false } },
+    uniforms: {
+      ...skyUniforms,
+      time: { value: 0 },
+      field: { value: tex },
+      ultra: { value: false },
+    },
     vertexShader: `varying vec3 pos;
     void main(){pos=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);}`,
     fragmentShader: `varying vec3 pos;
@@ -34,47 +40,51 @@ function surface(sky: boolean, tex: T.Texture) {
     uniform bool ultra;
     uniform sampler2D field;
     ${noise}
+    uniform sampler2D skyMap;
+    uniform bool hasSky;
+    uniform float darkness,storm;
+    uniform vec3 solar,horizon;
+    // Sample radiance in local sky coordinates. A moving solar disc stays
+    // aligned with the shadows, including low-angle sunset lighting.
+    vec3 skyColor(vec3 d) {
+      float h=clamp(d.y,0.,1.);
+      float alt=clamp(cameraPosition.y/18000.,0.,1.);
+      float sun=max(0.,dot(d,solar));
+      float gold=(1.-smoothstep(.14,.58,solar.y))*(1.-storm)*(1.-darkness);
+      float u=.59472656+(atan(d.z,d.x)-atan(solar.z,solar.x))*.15915494;
+      float v=.5+asin(h)*.31830989;
+      vec3 L=hasSky?texture2D(skyMap,vec2(u,v)).rgb:vec3(.12,.23,.49);
+      L=min(vec3(2.4),L*1.65);
+      L=mix(L,vec3(.33,.4,.49)*(.82+.7*L.r),storm);
+      L=mix(L,L*vec3(1.65,.95,.68)+vec3(.06,.01,0.),gold);
+      L=mix(L,vec3(.006,.014,.045)*(.45+L),darkness);
+      L=mix(horizon,L,1.-exp(-h*8.0));
+      L=mix(L,vec3(.004,.018,.054),alt*(.35+.65*smoothstep(.02,.45,h)));
+      vec3 light=mix(vec3(1.,.87,.72),vec3(1.,.53,.18),gold);
+      L+=light*(.19*pow(sun,12.)+1.55*pow(sun,420.)+16.*smoothstep(.99993,.999986,sun))*(1.-storm)*(1.-darkness);
+      return L;
+    }
     void main(){
       vec3 d=normalize(pos-cameraPosition);
-      vec3 sun=normalize(vec3(-.62,.17,1.));
-      float s=max(0.,dot(d,sun));
-      vec3 haze=vec3(1.,.822,.704);
       vec3 c;
       ${
         sky
           ? `
-      float h=max(0.,d.y);
-      float alt=clamp(cameraPosition.y/18000.,0.,1.);
-      c=mix(haze,vec3(.22,.51,.76),1.-exp(-h*5.6));
-      c=mix(c,vec3(.018,.08,.19),min(1.,smoothstep(.28,1.,h)*.62+.55*alt));
-      if(d.y<0.) c=mix(c,vec3(.22,.37,.46),smoothstep(0.,.18,-d.y));
-      float z=1.-cameraPosition.y/3500.;
-      vec2 uv=d.xz*(z/max(.025,h))*vec2(1.85,3.)+cameraPosition.xz*.0005+vec2(.015,-.009)*time;
-      uv+=fbm(uv*.9)*1.8;
-      float density=fbm(uv);
-      float cloud=smoothstep(.455,.73,density)*smoothstep(.005,.14,h)*smoothstep(0.,.28,z);
-      vec3 light=mix(vec3(.98,.914,.88),vec3(.56,.63,.73),smoothstep(.53,.88,density));
-      if(ultra){
-        cloud*=.84+.32*n(uv*19.);
-        light+=vec3(.26,.20,.15)*clamp((density-fbm(uv+sun.xz*.45))*4.,-.7,1.);
-        c=mix(c,vec3(.91,.94,.98),smoothstep(.50,.82,fbm(uv*vec2(.5,3.)))*.2);
-      }
-      c=mix(c,light,cloud);
-      c+=vec3(.29,.14,.054)*pow(s,14.)+vec3(.41,.31,.19)*pow(s,280.);
-      c=mix(c,vec3(1.,1.,.94),smoothstep(.99987,.99991,s));
+      c=skyColor(d);
       `
           : `
-      vec2 uv=pos.xz*vec2(.043,.18);
+      vec2 uv=pos.xz*vec2(.068,.21);
       float waves=fbm(uv+vec2(-.16,.38)*time);
       float crosswave=n(uv.yx*vec2(.32,3.)-time*.42);
       if(ultra) waves+=.22*(fbm(uv*4.+vec2(.4,-.65)*time)-.5);
-      vec3 normal=normalize(vec3((crosswave-.5)*.13,1.,(waves-.5)*.39));
+      vec3 normal=normalize(vec3((crosswave-.5)*.16,1.,(waves-.5)*.43));
       vec3 reflection=reflect(d,normal);
-      float fresnel=pow(1.-abs(dot(d,normal)),4.);
-      float glint=pow(max(0.,dot(reflection,sun)),450.);
-      c=mix(vec3(.035,.218,.26),vec3(.39,.63,.76),waves*.68+fresnel*.54);
-      c+=vec3(.93,.71,.51)*(glint*1.45+.42*pow(max(0.,dot(reflection,sun)),26.));
-      c=mix(c,haze,smoothstep(900.,11500.,distance(cameraPosition,pos))*.78);
+      float fresnel=pow(1.-clamp(abs(dot(d,normal)),0.,1.),5.);
+      float glint=pow(max(0.,dot(reflection,solar)),670.);
+      vec3 waterTint=vec3(.004,.058,.081)*(.42+waves*.91)*(1.-darkness*.92);
+      c=mix(waterTint,skyColor(reflection),.06+.66*fresnel);
+      c+=vec3(1.,.76,.47)*glint*5.*(1.-storm)*(1.-darkness);
+      c=mix(c,horizon,smoothstep(1100.,18000.,distance(cameraPosition,pos))*.86);
       // Nearest ferry lane and distance astern, in meters.
       float i=clamp(floor((-pos.x-1250.)/190.+.5),0.,6.);
       float x=abs(pos.x+1250.+i*190.);
@@ -86,6 +96,12 @@ function surface(sky: boolean, tex: T.Texture) {
       }
       if(cameraPosition.y<0.) c=mix(vec3(.018,.19,.22),vec3(.15,.65,.68),max(0.,d.y));
       gl_FragColor=vec4(c,1.);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+      if (cameraPosition.y>0.0) {
+        float rim=1.-smoothstep(.0,.085,abs(d.y));
+        gl_FragColor.rgb=mix(gl_FragColor.rgb,linearToOutputTexel(vec4(horizon,1.)).rgb,rim*.86);
+      }
     }`,
   })
 }

@@ -100,6 +100,10 @@
           <dd>Space / Ctrl or Q</dd>
           <dt>Boost</dt>
           <dd>Shift</dd>
+          <dt>Brake · freefall · crouch</dt>
+          <dd>B · G · C</dd>
+          <dt>Cycle weather · hide HUD</dt>
+          <dd>T · U</dd>
           <dt>Third person / helmet</dt>
           <dd>V</dd>
           <dt>Pulse · impact wave · scanner</dt>
@@ -110,19 +114,20 @@
           <dd>M · P · R</dd>
         </dl>
         <p>
-          Aim at a city block. Three pulses or one impact wave breaks it apart. Scan to check distance
-          and integrity. Only block buildings take damage in this build.
+          Aim at a building to fracture its facade. Scan to check distance and integrity. Damage persists locally until you restore buildings in the pause menu. Land with Q, walk with WASD and lift off with Space.
         </p>
       </div>
       <div id="prefs">
         <label
           >Graphics<select id="quality">
             <option>Performance</option>
+            <option>Balanced</option>
             <option selected>Realistic</option>
             <option>Ultra · Photorealistic</option>
           </select></label
         >
         <p id="qualityInfo"></p>
+        <label>Sky and weather<select id="climate"></select></label>
         <label>Look sensitivity<input type="range" min="1" max="10" id="sensitivity" value="5" /></label>
         <label>Flight hints<input type="checkbox" id="showHints" checked /></label>
         <p id="device"></p>
@@ -203,6 +208,15 @@
           Active layer • <span id="activeLayer"></span>. Terrain, heights, materials and shorelines
           beyond central Seattle are illustrative.
         </p>
+        <h3>Terrain and lighting</h3>
+        <p>
+          <a href="https://www.usgs.gov/3d-elevation-program" target="_blank" rel="noopener">USGS 3DEP</a>
+          elevation and King County LiDAR •
+          <a href="https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPImagery/ImageServer/" target="_blank" rel="noopener">USDA NAIP</a>
+          aerial photography via The National Map (public domain). Roof estimates supplement the ODbL
+          outlines. <a id="heightDownload" download="roof-heights.json">Download the height supplement</a>.
+        </p>
+        <p><a href="https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky" rel="noopener" target="_blank">Kloofendal 48d Partly Cloudy (Pure Sky)</a> by Greg Zaal, Poly Haven (CC0).</p>
         <h3>Built with</h3>
         <p>
           Three.js, fflate, proj4 (MIT), wa-sqlite, Mapbox Vector Tile, Pbf, Lucide icons (ISC and MIT),

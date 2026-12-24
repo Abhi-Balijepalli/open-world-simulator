@@ -1,10 +1,11 @@
 import { streetNames, nearby } from './streets'
 import { followStreet, streetTarget } from './navigation'
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
+import { daylight, conditions } from './climate'
 import pathData from '../data/paths.json' with { type: 'json' }
 import './style.css'
 import { stored, localMenu } from './local'
 import buildingData from '../data/buildings.json' with { type: 'json' }
+import roofData from '../data/roof-heights.json' with { type: 'json' }
 import waterData from '../data/water.json' with { type: 'json' }
 import { visor } from './visor'
 import * as T from 'three'
@@ -71,33 +72,23 @@ const controls = {
   center: 1.03,
 }
 const sun = new T.DirectionalLight(0xffd2a3, 2.8)
-sun.position.set(-1050, 785, 460)
 sun.castShadow = true
-sun.shadow.mapSize.set(2048, 2048)
-Object.assign(sun.shadow.camera, {
-  left: -840,
-  right: 840,
-  top: 840,
-  bottom: -840,
-  near: 20,
-  far: 2900,
-})
-sun.shadow.camera.updateProjectionMatrix()
-sun.shadow.normalBias = 0.45
 sun.shadow.autoUpdate = false
 sun.shadow.needsUpdate = true
 renderer.shadowMap.enabled = true
 renderer.shadowMap.type = T.PCFShadowMap
-scene.add(sun, new T.HemisphereLight(0xe1f2ff, 0xc1b5ad, 1.74))
+const fill = new T.HemisphereLight()
+scene.add(sun, fill)
 const fog = new T.FogExp2(0xffd5b6, 0.00026)
 scene.fog = fog
+const lighting = daylight(renderer, scene, sun, fill, fog)
 const weather = environment(scene)
 const buildings = city(scene, localLayer?.buildings),
   lod = detailLevel(scene),
   physics = damage(scene, buildings, sun),
   suit = armor(camera)
 const flash = box(camera, new T.MeshBasicMaterial({ color: 0x8bffef }), 0, 0, -45, 0.08, 0.08, 89)
-let reflections: T.Texture | undefined
+
 const p = spawn(),
   keys = new Set<string>(),
   previous = new T.Vector3()
@@ -110,6 +101,8 @@ let first = false,
   noticeUntil = 0
 const panel = el('panel') as HTMLDialogElement
 const pref = el('quality') as HTMLSelectElement
+const climate = el('climate') as HTMLSelectElement
+conditions.forEach((cfg) => climate.add(new Option(cfg.name)))
 const sensitivity = el('sensitivity') as HTMLInputElement
 const hints = el('showHints') as HTMLInputElement
 const check = el('check') as HTMLButtonElement
@@ -117,32 +110,32 @@ let sample = 0,
   frames = 0
 function resize() {
   const quality = pref.selectedIndex
-  if (quality > 0 && !reflections) {
-    const pmrem = new T.PMREMGenerator(renderer)
-    const studio = new RoomEnvironment()
-    reflections = pmrem.fromScene(studio, 0.025).texture
-    studio.dispose()
-    pmrem.dispose()
-  }
-  scene.environment = quality > 0 ? reflections! : null
-  scene.environmentIntensity = 0.65
+  lighting(elapsed, camera, quality, climate.selectedIndex, p.y < 0)
+  scene.traverse((obj) => {
+    if (!(obj instanceof T.Mesh) || !obj.userData.terrain || !obj.material.map) return
+    const map: T.Texture = obj.material.map
+    const anisotropy = [1, 2, 4, 8][quality]
+    if (map.anisotropy !== anisotropy) {
+      map.anisotropy = anisotropy
+      if (map.image) map.needsUpdate = true
+    }
+  })
   renderer.shadowMap.enabled = quality > 0
   sun.shadow.needsUpdate = true
   lod(quality === 0, camera.position)
   renderer.setPixelRatio(
-    quality === 0
-      ? 0.7
-      : quality === 1
-        ? Math.min(1.35, devicePixelRatio)
-        : Math.min(2, Math.max(1.5, devicePixelRatio)),
+    [0.7, 1, Math.min(1.35, devicePixelRatio), Math.min(2, Math.max(1.5, devicePixelRatio))][
+      quality
+    ],
   )
   renderer.setSize(innerWidth, innerHeight, false)
   camera.aspect = innerWidth / innerHeight
   camera.updateProjectionMatrix()
   el('qualityInfo').textContent = [
-    'Reduced resolution, shorter draw distance and no shadows.',
-    'Native resolution up to 1.35×. Recommended for flight.',
-    'Ultra adds fine waves, layered cloud shading and 1.5–2× supersampling. The city still uses procedural models and textures.',
+    'Fast flight with a shorter view, reduced resolution and no sun shadows.',
+    'Native resolution with a 1K shadow map and sky reflections.',
+    'Detailed terrain, 2K shadows and sharper reflections. Up to 1.35× resolution.',
+    '4K shadows, fine waves, full terrain filtering and 1.5–2× supersampling.',
   ][quality]
   el('device').textContent =
     'WebGL 2 • ' +
@@ -161,16 +154,23 @@ function preferences() {
   try {
     localStorage.setItem(
       'emerald.settings',
-      JSON.stringify([pref.selectedIndex, sensitivity.value, hints.checked]),
+      JSON.stringify([pref.selectedIndex, sensitivity.value, hints.checked, climate.selectedIndex]),
     )
   } catch {}
 }
 try {
   const settings = JSON.parse(localStorage.getItem('emerald.settings') || 'null')
-  if (settings) [pref.selectedIndex, sensitivity.value, hints.checked] = settings
+  if (Array.isArray(settings)) {
+    const [quality, look, show, sky = 0] = settings
+    // Original saves predate Balanced, which sits between Performance and Realistic.
+    pref.selectedIndex = clamp(settings.length === 3 && quality > 0 ? quality + 1 : quality, 0, 3)
+    climate.selectedIndex = clamp(sky, 0, conditions.length - 1)
+    sensitivity.value = look
+    hints.checked = show
+  }
 } catch {}
 preferences()
-pref.onchange = sensitivity.onchange = hints.onchange = preferences
+climate.onchange = pref.onchange = sensitivity.onchange = hints.onchange = preferences
 window.onresize = resize
 check.onclick = () => {
   sample = performance.now()
@@ -298,6 +298,7 @@ for (const [id, data] of [
   ['dataDownload', pathData],
   ['buildingDownload', buildingData],
   ['waterDownload', waterData],
+  ['heightDownload', roofData],
 ] as const) {
   const download = el(id) as HTMLAnchorElement
   download.href = URL.createObjectURL(
@@ -327,6 +328,11 @@ window.onkeydown = (e) => {
   keys.add(e.code)
   if (e.code === 'KeyV') view()
   if (e.code === 'KeyO') controls.open = !controls.open
+  if (e.code === 'KeyT') {
+    climate.selectedIndex = (climate.selectedIndex + 1) % conditions.length
+    preferences()
+    say(conditions[climate.selectedIndex].name)
+  }
   if (e.code === 'KeyU') el('hud').hidden = !el('hud').hidden
   if (e.code === 'KeyR') home()
   if (e.code === 'KeyF') fire()
@@ -364,7 +370,7 @@ function tick(now: number) {
       if (now - sample > 3000) {
         const fps = Math.round((frames * 1000) / (now - sample))
         el('device').textContent =
-          `WebGL 2 • ${fps} FPS at ${canvas.width} × ${canvas.height}. ${fps < 30 ? 'Try Performance or a smaller window.' : fps < 55 ? 'Keep this setting for 30 FPS.' : 'Smooth in this scene.'}`
+          `WebGL 2 • ${fps} FPS at ${canvas.width} × ${canvas.height}. ${'Suggested preset · ' + pref.options[clamp(pref.selectedIndex + (fps < 30 ? -1 : fps > 88 ? 1 : 0), 0, 3)].text}`
         sample = 0
         check.disabled = false
       }
@@ -405,8 +411,6 @@ function tick(now: number) {
   const warning = physics.saveWarning()
   if (warning) say(warning)
   if (wet !== wasWet) say(wet ? 'Submerged • Seal engaged' : 'Surface reached')
-  fog.color.set(wet ? 0x064957 : 0xffd5b6)
-  fog.density = wet ? 0.016 : 0.000276 / (1 + Math.max(0, p.y - 350) * 0.0009)
   physics.tick(dt, camera)
   const close = follow(
     p,
@@ -424,7 +428,8 @@ function tick(now: number) {
   suit(elapsed, first || close, boost && p.speed > 0, tool, shot / 0.21, charge, {
     ...p,
     wet,
-    ...{ freefall: !!key('KeyG') },
+    freefall: !!key('KeyG'),
+    rain: conditions[climate.selectedIndex].rain,
     forward,
     strafe,
     braking,
@@ -440,7 +445,8 @@ function tick(now: number) {
     flash.scale.z = origin.distanceTo(end)
     flash.quaternion.setFromUnitVectors(new T.Vector3(0, 0, 1), end.sub(origin).normalize())
   }
-  weather(elapsed, camera, pref.selectedIndex >= 2)
+  lighting(elapsed, camera, pref.selectedIndex, climate.selectedIndex, wet)
+  weather(elapsed, camera, pref.selectedIndex === 3)
   charge = Math.min(100, charge + dt * 5)
   el('energy').textContent = Math.floor(charge) + '%'
   el('meter').style.setProperty('--amount', charge + '%')
@@ -477,6 +483,7 @@ if (import.meta.env.DEV && new URLSearchParams(location.search).has('qa')) {
       p,
       controls,
       pref,
+      climate,
       view,
       resize,
       home,

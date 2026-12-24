@@ -1,3 +1,4 @@
+import { skyUniforms } from './climate'
 import * as T from 'three'
 import { cos30, eastScale, grids, southScale, type Region } from './elevation'
 import { terrainHeight, lake, mainland, type Point } from './world'
@@ -17,6 +18,34 @@ function material(g: Region) {
     map.anisotropy = 8
   }
   const mat = new T.MeshLambertMaterial({ map, vertexColors: true })
+  if (g.name === 'ranges' || g.name === 'sound') {
+    // FogExp2 reaches a solid color before Rainier. Approximate shorter optical
+    // paths through the lower atmosphere for distant, elevated ridges.
+    mat.onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, { cloudCover: skyUniforms.storm })
+      shader.vertexShader =
+        'varying float elevation;\n' +
+        shader.vertexShader.replace(
+          '#include <begin_vertex>',
+          '#include <begin_vertex>\n elevation=position.y;',
+        )
+      shader.fragmentShader =
+        'uniform float cloudCover; varying float elevation;\n' +
+        shader.fragmentShader.replace(
+          '#include <fog_fragment>',
+          `
+        float sight = max(0.,vFogDepth);
+        float layer = exp(-max(0.,elevation)*.00047);
+        float baseline = min(1.0,fogDensity*6400.);
+        float hazeFactor = (1. - exp(-sight * fogDensity * .74));
+        float distant = smoothstep(2200.,15000.,sight);
+        float opacity = mix(hazeFactor,.48+layer*.23+cloudCover*.38,distant);
+        opacity += .15*smoothstep(7500.,36000.,sight);
+        gl_FragColor.rgb = mix(gl_FragColor.rgb,fogColor,clamp(opacity*baseline,0.,1.));
+      `,
+        )
+    }
+  }
   if (g.name === 'city' || g.name === 'corridor') {
     // Match the vector shoreline rather than making a stepped coast from DEM cells.
     const edge = document.createElement('canvas')
