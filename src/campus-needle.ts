@@ -29,7 +29,8 @@ function needleFinishes(root: T.Group) {
       >
     ).material
   const glass = material('interior')
-  glass.envMapIntensity = 1.55
+  glass.flatShading = true
+  glass.envMapIntensity = 1.28
   glass.roughness = 0.12
   glass.metalness = 0.59
   glass.onBeforeCompile = (shader) => {
@@ -77,7 +78,7 @@ function needleFinishes(root: T.Group) {
     float shade=.43+.44*(1.-level)+.19*bay;
     float wall=1.-smoothstep(.4,.53,abs(level-.5));
     vec3 eye=normalize(vViewPosition);
-    float facing=clamp(dot(normalize(vNormal),eye),.0,1.);
+    float facing=clamp(dot(normal,eye),.0,1.);
     float sky=pow(1.-facing,3.);
     float indoor=step(.09,level)*step(level,.89)*pane;
     float lintel=1.-smoothstep(.003,.022,abs(level-.84));
@@ -106,7 +107,25 @@ function needleFinishes(root: T.Group) {
     float gallery=step(157.,h)*step(h,161.2);
     float slot=step(.09,level)*step(level,.77);
     float panorama=1.-smoothstep(.12,.33,abs(level-.49));
-    float window=panorama*(.04+.13*bay*bay);
+    float window=panorama*(.025+.08*bay*bay);
+    if(gallery>0. && oa>.01){
+      // The interior is set back from the glazing. Reproject the far wall
+      // along the view ray so its ribs and counters pass behind the frames.
+      vec3 V=inverseTransformDirection(eye,viewMatrix);
+      float phi=(az+1./12.)*6.2831853;
+      vec2 radial=vec2(cos(phi),sin(phi));
+      vec2 tangent=vec2(-radial.y,radial.x);
+      float depth=1.84/max(.31,dot(radial,V.xz));
+      vec2 room=vec2(u,level)-depth*vec2(dot(tangent,V.xz)/1.76,V.y/3.4);
+      float cell=fract(sin(22.4*mod(floor(room.x),48.)+1.7)*13758.5453);
+      float jamb=smoothstep(.032,.056,abs(fract(room.x)-.5));
+      float counter=smoothstep(.31,.32,room.y);
+      float beam=1.-smoothstep(.009,.018,abs(room.y-.723));
+      float wallLamp=(.02+cell*.19)*mix(.28,1.,counter)+beam*.27;
+      float inside=step(.02,room.y)*step(room.y,.884);
+      window=mix(window,wallLamp*inside*jamb,oa);
+      spill*=.68;
+    }
     totalEmissiveRadiance*=mix(.024,spill,oa)*mix(1.,.36,sky)*(1.-.79*loupe);
     totalEmissiveRadiance+=pane*(env*(1.-.78*loupe)+gallery*slot*window*vec3(1.,.53,.19));
   `,
@@ -155,6 +174,21 @@ function needleFinishes(root: T.Group) {
       float web=flange+.24*(1.-flange);
       wash=(.19+.27*rim)*web;
       beam=(.46+.31*rim)*weather*web;
+    }
+    if(abs(h-157.63)<.025 && r>13.){
+      // Flush wedge pavers, a drainage strip and contact shade at both
+      // edges of the walk. Box-filter seams at a distance.
+      vec2 q=vec2(atan(p.z,p.x)*15.278875, (r-13.35)*1.67);
+      vec2 grid=abs(fract(q+.5)-.5);
+      vec2 w=max(fwidth(q),vec2(.0001));
+      vec2 joint=(1.-smoothstep(vec2(.004),vec2(.004)+w,grid))*min(vec2(1.),.012/w);
+      vec2 cell=floor(q+.5);
+      cell.x=mod(cell.x,96.);
+      float tone=fract(sin(dot(cell,vec2(31.7,73.36)))*13758.31);
+      float gutter=1.-smoothstep(.038,.06,abs(r-16.47));
+      float shade=smoothstep(13.25,14.32,r)*(1.-smoothstep(16.18,17.3,r));
+      beam=(.73+.17*tone)*(.43+.57*shade)*(1.-.48*max(joint.x,joint.y))*(1.-.68*gutter);
+      wash=.038;
     }
     if(h>160.9){
       // Narrow standing seams across the radial roof panels. The center

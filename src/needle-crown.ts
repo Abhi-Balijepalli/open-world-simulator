@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { Fabric, V, tau, polar, enamel, metal, graphite } from './campus-kit.ts'
 
 // All stations are (radius, height over the plaza) in metres. Half-sections
@@ -181,7 +182,7 @@ export function crown(g: Fabric) {
     g.beam(0xb6a077, polar(a, 17.23, 157.52), polar(a, 20.2, 156.78), 0.085, 'alloy', 0.092)
   }
 
-  turn(0x7c7469, 'paint', [
+  turn(0xa7a59d, 'wash', [
     [17.4, 157.4],
     [17.43, 157.61],
     [17.35, 157.63],
@@ -210,11 +211,9 @@ export function crown(g: Fabric) {
     g.box(trim, tip.x, tip.y, tip.z, 0.34, 0.072, 0.2, 'alloy', -a)
     if (i % 2 === 0) {
       const b = a + tau / 96
-      const bench = polar(b, 16.86, 158.09)
-      g.box(0x93afae, bench.x, bench.y, bench.z, 0.75, 0.085, 1.83, 'alloy', -b)
       for (const sign of [-1, 1]) {
         const foot = polar(b + 0.04 * sign, 16.88, 157.85)
-        g.box(0x4b5b5a, foot.x, foot.y, foot.z, 0.49, 0.45, 0.082, 'alloy', -b)
+        g.box(0x778489, foot.x, foot.y, foot.z, 0.48, 0.45, 0.059, 'alloy', -b)
       }
     }
   }
@@ -320,15 +319,28 @@ export function deckGlass(parent: T.Group) {
       float edge=abs(fract(vUv.x*48.+.5)-.5);
       float w=max(.0001,fwidth(vUv.x)*48.);
       float joint=(1.-smoothstep(.008,.008+w,edge))*min(1.,.02/w);
-      float rim=smoothstep(.986,1.,vUv.y);
-      diffuseColor.a=.18+.51*grazing+.205*joint+.24*rim;
+      float seat=step(1.5,vUv.y);
+      float rim=mix(smoothstep(.986,1.,vUv.y),smoothstep(.471,.489,max(abs(vUv.x-.5),abs(vUv.y-2.5))),seat);
+      joint*=1.-seat;
+      diffuseColor.a=.163+.47*grazing+.21*joint+.28*rim+.064*seat;
       outgoingLight+=vec3(.039,.084,.086)*(.36+rim+joint);
       #include <opaque_fragment>
     `,
     )
   }
-  const glass = new T.Mesh(new T.CylinderGeometry(18.04, 17.22, 3.35, 48, 1, true), mat)
-  glass.position.y = 159.305
+  // Use a second UV band for the laminated glass bench edges. The seats
+  // and barrier stay together in one transparent batch and collision mesh.
+  const panes = new T.CylinderGeometry(18.04, 17.22, 3.35, 48, 1, true)
+  const parts: T.BufferGeometry[] = [panes.translate(0, 159.305, 0)]
+  for (let i = 0; i < 24; i++) {
+    const a = ((i + 0.25) * tau) / 24
+    const p = polar(a, 16.86, 158.09)
+    const seat = new T.BoxGeometry(0.74, 0.064, 1.83)
+    const uv = seat.attributes.uv
+    for (let j = 0; j < uv.count; j++) uv.setY(j, uv.getY(j) + 2)
+    parts.push(seat.rotateY(-a).translate(p.x, p.y, p.z))
+  }
+  const glass = new T.Mesh(mergeGeometries(parts), mat)
   glass.name = 'Space Needle barrier glass'
   glass.userData.campusSolid = true
   glass.renderOrder = 1

@@ -19,7 +19,18 @@ material.onBeforeCompile = (shader) => {
   shader.uniforms.urbanHasSky = skyUniforms.hasSky
   shader.vertexShader =
     'varying vec2 finish;\n' +
-    shader.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\nfinish=uv;')
+    shader.vertexShader
+      .replace('#include <uv_vertex>', '#include <uv_vertex>\nfinish=vec2(abs(uv.x),uv.y);')
+      .replace(
+        '#include <color_vertex>',
+        `
+        #include <color_vertex>
+        #ifdef USE_INSTANCING_COLOR
+          // A jacket dye only affects cloth. Preserve skin and accessories.
+          if (uv.x >= 0.) vColor.rgb = color.rgb;
+        #endif
+      `,
+      )
   shader.fragmentShader =
     `varying vec2 finish;
     uniform float clockSeconds;
@@ -81,6 +92,8 @@ material.onBeforeCompile = (shader) => {
 // UV stores per-part roughness and light channel, shared across all instances.
 export class StreetKit {
   private parts: T.BufferGeometry[] = []
+  // Negative roughness tags the parts that receive per-instance color.
+  constructor(private dyeColor?: number) {}
   add(
     geo: T.BufferGeometry,
     c: number,
@@ -104,7 +117,7 @@ export class StreetKit {
     const tint = new T.Color(c)
     for (let i = 0; i < n; i++) {
       tint.toArray(colors, i * 3)
-      g.attributes.uv.setXY(i, rough, light)
+      g.attributes.uv.setXY(i, c === this.dyeColor ? -rough : rough, light)
     }
     g.setAttribute('color', new T.BufferAttribute(colors, 3))
     this.parts.push(g)
@@ -251,10 +264,15 @@ export class Fleet {
     }
     m.instanceMatrix.needsUpdate = true
   }
-  move(matrix: T.Matrix4, d?: number) {
+  move(matrix: T.Matrix4, d?: number, dye?: T.Color) {
     const m =
       this.far && (d ?? this.distance(matrix)) > this.cutoffSquared ? this.far : this.instances
-    if (m) m.setMatrixAt(m.count++, matrix)
+    if (!m) return
+    if (dye) {
+      m.setColorAt(m.count, dye)
+      m.instanceColor!.needsUpdate = true
+    }
+    m.setMatrixAt(m.count++, matrix)
   }
 }
 export const advanceLights = (seconds: number) => {
