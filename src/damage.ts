@@ -3,6 +3,7 @@ import { reflectionLayer } from './reflections'
 import * as T from 'three'
 import { inside, land, random, terrainHeight, type Player } from './world'
 import { intersection, type Building } from './buildings'
+import { pavementHeight } from './urbanSurface'
 import { particles } from './effects'
 import {
   collisionGrid,
@@ -31,7 +32,7 @@ export function damage(scene: T.Scene, buildings: Building[], sun: T.Directional
       ),
   )
   const ray = new T.Ray(),
-    hit = new T.Vector3(),
+    end = new T.Vector3(),
     contact = new T.Vector3()
   const interior = new T.MeshLambertMaterial({
     color: 0x91847a,
@@ -168,44 +169,119 @@ export function damage(scene: T.Scene, buildings: Building[], sun: T.Directional
     }
   }
 
+  // A long oblique shot can cross a hill even if both ends are clear.
+  // Step in horizontal metres, then refine the first crossing. Vertical
+  // shots need just the two endpoint samples before bisection.
+  function atSurface(d: number) {
+    ray.at(d, contact)
+    const { x, y, z } = contact
+    return land(x, z) ? y <= pavementHeight(x, z) : ray.origin.y >= 0 && y <= 0
+  }
+  function groundDistance(limit: number) {
+    if (atSurface(0)) return 0
+    const { x, z } = ray.direction
+    const steps = Math.max(1, Math.ceil(limit * Math.hypot(x, z) * 2))
+    let lo = 0
+    for (let i = 1; i <= steps; i++) {
+      let hi = (limit * i) / steps
+      if (atSurface(hi)) {
+        while (hi - lo > 1e-6) {
+          const mid = (lo + hi) / 2
+          if (atSurface(mid)) hi = mid
+          else lo = mid
+        }
+        return hi
+      }
+      lo = hi
+    }
+    return Infinity
+  }
+
+  // Protected surfaces win ties, including when a wall shares a boundary.
+  function trace(index: number, wall: number, surfaces: boolean) {
+    const landmark = landmarks.scan(ray, wall + 1e-7)
+    const nearest = landmark?.distance ?? wall
+    if (surfaces) {
+      const distance = groundDistance(nearest)
+      if (distance < Infinity) return { distance, index: -1, name: '' }
+    }
+    if (landmark) return { distance: nearest, index: -1, name: landmark.name }
+    if (index >= 0) return { distance: nearest, index, name: '' }
+  }
+
+  function sight(camera: T.Camera, surfaces: boolean) {
+    camera.getWorldPosition(ray.origin)
+    camera.getWorldDirection(ray.direction)
+    // Preserve the scanner and hand tools' precise wall and roof ray test.
+    let nearest = 1800,
+      index = -1
+    for (let i = 0; i < boxes.length; i++) {
+      if (
+        !buildings[i].hp ||
+        !ray.intersectBox(boxes[i], end) ||
+        !intersection(buildings[i], ray, end)
+      )
+        continue
+      const distance = ray.origin.distanceTo(end)
+      if (distance < nearest) {
+        nearest = distance
+        index = i
+      }
+    }
+    return trace(index, nearest, surfaces)
+  }
+
   return {
     splash: fx.splash,
     saveWarning: journal.warning,
-    use(camera: T.Camera, tool: number) {
-      ray.origin.copy(camera.position)
-      camera.getWorldDirection(ray.direction)
-      let nearest = 1800,
-        index = -1
-      for (let i = 0; i < boxes.length; i++) {
-        if (
-          !buildings[i].hp ||
-          !ray.intersectBox(boxes[i], hit) ||
-          !intersection(buildings[i], ray, hit)
-        )
-          continue
-        const d = ray.origin.distanceTo(hit)
-        if (d < nearest) {
-          nearest = d
-          index = i
-          contact.copy(hit)
-        }
+    aim(camera: T.Camera) {
+      const target = sight(camera, true)
+      return ray.at(target?.distance ?? 220, new T.Vector3())
+    },
+    projectile(origin: T.Vector3, direction: T.Vector3, distance: number) {
+      if (
+        !(distance > 0) ||
+        !direction.lengthSq() ||
+        !Number.isFinite(origin.lengthSq() + direction.lengthSq() + distance)
+      )
+        return false
+      ray.origin.copy(origin)
+      ray.direction.copy(direction).normalize()
+      // Include the exact endpoint even if normalizing the final segment
+      // moved it a fraction of a micrometre off the selected wall.
+      const limit = distance + 1e-6
+      // Use the pilot's grid with zero radius and half-height for short
+      // sweeps. This also catches roof fixtures along the curved approach.
+      const { index, t } = sweep(ray.origin, ray.at(limit, end), 0, 0)
+      const target = trace(index, t * limit, true)
+      if (!target) return false
+      const { x, y, z } = ray.at(target.distance, contact)
+      if (target.index >= 0 && buildings[target.index].hp) {
+        impact(target.index, { x, y, z, joules: 450000 })
+      } else if (!target.name && target.index < 0 && !land(x, z)) {
+        fx.emit('spray', x, 0.08, z, 48, 14)
+      } else {
+        fx.emit('spark', x, y, z, 19, 21)
+        fx.emit(target.name ? 'smoke' : 'dust', x, y, z, 8, 6)
       }
-      const landmark = landmarks.scan(ray, nearest)
-      if (landmark)
-        return tool === 2
-          ? landmark.name + ' • ' + Math.round(landmark.distance) + ' m'
-          : landmark.name + ' • Protected'
-      if (index < 0) return 'No structure in range'
+      return true
+    },
+    use(camera: T.Camera, tool: number) {
+      const target = sight(camera, false)
+      if (!target) return 'No structure in range'
+      const { distance, index, name } = target
+      if (name)
+        return tool === 2 ? name + ' • ' + Math.round(distance) + ' m' : name + ' • Protected'
+      if (index < 0 || !buildings[index].hp) return 'No structure in range'
       if (tool === 2)
         return (
-          Math.round(nearest) + ' m  •  ' + Math.round((buildings[index].hp / 3) * 100) + '% intact'
+          Math.round(distance) +
+          ' m  •  ' +
+          Math.round((buildings[index].hp / 3) * 100) +
+          '% intact'
         )
-      return impact(index, {
-        x: contact.x,
-        y: contact.y,
-        z: contact.z,
-        joules: tool === 1 ? 2200000 : 450000,
-      })
+      const { x, y, z } = ray.at(distance, contact)
+      return impact(index, { x, y, z, joules: tool === 1 ? 2200000 : 450000 })
     },
     collide(p: Player, previous: T.Vector3) {
       player = p

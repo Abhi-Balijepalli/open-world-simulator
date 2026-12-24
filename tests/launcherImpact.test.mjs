@@ -1,0 +1,148 @@
+import { test, before, after } from 'node:test'
+import assert from 'node:assert/strict'
+import * as T from 'three'
+import { createServer } from 'vite'
+import { terrainHeight } from '../src/world.ts'
+import { shoulderJets } from '../src/shoulderJets.ts'
+
+let vite, damage
+before(async () => {
+  vite = await createServer({
+    configFile: false,
+    server: { middlewareMode: true, hmr: false, ws: false, watch: null },
+    appType: 'custom',
+    optimizeDeps: { noDiscovery: true },
+  })
+  ;({ damage } = await vite.ssrLoadModule('/src/damage.ts'))
+})
+after(() => vite.close())
+
+const v = (x, y, z) => new T.Vector3(x, y, z)
+function building(z) {
+  const material = new T.MeshStandardMaterial()
+  return {
+    x: 0,
+    z,
+    w: 24,
+    d: 20,
+    h: 32,
+    base: 38,
+    ring: [
+      { x: -12, z: z - 10 },
+      { x: 12, z: z - 10 },
+      { x: 12, z: z + 10 },
+      { x: -12, z: z + 10 },
+    ],
+    hp: 3,
+    wall: material,
+    roof: material,
+    paint() {},
+  }
+}
+function fixture(t, buildings = [], shield = false) {
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  const saves = []
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: {
+      getItem: () => null,
+      setItem: (_, value) => saves.push(JSON.parse(value)),
+    },
+  })
+  t.after(() => {
+    if (original) Object.defineProperty(globalThis, 'localStorage', original)
+    else delete globalThis.localStorage
+  })
+  const scene = new T.Scene(),
+    camera = new T.PerspectiveCamera()
+  camera.position.set(0, 53, 0)
+  camera.lookAt(0, 53, 20)
+  if (shield) {
+    const panel = new T.Mesh(new T.PlaneGeometry(16, 16))
+    panel.name = 'Transit canopy'
+    panel.position.set(0, 53, 8)
+    panel.userData.campusSolid = true
+    scene.add(panel)
+  }
+  return { scene, camera, saves, physics: damage(scene, buildings, new T.DirectionalLight()) }
+}
+
+test('jet sweep includes its endpoint and damages only the first wall', (t) => {
+  const near = building(30),
+    far = building(80)
+  const { scene, camera, saves, physics } = fixture(t, [far, near])
+  const point = physics.aim(camera)
+  assert.ok(point.distanceTo(v(0, 53, 20)) < 1e-6)
+  assert.match(physics.use(camera, 2), /20 m .*100% intact/)
+  assert.equal(physics.projectile(camera.position, v(0, 0, 0), 20), false)
+  assert.equal(physics.projectile(camera.position, v(0, 0, 1), Infinity), false)
+  assert.equal(physics.projectile(camera.position, v(0, 0, 1), 19.999), false)
+  assert.equal(saves.length, 0)
+  assert.equal(physics.projectile(camera.position, v(0, 0, 1), 20), true)
+  assert.ok(near.hp > 0 && near.hp < 3)
+  assert.equal(far.hp, 3)
+  const hit = saves[0][0][1][0]
+  assert.equal(hit.z, 20)
+  assert.ok(scene.getObjectByName('Fractured exterior'))
+  physics.tick(0.02, camera)
+  assert.ok(scene.children.some((o) => o.isInstancedMesh && o.count > 0))
+  physics.reset()
+  assert.equal(near.hp, 3)
+  assert.match(physics.use(camera, 0), /Structure/)
+})
+
+test('both pods reach a locked wall during a slow frame and stop after one impact each', (t) => {
+  const { scene, camera, saves, physics } = fixture(t, [building(30)])
+  const jets = shoulderJets(scene)
+  const rig = new T.Group()
+  rig.position.copy(camera.position)
+  for (const side of ['L', 'R']) {
+    const pod = new T.Bone()
+    pod.name = 'Launcher_' + side
+    pod.position.x = side === 'L' ? 0.25 : -0.25
+    rig.add(pod)
+  }
+  assert.ok(jets.launch(rig, physics.aim(camera)))
+  jets.tick(1.8, physics.projectile)
+  assert.equal(saves.length, 2)
+  assert.equal(saves[1][0][1].length, 2)
+  for (const hit of saves[1][0][1])
+    assert.ok(v(hit.x, hit.y, hit.z).distanceTo(v(0, 53, 20)) < 1e-6)
+})
+
+test('a protected panel ahead of a building stops jets and the existing scanner names it', (t) => {
+  const block = building(30)
+  const { physics, camera, saves } = fixture(t, [block], true)
+  assert.ok(physics.aim(camera).distanceTo(v(0, 53, 8)) < 1e-6)
+  assert.equal(physics.use(camera, 2), 'Transit canopy • 8 m')
+  assert.equal(physics.use(camera, 0), 'Transit canopy • Protected')
+  assert.equal(physics.projectile(camera.position, v(0, 0, 1), 7.999), false)
+  assert.equal(physics.projectile(camera.position, v(0, 0, 1), 8), true)
+  assert.equal(physics.projectile(camera.position, v(0, 0, 1), 80), true)
+  assert.equal(block.hp, 3)
+  assert.equal(saves.length, 0)
+})
+
+test('aim respects terrain and water, including an uphill crossing with two clear endpoints', (t) => {
+  const { physics, camera, saves } = fixture(t)
+  // Eastward segment crosses a surveyed rise southeast of the Needle.
+  const from = v(0, 43, 10),
+    to = v(40, 43, 10)
+  assert.ok(from.y > terrainHeight(from.x, from.z) && to.y > terrainHeight(to.x, to.z))
+  assert.equal(physics.projectile(from, v(1, 0, 0), 40), true)
+  camera.position.copy(from)
+  camera.lookAt(to)
+  const hill = physics.aim(camera)
+  assert.ok(hill.x > 0 && hill.x < 40)
+  assert.ok(Math.abs(hill.y - terrainHeight(hill.x, hill.z)) < 1e-5)
+  camera.position.set(-1330, 36, 840)
+  camera.rotation.x = -Math.PI / 2
+  camera.rotation.y = 0
+  camera.rotation.z = 0
+  assert.ok(physics.aim(camera).distanceTo(v(-1330, 0, 840)) < 1e-5)
+  assert.equal(physics.projectile(camera.position, v(0, -1, 0), 35.99), false)
+  assert.equal(physics.projectile(camera.position, v(0, -1, 0), 36), true)
+  camera.rotation.x = Math.PI / 2
+  assert.ok(physics.aim(camera).distanceTo(v(-1330, 256, 840)) < 1e-5)
+  assert.equal(saves.length, 0)
+})
