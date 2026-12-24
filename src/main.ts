@@ -1,3 +1,4 @@
+import { streetParticles } from './streetParticles'
 import { renderBackend } from './renderBackend'
 import { trafficCameraDistance } from './urbanTraffic'
 import { optics } from './optics'
@@ -95,7 +96,8 @@ const buildings = city(scene, localLayer?.buildings),
 const personal = localSuit(camera, scene)
 const reflections = renderer instanceof T.WebGLRenderer ? shoreline(renderer, scene) : undefined
 const canopy = vegetation(scene, buildings)
-const streetscape = urban(scene)
+const particles = streetParticles(scene, backend.device)
+const streetscape = urban(scene, particles.emit)
 const mist = cityLight(scene)
 const flash = box(camera, new T.MeshBasicMaterial({ color: 0x8bffef }), 0, 0, -45, 0.08, 0.08, 89)
 
@@ -151,7 +153,8 @@ function resize() {
     '4K shadows, light bloom, fine waves and 1.5–2× supersampling.',
   ][quality]
   el('device').textContent =
-    backend.name + ' • ' +
+    backend.name +
+    ' • ' +
     canvas.width +
     ' × ' +
     canvas.height +
@@ -510,6 +513,8 @@ function tick(now: number) {
   const boost = !!(key('ShiftLeft') || key('ShiftRight'))
   const wasWet = p.y < 0,
     oldY = p.y
+  const wasGrounded = p.grounded
+  const previousYSpeed = p.vy
   const entry = Math.abs(p.vy)
   const forward = key('KeyW') - key('KeyS')
   const strafe = key('KeyD') - key('KeyA')
@@ -585,6 +590,7 @@ function tick(now: number) {
   lighting(elapsed, camera, pref.selectedIndex, climate.selectedIndex, wet)
   weather(elapsed, camera, pref.selectedIndex === 3)
   streetscape(elapsed, camera, pref.selectedIndex)
+  particles.update(dt, camera, p, previousYSpeed, wasGrounded)
   tickCampus(elapsed)
   tickWaterfront(elapsed)
   canopy(elapsed, camera, pref.selectedIndex)
@@ -633,6 +639,7 @@ if (import.meta.env.DEV && new URLSearchParams(location.search).has('qa')) {
       renderer,
       lens,
       physics,
+      particles,
       buildings,
       p,
       controls,
