@@ -33,12 +33,16 @@ There are 266 street visitors and 82 campus visitors. Their two-link leg solver 
 
 ## Vehicle assets
 
-Two original four-wheel prototypes use the district's 1:1 meter coordinates and face local negative Z. Their high-detail shells use connected shoulder, cabin and fender patches. Per-part shader channels separate lacquer, tinted glass, chrome, rubber, illuminated strips and braking lamps. The glass simulates tint and reflective glare with the project's shared HDR sky, without an interior. A moving wheel tracks the road grade at its own axle and spins by traveled distance.
+Three original four-wheel prototypes use the district's 1:1 meter coordinates and face local negative Z. Their high-detail shells use connected shoulder, cabin and fender patches. Per-part shader channels separate lacquer, tinted glass, chrome, rubber, illuminated strips and braking lamps. The glass simulates tint and reflective glare with the project's shared HDR sky, without an interior. A moving wheel tracks the road grade at its own axle and spins by traveled distance.
 
 | Original procedural asset | Near triangles | Distant triangles |
 | --- | ---: | ---: |
 | Sportback body | 7,452 | 216 |
 | Utility body | 7,600 | 216 |
+| Grand tourer body | 9,408 | 368 |
 | Wheel, each | 648 | 80 |
 
 The renderer switches vehicle detail at 26, 44, 63 or 92 meters depending on preset. The 87 moving and 244 parked vehicles share their meshes. Occupancy and paint are seeded for reproducible captures. Signal timing and route spacing are simulated, with no cross-route collision avoidance. All models are generated from source code with no additional binary payload or texture downloads.
+
+
+The [grand tourer](../../src/urbanCoupe.ts) is an original 4.59 m two-door coupe available in copper and blue. Its near and distant body meshes use common section curves. The near version includes a recessed nose, projector headlamps, crest, raised plate lettering, flush handles, inset side ducts, quarter windows, a rear lip and diffuser. Both levels fit the same wheelbase, suspension transforms and headlight beams as the other cars. Launch the browser with the development QA hook and face the parked copper coupe at X −123.838 m, Z 120.845 m from the Broad Street sidewalk.

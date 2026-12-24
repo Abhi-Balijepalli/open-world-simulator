@@ -6,6 +6,7 @@ import { circuits, advance } from './urbanRoutes'
 import { random, terrainHeight } from './world'
 import { walkCycle, stride, kneeFlex } from './urbanStride'
 
+import { coupePanels } from './urbanCoupe'
 import { automobile, rollingWheel, mountWheels, brakeBar } from './urbanVehicles'
 const tire = 0x17191d,
   glass = 0x273743
@@ -195,12 +196,33 @@ function occlusion(scene: T.Scene, count: number) {
   return m
 }
 
+function grandTourer(color: number, parked: boolean) {
+  const body = (distant: boolean) => {
+    const kit = new StreetKit()
+    for (const { mesh, tint, roughness, finish } of coupePanels(color, parked, distant)) {
+      kit.add(mesh, tint, 0, 0, 0, 1, 1, 1, roughness, finish)
+    }
+    return kit
+  }
+  return new Fleet(
+    parked ? 'Curbside parking' : 'District traffic',
+    body(false),
+    307,
+    false,
+    body(true),
+  )
+}
+
 export function cityTraffic(scene: T.Scene, roads: Road[], walks: Road[]) {
   const routes = circuits(roads),
     rand = random(82323)
-  const palette = [0xdedfdc, 0x202529, 0x8b959b, 0x853329, 0x264360, 0xc4c5c1]
-  const motorists = palette.map((p, i) => automobile(p, i % 2 === 0, false))
-  const parked = palette.map((p, i) => automobile(p, i % 2 === 1, true))
+  const palette = [0xdedfdc, 0x202529, 0xcd6828, 0x853329, 0x264360, 0x4780a7]
+  const motorists = palette.map((p, i) =>
+    i === 2 || i === 5 ? grandTourer(p, false) : automobile(p, i % 2 === 0, false),
+  )
+  const parked = palette.map((p, i) =>
+    i === 2 || i === 5 ? grandTourer(p, true) : automobile(p, i % 2 === 1, true),
+  )
   const visitors = [
     commuter(0x32444c, 0xa46441, 0x171612, 0),
     commuter(0xbc6631, 0xd89e74, 0x452b1e, 1),
@@ -233,9 +255,18 @@ export function cityTraffic(scene: T.Scene, roads: Road[], walks: Road[]) {
     height: number
   }[] = []
   const stationary: T.Matrix4[] = []
+  let lastVariant = -1
   function park(frame: Frame, sign: number) {
     const m = ground(frame, sign, 0.036)
-    parked[Math.floor(rand() * parked.length)].park(m)
+    const variant = Math.floor(rand() * parked.length)
+    // Keep the deterministic seed while avoiding matching parked pairs.
+    const previous = stationary.at(-1)?.elements
+    const repeated =
+      variant === lastVariant &&
+      previous &&
+      Math.hypot(frame.x - previous[12], frame.z - previous[14]) < 12
+    lastVariant = repeated ? (variant + 1) % parked.length : variant
+    parked[lastVariant].park(m)
     mountWheels(wheels, m, frame.x, true)
     stationary.push(m.clone().scale(carShadow))
   }
