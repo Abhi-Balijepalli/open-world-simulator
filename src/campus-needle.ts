@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { Fabric, tau, V, polar, enamel, graphite, glass, metal, stone } from './campus-kit.ts'
+import { frame, lifts } from './needle-frame.ts'
 import { campus } from './campus-sites.ts'
 
 /** Needle on the local survey origin. Dimensions refer to the plaza datum. */
@@ -69,76 +70,7 @@ export function needle(scene: T.Scene) {
   // Thick glazing plinth with a shadow reveal around the plaza.
   g.ring(0x686b68, 1.08, 19.29, 19.36, 0.12, 'alloy')
   g.ring(0x80827d, 0.19, 19.55, 19.67, 0.39)
-  // Open core, exposed rails, X bracing and the separate lift cars.
-  g.ring(0x282e32, 75, 2.26, 2.4, 150, 'paint', 0, 0, 6)
-  for (let i = 0; i < 3; i++) {
-    const a = (tau * i) / 3 - 0.54
-    for (let n = 0; n < 22; n++) {
-      const y = 7 + n * 6.4
-      for (const side of [-1, 1])
-        g.beam(
-          0x667076,
-          polar(a + side * 0.46, 3.4, y),
-          polar(a - side * 0.46, 3.4, y + 6.4),
-          0.142,
-          'alloy',
-          0.165,
-        )
-    }
-    for (const side of [-1, 1]) {
-      g.beam(graphite, polar(a + side * 0.46, 3.4, 5), polar(a + side * 0.46, 3.4, 150), 0.4)
-      g.beam(
-        metal,
-        polar(a + Math.PI + side * 0.4, 3.55, 7),
-        polar(a + Math.PI + side * 0.4, 3.55, 150),
-        0.19,
-        'alloy',
-      )
-      const guide = (r: number, y: number) => polar(a + Math.PI + side * 0.364, r, y)
-      g.beam(0xb9bcb6, guide(3.93, 6), guide(3.93, 148), 0.115, 'alloy', 0.175)
-      g.beam(0x202931, guide(3.71, 6), guide(3.71, 148), 0.095, 'paint', 0.12)
-      for (let y = 12; y < 148; y += 12.8)
-        g.beam(0x898e8b, guide(3.19, y), guide(4.18, y), 0.21, 'alloy', 0.23)
-      // Tapered beam webs follow a curved, pinched waist. Two beam pairs
-      // split each leg under the saucer and anchor the hexagonal support.
-      const section = (t: number) => {
-        const lateral = side * (2.55 + 1.45 * t)
-        const radial = 5.46 + (t < 0.5 ? 43 : 21) * (t - 0.5) ** 2
-        const y = t * 150.21
-        return polar(a, radial, y).add(polar(a + Math.PI * 0.5, lateral, 0))
-      }
-      for (let j = 0; j < 24; j++) {
-        const p = section(j / 24),
-          q = section((j + 1) / 24)
-        // I-beams with flanges and a slightly recessed, darker web.
-        const tangent = q.clone().sub(p)
-        const tilt = -Math.atan2(tangent.x * Math.cos(a) + tangent.z * Math.sin(a), tangent.y)
-        const mid = p.clone().lerp(q, 0.5),
-          length = tangent.length() + 0.045
-        const width = 1.58 - 0.44 * Math.sin((Math.PI * j) / 24)
-        g.box(0xa5a7a3, mid.x, mid.y, mid.z, width, length, 1.26, 'wash', -a, 0, tilt)
-        for (const edge of [-0.64, 0.64]) {
-          const m = mid.clone().add(polar(a + Math.PI * 0.5, edge, 0))
-          g.box(enamel, m.x, m.y, m.z, width + 0.58, length, 0.15, 'wash', -a, 0, tilt)
-        }
-      }
-      for (let n = 0; n < 7; n++) {
-        const t = 0.31 + n * 0.065
-        g.beam(0xb6b7b5, section(t), polar(a + side * 0.37, 3.44, t * 150.21), 0.19)
-      }
-    }
-    const cab = polar(a + Math.PI, 4.36, [102, 56, 124][i])
-    const yaw = -a - Math.PI
-    g.box(0xd38f32, cab.x, cab.y, cab.z, 2.97, 5.3, 3.12, 'alloy', yaw)
-    for (const y of [-2.63, 2.66]) {
-      g.box(0x737b7e, cab.x, cab.y + y, cab.z, 3.12, 0.29, 3.29, 'alloy', yaw)
-    }
-    for (const dy of [-1.25, 0.81]) {
-      const p = polar(a + Math.PI, 4.75, cab.y + dy)
-      g.box(0x1d303f, p.x, p.y, p.z, 2.43, 1.16, 3.26, 'interior', yaw)
-      g.box(enamel, p.x, p.y + 0.8, p.z, 2.5, 0.18, 3.36, 'paint', yaw)
-    }
-  }
+  frame(g)
   // The lower event floor and its downturned perimeter lip.
   g.ring(0xc5c4bd, 29, 13.9, 7.55, 4)
   g.ring(0x676b6d, 30.8, 14.04, 13.15, 0.46, 'alloy')
@@ -227,7 +159,9 @@ export function needle(scene: T.Scene) {
   }
   g.ring(graphite, 183.66, 0.39, 0.61, 0.33)
   g.ring(0xff4834, 184.1, 0.22, 0.27, 0.6, 'light')
-  needleFinishes(g.finish())
+  const root = g.finish()
+  needleFinishes(root)
+  return lifts(root)
 }
 // These two lit finishes are exclusive to the Needle. Keep the nightLighting
 // uniforms shared with the campus so the shader follows the active exposure.

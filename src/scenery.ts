@@ -53,7 +53,7 @@ export function city(scene: T.Scene, local?: import('./local').Outlines) {
       !(obj.material instanceof T.MeshBasicMaterial)
     ) {
       obj.receiveShadow = true
-      obj.castShadow = obj.position.y >= 0 && !obj.userData.terrain
+      obj.castShadow = obj.position.y >= 0 && !obj.userData.terrain && !obj.userData.movingLift
     }
   })
   return buildings
