@@ -21,9 +21,11 @@ async function validate(glb, label) {
   if (issues.numErrors) throw new Error('Invalid GLB: ' + label)
 }
 
-const [source, destination] = process.argv.slice(2)
-if (!source || !destination || source === destination)
-  throw new Error('Expected distinct input.glb and output.glb paths')
+// The standalone nozzle is the only writable asset in this workflow.
+// Keep both paths under the generated work directory.
+const source = new URL('./.work/nozzle.glb', import.meta.url)
+const destination = new URL('./.work/nozzle.meshopt.glb', import.meta.url)
+if (process.argv.length !== 2) throw new Error('Run nozzle.sh to generate the fixture')
 
 await Promise.all([MeshoptEncoder.ready, MeshoptDecoder.ready])
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({
@@ -31,20 +33,10 @@ const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies(
   'meshopt.decoder': MeshoptDecoder,
 })
 const input = await readFile(source)
-await validate(input, source)
+await validate(input, 'Nozzle source')
 const doc = await io.readBinary(input)
 const transforms = [weld(), dedup(), prune({ keepLeaves: true, keepAttributes: true })]
 await doc.transform(...transforms, meshopt({ encoder: MeshoptEncoder, level: 'high' }))
-// A multi-material morph mesh referenced by two nodes produces duplicate
-// primitive names in Three. Give the second rig its own named mesh while
-// preserving shared accessors, so each animation track finds its own wing.
-const seen = new Set()
-for (const node of doc.getRoot().listNodes()) {
-  const mesh = node.getMesh()
-  if (!mesh?.listPrimitives().some((p) => p.listTargets().length)) continue
-  if (seen.has(mesh)) node.setMesh(mesh.clone().setName(node.getName() + '_morph'))
-  seen.add(mesh)
-}
 const bytes = await io.writeBinary(doc)
 
 // The Khronos validator cannot read EXT_meshopt_compression directly.
@@ -63,10 +55,14 @@ for (const mesh of root.listMeshes()) {
   }
 }
 console.log({
-  destination,
+  destination: destination.pathname,
   triangles,
   animations: root.listAnimations().length,
   bytes: bytes.length,
 })
 if (!triangles || !root.listScenes().length) throw new Error('Empty scene')
+const animated = root
+  .listAnimations()
+  .some((clip) => clip.listChannels().some((channel) => channel.getTargetPath() === 'weights'))
+if (!animated) throw new Error('Missing iris animation after mesh compression')
 await writeFile(destination, bytes)

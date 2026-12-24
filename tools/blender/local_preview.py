@@ -1,7 +1,7 @@
 """Render read-only GLB pose studies into the ignored test-results directory.
 
-blender -b --factory-startup --python-exit-code 1 -P tools/blender/local_preview.py \
-    -- /path/to/model.glb --output test-results/local-preview
+blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P tools/blender/local_preview.py \
+    -- --views front
 
 The model should face glTF +Z with +Y up. Source materials and animations
 are imported intact. The script never writes a model or saves a .blend.
@@ -22,6 +22,9 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from studio import finish, render, studio
 
+ROOT = Path(__file__).resolve().parents[2]
+LOCAL = ROOT / '.tools' / 'local-suits' / 'DeltaPilot.glb'
+OUTPUT = ROOT / 'test-results'
 VIEWS = {
     'front': ((0.30, -1, 0.065), 76, 0.72),
     'back': ((-0.35, 1, 0.10), 76, 0.72),
@@ -36,7 +39,13 @@ def metadata(path):
         magic, version, size, length, kind = struct.unpack('<4sIII4s', source.read(20))
         if (magic, version, size, kind) != (b'glTF', 2, path.stat().st_size, b'JSON'):
             raise ValueError('Expected a binary glTF 2.0 file')
+        if length > size - 20:
+            raise ValueError('Invalid JSON chunk length')
         doc = json.loads(source.read(length))
+    for collection in ('buffers', 'images'):
+        for resource in doc.get(collection, []):
+            if 'uri' in resource and not resource['uri'].startswith('data:'):
+                raise ValueError('Use a self-contained GLB with embedded images and buffers')
     return {
         'source': path.name,
         'sha256': hashlib.sha256(path.read_bytes()).hexdigest(),
@@ -148,6 +157,13 @@ def compose(scene, path, points, view, pixels):
 
 
 def main(args):
+    args.output = args.output.resolve()
+    if OUTPUT not in args.output.parents:
+        raise ValueError('Choose a preview folder inside test-results')
+    for name in ['preview.json', *(f'{view}.png' for view in args.views)]:
+        target = args.output / name
+        if target.is_symlink() or (target.exists() and target.samefile(args.source)):
+            raise ValueError('A preview path aliases another file')
     report = metadata(args.source)
     scene = studio(args.output, samples=args.samples)
     scene.render.fps = 30
@@ -202,8 +218,8 @@ def main(args):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('source', type=Path)
-    parser.add_argument('--output', type=Path, default=Path('test-results/local-preview'))
+    parser.add_argument('source', type=Path, nargs='?', default=LOCAL)
+    parser.add_argument('--output', type=Path, default=OUTPUT / 'local-preview')
     parser.add_argument('--samples', type=int, default=24)
     parser.add_argument('--pixels', type=int, default=1440, help='longer image dimension')
     parser.add_argument('--views', nargs='+', choices=VIEWS, default=list(VIEWS))

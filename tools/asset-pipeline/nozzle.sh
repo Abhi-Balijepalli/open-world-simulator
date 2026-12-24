@@ -1,5 +1,5 @@
 #!/bin/sh
-# Rebuild the small Blender-authored engine attached to both wing gimbals.
+# Build the independent animated nozzle fixture under .work only.
 set -eu
 cd "$(dirname "$0")"
 BLENDER_BIN=${BLENDER_BIN:-blender}
@@ -11,8 +11,8 @@ if [ "$KTX_BIN" = ktx ] && [ -x .tools/ktx/bin/ktx ]; then KTX_BIN=.tools/ktx/bi
 
 "$BLENDER_BIN" --factory-startup -b --python-exit-code 1 -P ../blender/nozzle.py -- .work
 # Generate and check a separately usable mipmapped Basis Universal texture.
-# The small in-game module embeds the smaller PNG and needs no Basis decoder.
+# The standalone GLB embeds the smaller PNG and needs no Basis decoder.
 "$KTX_BIN" create --format R8G8B8A8_SRGB --assign-tf srgb --assign-primaries bt709 \
     --generate-mipmap --encode uastc --zstd 16 .work/titanium.png .work/titanium.ktx2
 "$KTX_BIN" validate --gltf-basisu .work/titanium.ktx2
-node pack.mjs .work/nozzle.glb ../../assets/characters/armor/runtime/nozzle.glb
+node pack.mjs

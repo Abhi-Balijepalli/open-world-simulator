@@ -1,4 +1,4 @@
-"""Generate the variable-area engine used on the two flight stabilizers."""
+"""Generate a standalone variable-area nozzle for export and compression tests."""
 
 from math import cos, sin, pi, tau, hypot
 from pathlib import Path
@@ -91,8 +91,7 @@ def build(directory):
         shell.turn(steel, [(28,28),(32,28),(29,34),(26,34)], 2, a, .12)
     shell.build('Nozzle')
 
-    # Shingled heat shields pivot at the clamp band. One shape key for all
-    # twelve vanes keeps the gimbal independent of the pilot skeleton.
+    # One shape key pivots all twelve heat shields at the clamp band.
     petals = Revolve()
     for i in range(12):
         a = i*tau/12

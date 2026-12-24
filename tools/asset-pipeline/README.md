@@ -1,82 +1,43 @@
-# Kestrel asset production
+# Local character inspection and export tests
 
-The in-game pilot is assembled by [the articulated rig](../../src/armor.ts).
-Each shoulder gimbal uses a shared, asynchronous [nozzle GLB](../../assets/characters/armor/runtime/nozzle.glb).
-The game can start while its decoder and geometry load. A whole-suit GLB is
-available for inspection and interchange without making the game download the
-same armor twice.
+## Check a private DeltaPilot export
 
-## Generate both models
+The game and the checker both read `.tools/local-suits/DeltaPilot.glb`. This ignored path can be a symbolic link to the artist's export. Re-export to the same location, wait for the write to finish, then run the check again and reload the local suit in the game. The checker accepts an explicit file path as well.
 
-Use Node 24 and run `npm ci` at the repository root. In addition to the game
-dependencies the authoring tools use an isolated npm package, Python Playwright,
-a local WebGL 2 browser, [Blender 5.3.1](https://download.blender.org/release/Blender5.3/)
-and the [Khronos KTX 4.4.2 CLI](https://github.com/KhronosGroup/KTX-Software/releases/tag/v4.4.2).
-Blender includes its own Python and the glTF importer and exporter. On macOS the scripts
-recognize `/Applications/Blender.app` and an unpacked KTX distribution in
-`tools/asset-pipeline/.tools/ktx`. Otherwise put `blender` and `ktx` on PATH or
-set `BLENDER_BIN` and `KTX_BIN` to absolute paths. Use a virtual environment
-for Python dependencies. The runtime needs none of the authoring tools.
+Use Node 24 at the repository root. Install the isolated dependencies once.
 
 ```sh
 npm ci --prefix tools/asset-pipeline
-python3 -m pip install playwright
-python3 -m playwright install chromium
-npm run dev -- --host 127.0.0.1
+node tools/asset-pipeline/check-local.mjs
+node --test tools/asset-pipeline/check-local.test.mjs
 ```
 
-In another terminal at the repository root, use the port printed by Vite.
-Set `CHROMIUM_PATH` to an existing Chromium executable to reuse it.
+For an export outside the project, run `node tools/asset-pipeline/check-local.mjs "$HOME/Downloads/DeltaPilot.glb"`. The [checker](check-local.mjs) reads one self-contained GLB into memory, rejects external buffers and images, and prints JSON to the terminal. It uses the Khronos glTF validator and decodes Meshopt in memory when present. It creates no files, sends no model data and needs no browser, Blender or GPU.
+
+Check these details after a re-export.
+
+- Use meters, +Y up and +Z forward. Place the bind-pose `Hips` above the origin. The game scales the rig using this height.
+- Provide `Jet_L`, `Jet_R`, `Palm_L` and `Palm_R` markers. Each wrist needs a skin with `Forearm`, `Hand` and `Palm` joints sharing its side suffix.
+- Give each animation a distinct name. The mixer requires `Idle`, `Hover` and `Fly`. Compare the reported clips, finger count and launcher names with the intended export.
+- Review warnings even if the command succeeds. Inspect the actual deformations, camera framing and motion transitions with [the browser checks](../../tests/local_suit.py). Named joints alone do not establish correct skin weights or useful animation.
+
+The owner's 2026-12-24 DeltaPilot export had 38 joints, 10 finger bones, both launchers and 19 clips including `DualFire`. The CPU check reported zero errors and 26 warnings. One material relies on generated tangents and 25 skinned meshes have parent nodes. Verify the normal map under directional light and test movement in the target renderer. The embedded notice identifies a noncommercial adaptation and refers to `NOTICE.txt`. Keep the model, its notices and derived renders local. The public project ships the loader and tooling.
+
+## Optional Blender pose inspection
+
+[The preview script](../blender/local_preview.py) imports a trusted local GLB without modifying the source or saving a scene. Blender includes its own Python. Run this only when a visual comparison is needed. The example limits the render to one image and a small JSON report under ignored `test-results/local-preview/`. Repeating it refreshes those outputs.
 
 ```sh
-tools/asset-pipeline/nozzle.sh
-tools/asset-pipeline/armor.sh http://127.0.0.1:5173
+blender -b --factory-startup --disable-autoexec --python-exit-code 1 \
+  -P tools/blender/local_preview.py -- --views front
 ```
 
-The first invocation of Cycles may compile GPU kernels. The scripts start an
-isolated Blender process with factory settings and enable a supported Cycles
-GPU backend for that process, with CPU fallback. Blender renders and intermediate
-models live in `tools/asset-pipeline/.work/`. Copy hand-edited scenes elsewhere
-before regenerating. The nozzle script also replaces the checked-in runtime GLB.
+The other views are `back`, `helmet` and `flight`. Use `--flight DualFire --views flight` to inspect that clip or `--phase 0.5` to sample halfway through it. The [studio](../blender/studio.py) selects a supported Cycles GPU backend for the current process and falls back to CPU.
 
-## Inspect the results
+## Standalone nozzle fixture
 
-| Output under `.work/` | Purpose |
-| --- | --- |
-| `nozzle.blend`, `nozzle.png` | Procedural lathe profiles, UV seams, twelve pivoting thermal vanes and a 75 mm housing |
-| `titanium.png`, `titanium.ktx2` | 128×128 Cycles bake and validated mipmapped UASTC alternative |
-| `Kestrel.blend` | Editable mechanical pivots and animated iris shape keys with reversible weld and bevel modifiers |
-| `kestrel.png`, `helmet.png`, `propulsion.png` | Cycles studio cameras |
-| `kestrel.glb`, `Kestrel.meshopt.glb` | Portable 72-frame rig study before and after compression |
-| `Kestrel-three.png` | The compressed model rendered by [the game loader](../../src/pipeline.ts) in Chromium |
+The [nozzle generator](../blender/nozzle.py) exercises geometry, UV seams, a brushed titanium bake and twelve animated iris vanes. It is independent of the character and requires no game server. The original fixture code is covered by the [project license](../../LICENSE).
 
-The GLB uses meters and +Y up. In Blender +Z is up. Frame 8 raises the visor,
-24 shows hover, and 48 shows a flight posture with the iris fully open. Animation
-is driven by rigid pivots. The portable study omits game-only shaders, HUD,
-wear effects and the live motion controller. The runtime drives both gimbals
-and the shared engine’s `Open` shape key from flight inputs. For the small
-nozzle the embedded PNG is 16,795 bytes, compared with 18,314 bytes for
-mipmapped UASTC, and avoids loading a Basis decoder.
+Run `tools/asset-pipeline/nozzle.sh` to generate it on demand. Use Blender 5.3.1 and KTX 4.4.2 or compatible installations. Set `BLENDER_BIN` and `KTX_BIN` to override the executable paths. The script checks the macOS application location and `tools/asset-pipeline/.tools/ktx/bin/ktx` before using PATH.
 
-The original geometry, materials and animation are by Emerald City contributors
-under Apache-2.0. The large editable source is reproducible from the versioned
-scripts and rig. Keep generated Blender files and captures out of Git. Preserve
-independent edits in an external versioned archive with the commit hash of the
-source scripts.
-
-## Validation
-
-`pack.mjs` runs the Khronos glTF validator before compression and on a decoded
-copy of the delivered buffer. Named morph meshes keep animation bindings distinct
-on left and right wings while reusing their geometry buffers. The browser check
-verifies height, vertex color, the metallic/roughness, emissive and coat maps,
-wing rotation, both iris morphs and the WebGL draw. Repeat it without rebuilding
-using `python3 tools/validation/armor.py http://127.0.0.1:5173`.
-
-The Seattle Center build on Apple M5 Pro used Blender 5.3.1 with Metal and
-Chromium 145. The authoring model evaluated to 344,031 triangles. The compressed
-whole-suit study was 705,776 bytes and drew 93,392 triangles in 56 calls with
-reused geometry counted for each visible instance. Its neutral height measured
-1.936 m. Both models passed source and decoded validation with zero errors or
-warnings. The shipping engine module was 220,916 bytes and 11,312 triangles.
-These figures describe the asset check, separate from whole-game measurements.
+All outputs go under ignored `tools/asset-pipeline/.work/`. These include the editable Blender scene, preview, source GLB, 128 × 128 PNG and mipmapped KTX2 alternative. [The packer](pack.mjs) validates the source, compresses it with Meshopt and validates the decoded result. It verifies the morph animation before writing `nozzle.meshopt.glb`. These generated files are disposable and excluded from the game build.
