@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import type { Site } from './campus-sites'
+import type { Site } from './campus-sites.ts'
 
 export const tau = Math.PI * 2
 export const V = (x: number, y: number, z: number) => new T.Vector3(x, y, z)
@@ -13,7 +13,44 @@ export const glass = 0x3f5c69,
 
 const boxGeometry = new T.BoxGeometry()
 const beamGeometry = new T.CylinderGeometry(1, 1, 1, 8, 1, true)
+// Precomputed illumination approximates individual uplights without adding
+// per-fragment dynamic lights to the rest of the city.
+const wash = new T.MeshStandardMaterial({
+  vertexColors: true,
+  roughness: 0.54,
+  metalness: 0.14,
+  emissive: 0xffcb93,
+  emissiveIntensity: 0,
+})
+wash.onBeforeCompile = (shader) => {
+  shader.vertexShader =
+    'varying float beamWash;\n' +
+    shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      `
+    #include <begin_vertex>
+    float h = position.y;
+    beamWash = .065+.54*exp(-abs(h-8.)*.076)+.54*exp(-abs(h-144.)*.073);
+    beamWash += .34*exp(-abs(h-38.)*.16);`,
+    )
+  shader.fragmentShader =
+    'varying float beamWash;\n' +
+    shader.fragmentShader.replace(
+      '#include <emissivemap_fragment>',
+      `
+    #include <emissivemap_fragment>
+    totalEmissiveRadiance *= beamWash;`,
+    )
+}
 const finishes = {
+  wash,
+  interior: new T.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.21,
+    metalness: 0.63,
+    emissive: 0xffb465,
+    emissiveIntensity: 0,
+  }),
   paint: new T.MeshStandardMaterial({
     vertexColors: true,
     roughness: 0.59,
@@ -24,6 +61,8 @@ const finishes = {
     roughness: 0.17,
     metalness: 0.74,
     envMapIntensity: 1.5,
+    emissive: 0xffc387,
+    emissiveIntensity: 0,
   }),
   alloy: new T.MeshStandardMaterial({
     vertexColors: true,
@@ -34,6 +73,13 @@ const finishes = {
   light: new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
 }
 type Finish = keyof typeof finishes
+
+export function nightLighting(darkness: number) {
+  const glow = darkness * darkness
+  finishes.pane.emissiveIntensity = glow * 0.17
+  finishes.interior.emissiveIntensity = glow * 2.4
+  finishes.wash.emissiveIntensity = glow * 1.07
+}
 
 /** Static architectural detail grouped by finish, one draw per finish per site.
  *  Campus local axes run east and south. All dimensions here are meters. */

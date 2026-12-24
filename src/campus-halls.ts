@@ -1,15 +1,15 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { Fabric, V, tau, enamel, glass, graphite, metal, stone, lettering } from './campus-kit'
-import { campus } from './campus-sites'
-import { random } from './world'
+import { Fabric, V, tau, enamel, glass, graphite, metal, stone, lettering } from './campus-kit.ts'
+import { campus } from './campus-sites.ts'
+import { random } from './world.ts'
 
 /** Hyperbolic roof quadrants fitted to the coarse USGS roof profile.
  *  Four compression trusses run from the tripods to the central crown. */
 export function arena(scene: T.Scene) {
   const g = new Fabric(scene, campus.arena)
   const rise = (u: number, v: number) => 8.9 + 3.55 * (u + v) + 19.9 * u * v
-  g.box(0x27474d, 1.8, 3, 0, 116, 16, 116, 'pane')
+  g.box(0x27474d, 0, 1.78, 0, 116, 13.56, 116, 'pane')
   g.box(graphite, 0, 1, 0, 116.4, 2.4, 116.4)
   g.box(0x36413d, 0, -2, 0, 116.6, 4, 116.6)
   for (let j = 0; j < 4; j++) {
@@ -60,7 +60,7 @@ export function arena(scene: T.Scene) {
     for (let i = -28; i <= 28; i++) {
       const h = rise(1 - Math.abs(i) / 30, 0)
       atWall(i * 2, h / 2 - 2, 58.16, 0.12, h + 3, 0.28, metal, 'alloy')
-      if (i % 2 === 0) atWall(i * 2, h - 0.82, 58, 4, 1.1, 0.45, glass, 'pane')
+      if (i % 2 === 0) atWall(i * 2, (h + 8) / 2, 58, 4, h - 8, 0.22, glass, 'pane')
     }
     for (const y of [2.38, 4.2, 6.25, 8.32]) atWall(0, y, 58.3, 116, 0.16, 0.18, metal, 'alloy')
     for (let i = -2; i <= 2; i++) {
@@ -195,8 +195,8 @@ export function museum(scene: T.Scene) {
     17,
     16,
     [
-      [12, 7, 19, 0, 1, 0.38],
-      [16, 11, 24, 2, -4, 0.33],
+      [16.8, 7, 19, 0, 1, 0.38],
+      [18.7, 11, 24, 2, -4, 0.33],
       [21, 11, 29, 3, 0, 0.54],
       [25, 6, 21, 0, 1, 0.64],
       [27, 0.02, 0.02, 2, 3, 0.7],
@@ -285,7 +285,7 @@ export function museum(scene: T.Scene) {
   // Splayed columns carry the projecting blue canopy clear of the guideway.
   for (const [x, z] of [
     [-2, 22],
-    [8, 33],
+    [4, 39],
     [29, 13],
   ]) {
     const lower = V(x, -3, z)

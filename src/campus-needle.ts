@@ -1,13 +1,13 @@
 import * as T from 'three'
-import { Fabric, tau, V, polar, enamel, graphite, glass, metal, stone } from './campus-kit'
-import { campus } from './campus-sites'
+import { Fabric, tau, V, polar, enamel, graphite, glass, metal, stone } from './campus-kit.ts'
+import { campus } from './campus-sites.ts'
 
 /** Needle on the local survey origin. Dimensions refer to the plaza datum. */
 export function needle(scene: T.Scene) {
   const g = new Fabric(scene, campus.needle)
   // Ground pavilion and lobby. The triple buttresses pass through the roof.
   g.ring(stone, 0.25, 19.2, 19.5, 2)
-  g.ring(glass, 3.65, 17.3, 17.3, 5.4, 'pane')
+  g.ring(glass, 3.65, 17.3, 17.3, 5.4, 'interior')
   g.ring(enamel, 6.47, 18.4, 19.2, 0.42)
   g.ring(metal, 6.8, 13.1, 18.5, 0.52, 'alloy')
   for (let i = 0; i < 60; i++) {
@@ -60,10 +60,10 @@ export function needle(scene: T.Scene) {
         const mid = p.clone().lerp(q, 0.5),
           length = tangent.length() + 0.045
         const width = 1.58 - 0.44 * Math.sin((Math.PI * j) / 24)
-        g.box(0xc4c2b9, mid.x, mid.y, mid.z, width, length, 1.26, 'paint', -a, 0, tilt)
+        g.box(0xc4c2b9, mid.x, mid.y, mid.z, width, length, 1.26, 'wash', -a, 0, tilt)
         for (const edge of [-0.64, 0.64]) {
           const m = mid.clone().add(polar(a + Math.PI * 0.5, edge, 0))
-          g.box(enamel, m.x, m.y, m.z, width + 0.58, length, 0.15, 'paint', -a, 0, tilt)
+          g.box(enamel, m.x, m.y, m.z, width + 0.58, length, 0.15, 'wash', -a, 0, tilt)
         }
       }
       for (let n = 0; n < 7; n++) {
@@ -76,14 +76,14 @@ export function needle(scene: T.Scene) {
     g.box(0xd38f32, cab.x, cab.y, cab.z, 2.97, 5.3, 3.12, 'alloy', yaw)
     for (const dy of [-1.25, 0.81]) {
       const p = polar(a + Math.PI, 4.75, cab.y + dy)
-      g.box(0x1d303f, p.x, p.y, p.z, 2.43, 1.16, 3.26, 'pane', yaw)
+      g.box(0x1d303f, p.x, p.y, p.z, 2.43, 1.16, 3.26, 'interior', yaw)
       g.box(enamel, p.x, p.y + 0.8, p.z, 2.5, 0.18, 3.36, 'paint', yaw)
     }
   }
   // The lower event floor and its downturned perimeter lip.
   g.ring(enamel, 29, 13.9, 7.55, 4)
   g.ring(0x53626e, 31.2, 14.2, 14, 0.65)
-  g.ring(glass, 33.45, 14.87, 14, 4, 'pane')
+  g.ring(glass, 33.45, 14.87, 14, 4, 'interior')
   g.ring(enamel, 35.8, 14.9, 16.05, 1.15)
   g.ring(0xbebdb9, 36.9, 7, 14.9, 1.25)
   for (let i = 0; i < 56; i++) {
@@ -95,12 +95,12 @@ export function needle(scene: T.Scene) {
   g.ring(0x595855, 147.6, 10.65, 5.4, 2.2)
   g.ring(0x434744, 150.1, 16.55, 10.5, 3)
   g.ring(0xc3c2b9, 151.74, 17.7, 16.55, 0.36)
-  g.ring(0x243443, 154.25, 18.3, 16.45, 4.8, 'pane')
+  g.ring(0x243443, 154.25, 18.3, 16.45, 4.8, 'interior')
   g.ring(0x696c70, 156.78, 18.65, 18.27, 0.25)
   for (let i = 0; i < 72; i++) {
     const a = (tau * i) / 72
     const p = polar(a, 13.19, 149.62)
-    g.box(enamel, p.x, p.y, p.z, 10.42, 1.14, 0.23, 'paint', -a, 0, 0.34)
+    g.box(enamel, p.x, p.y, p.z, 10.42, 1.14, 0.23, 'wash', -a, 0, 0.34)
     g.beam(metal, polar(a, 16.5, 151.93), polar(a, 18.4, 156.7), 0.053, 'alloy')
     g.beam(stone, polar(a, 17.9, 155.9), polar(a, 21.35, 157.62), 0.098)
     if (i % 2 === 0) g.beam(enamel, polar(a, 17.88, 156.65), polar(a, 20.03, 161.24), 0.073)
@@ -114,7 +114,7 @@ export function needle(scene: T.Scene) {
     )
   }
   g.ring(0xe0ded5, 157.22, 20.4, 19, 0.48)
-  g.ring(0x3d5361, 159.26, 16.19, 15.87, 3.65, 'pane')
+  g.ring(0x3d5361, 159.26, 16.19, 15.87, 3.65, 'interior')
   for (let i = 0; i < 64; i++) {
     const a = (tau * i) / 64
     g.beam(enamel, polar(a, 15.96, 157.36), polar(a, 16.28, 161.1), 0.071)
@@ -128,11 +128,11 @@ export function needle(scene: T.Scene) {
       enamel,
       V(0, y, 0),
     )
-  g.ring(enamel, 161.23, 17.41, 17.6, 0.42)
-  g.ring(0xf1eee7, 162.56, 6.72, 17.43, 2.29)
+  g.ring(enamel, 161.23, 17.41, 17.6, 0.42, 'wash')
+  g.ring(0xf1eee7, 162.56, 6.72, 17.43, 2.29, 'wash')
   g.ring(enamel, 164.5, 5.14, 6.74, 1.69)
   g.ring(0xdadbd8, 166.03, 7.73, 5, 1.45)
-  g.ring(graphite, 167.98, 5.33, 6.07, 2.41, 'pane')
+  g.ring(graphite, 167.98, 5.33, 6.07, 2.41, 'interior')
   g.ring(stone, 169.2, 4.96, 5.63, 0.38)
   g.ring(metal, 170.08, 2.15, 2.24, 1.53, 'alloy')
   for (let i = 0; i < 24; i++) {

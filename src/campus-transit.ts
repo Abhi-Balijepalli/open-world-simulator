@@ -1,7 +1,7 @@
 import * as T from 'three'
-import { Fabric, V, enamel, glass, graphite, stone, metal, lettering } from './campus-kit'
-import { campus } from './campus-sites'
-import { terrainHeight } from './world'
+import { Fabric, V, enamel, glass, graphite, stone, metal, lettering } from './campus-kit.ts'
+import { campus } from './campus-sites.ts'
+import { terrainHeight } from './world.ts'
 
 function carriage(parent: T.Object3D, c: number, front: boolean) {
   const g = new Fabric(parent)
