@@ -1,6 +1,7 @@
+import { towerStyle, towerHeight, towerDetails } from './towers'
 import { details } from './envelope'
 import * as T from 'three'
-import { landmarkFootprint } from './campus-sites'
+import { campusSites, landmarkFootprint } from './campus-sites'
 import { footprints } from './footprints'
 import { grid, terrainHeight, land, random, inside, type Block } from './world.ts'
 import { facade, roofMaterial } from './facades'
@@ -47,7 +48,7 @@ class Batch {
   positions: number[] = []
   uv: number[] = []
   colors: number[] = []
-  faces: number[][] = [[], [], [], [], [], []]
+  faces: number[][] = [[], [], [], [], [], [], []]
   geometry = new T.BufferGeometry()
   originalY!: Float32Array
   add(ring: Point[], h: number, style: number, base: number, x: number, z: number) {
@@ -62,28 +63,30 @@ class Batch {
         ? [tone * (0.49 + rand() * 0.44), tone * (0.72 + rand() * 0.32), tone]
         : [tone * 1.01, tone * (0.85 + rand() * 0.21), tone * (0.71 + rand() * 0.5)]
     const bottom = Math.min(base, ...ring.map((p) => terrainHeight(p.x, p.z))) - 2
-    const points = ring.map((p) => new T.Vector2(p.x, p.z))
-    if (!T.ShapeUtils.isClockWise(points)) points.reverse()
-    for (const pt of points) {
-      this.positions.push(pt.x, top, pt.y)
-      this.uv.push(pt.x, pt.y)
-      this.colors.push(roof, roof, roof * 1.045)
+    if (!towerDetails(this, ring, x, z, base, h, bottom)) {
+      const points = ring.map((p) => new T.Vector2(p.x, p.z))
+      if (!T.ShapeUtils.isClockWise(points)) points.reverse()
+      for (const pt of points) {
+        this.positions.push(pt.x, top, pt.y)
+        this.uv.push(pt.x, pt.y)
+        this.colors.push(roof, roof, roof * 1.045)
+      }
+      for (const [a, b, c] of T.ShapeUtils.triangulateShape(points, [])) {
+        this.faces[4].push(begin + a, begin + c, begin + b)
+      }
+      for (let i = 0; i < points.length; i++) {
+        const a = points[i],
+          b = points[(i + 1) % points.length],
+          j = this.positions.length / 3
+        const w = a.distanceTo(b)
+        this.positions.push(a.x, bottom, a.y, b.x, bottom, b.y, b.x, top, b.y, a.x, top, a.y)
+        this.uv.push(0, bottom - base, w, bottom - base, w, h, 0, h)
+        for (const shade of [0.56, 0.56, 1, 1])
+          this.colors.push(wall[0] * shade, wall[1] * shade, wall[2] * shade)
+        this.faces[style].push(j, j + 1, j + 2, j, j + 2, j + 3)
+      }
+      details(this, ring, x, z, base, h, style, seed)
     }
-    for (const [a, b, c] of T.ShapeUtils.triangulateShape(points, [])) {
-      this.faces[4].push(begin + a, begin + c, begin + b)
-    }
-    for (let i = 0; i < points.length; i++) {
-      const a = points[i],
-        b = points[(i + 1) % points.length],
-        j = this.positions.length / 3
-      const w = a.distanceTo(b)
-      this.positions.push(a.x, bottom, a.y, b.x, bottom, b.y, b.x, top, b.y, a.x, top, a.y)
-      this.uv.push(0, bottom - base, w, bottom - base, w, h, 0, h)
-      for (const shade of [0.56, 0.56, 1, 1])
-        this.colors.push(wall[0] * shade, wall[1] * shade, wall[2] * shade)
-      this.faces[style].push(j, j + 1, j + 2, j, j + 2, j + 3)
-    }
-    details(this, ring, x, z, base, h, style, seed)
     const end = this.positions.length / 3
     return (hp: number) => {
       const pos = this.geometry.getAttribute('position')
@@ -129,6 +132,7 @@ export function skyline(scene: T.Scene, local?: import('./local').Outlines) {
       metalness: 0.26,
       roughness: 0.52,
     }),
+    new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
   ]
   for (const m of materials) m.vertexColors = true
   const batches = new Map<string, Batch>()
@@ -142,11 +146,18 @@ export function skyline(scene: T.Scene, local?: import('./local').Outlines) {
       d = Math.max(...zs) - Math.min(...zs)
     const x = Math.min(...xs) + w / 2,
       z = Math.min(...zs) + d / 2
-    if (!land(x, z) || landmarkFootprint(x, z)) continue
-    const h = height || ((w * d > 900 ? 3 : 1) + Math.floor(rand() * 3)) * 3.5
+    if (
+      !land(x, z) ||
+      landmarkFootprint(x, z) ||
+      (Math.abs(x) < 600 && Math.abs(z) < 600 && campusSites.some((s) => inside(ring, s)))
+    )
+      continue
+    const h =
+      towerHeight(x, z, height, w, d) || ((w * d > 900 ? 3 : 1) + Math.floor(rand() * 3)) * 3.5
     const draw = rand()
     const style =
-      h > 58
+      towerStyle(x, z, h) ??
+      (h > 58
         ? draw < 0.82
           ? 0
           : 2
@@ -160,7 +171,7 @@ export function skyline(scene: T.Scene, local?: import('./local').Outlines) {
             ? 3
             : draw < 0.58
               ? 1
-              : 2
+              : 2)
     const key = [Math.floor(x / 740), Math.floor(z / 740)].join()
     if (!batches.has(key)) batches.set(key, new Batch())
     const base = terrainHeight(x, z)

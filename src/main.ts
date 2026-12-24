@@ -7,7 +7,7 @@ import { followStreet, streetTarget } from './navigation'
 import { daylight, conditions } from './climate'
 import pathData from '../data/paths.json' with { type: 'json' }
 import './style.css'
-import { stored, localMenu } from './local'
+import { stored, localMenu, resolveStreetName } from './local'
 import buildingData from '../data/buildings.json' with { type: 'json' }
 import roofData from '../data/roof-heights.json' with { type: 'json' }
 import waterData from '../data/water.json' with { type: 'json' }
@@ -271,7 +271,7 @@ function clearStreet() {
   input.setCustomValidity('')
 }
 function findStreet() {
-  const name = input.value.trim().toUpperCase()
+  const name = resolveStreetName(input.value)
   if (!followStreet(name, p)) {
     input.setCustomValidity('Choose a street from the Seattle list.')
     input.reportValidity()
