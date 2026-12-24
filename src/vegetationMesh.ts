@@ -48,16 +48,29 @@ class Tree {
     const i = this.xyz.length / 3
     const right = polar(angle + Math.PI * 0.5, w, 0)
     const along = polar(angle, h * Math.sin(pitch), h * Math.cos(pitch))
-    for (const y of [0, 1])
-      for (const x of [0, 1]) {
-        const p = origin
-          .clone()
-          .addScaledVector(right, x - 0.5)
-          .addScaledVector(along, y)
-        const normal = new T.Vector3(p.x * 2, p.y * 0.85 + 0.15, p.z * 2).normalize()
-        this.point(p, normal, cell, x, y, light * (y ? 0.92 : 0.53))
-      }
-    this.faces.push(i, i + 1, i + 2, i + 2, i + 1, i + 3)
+    const curve = cell < 2 || cell === 5 || (cell === 3 && w < 0.6)
+    const arc = polar(angle, -Math.cos(pitch), Math.sin(pitch))
+    const leaf = (x: number, y: number, bulge: number) => {
+      const p = origin
+        .clone()
+        .addScaledVector(right, x - 0.5)
+        .addScaledVector(along, y)
+        .addScaledVector(arc, bulge)
+      const normal = new T.Vector3(p.x * 2, p.y * 0.68 + 0.08, p.z * 2).normalize()
+      normal.addScaledVector(arc, bulge ? 0.35 : -0.065).normalize()
+      this.point(p, normal, cell, x, y, light * (0.42 + 0.61 * y))
+    }
+    // Arch the cluster along its stem and turn its edges down. A folded
+    // silhouette also breaks up the straight edges when viewed side-on.
+    const fold = curve ? Math.sin(angle * 6.3) * h * 0.12 : 0
+    leaf(0, 0, fold)
+    leaf(1, 0, -fold)
+    leaf(0, 1, -fold)
+    leaf(1, 1, fold)
+    if (curve) {
+      leaf(0.5, 0.5, h * 0.24)
+      this.faces.push(i, i + 1, i + 4, i + 1, i + 3, i + 4, i + 3, i + 2, i + 4, i + 2, i, i + 4)
+    } else this.faces.push(i, i + 1, i + 2, i + 2, i + 1, i + 3)
   }
   finish() {
     const geo = new T.BufferGeometry()
@@ -74,7 +87,7 @@ export function treeModel(fir: boolean, lod: number) {
   const rnd = random(fir ? 762 : 493)
   const tree = new Tree()
   const origin = polar(0, 0, -0.065)
-  const junction = polar(0.52, 0.011, 0.275)
+  const junction = polar(0.52, 0.009, 0.22)
   if (lod === 0) {
     tree.branch(origin, polar(0, 0, 0.57), 0.016, 0.006, 3)
     const w = fir ? 0.43 : 0.75
@@ -86,7 +99,7 @@ export function treeModel(fir: boolean, lod: number) {
         w,
         fir ? 0.93 : 0.8,
         fir ? 4 : 3,
-        1.24,
+        0.99,
       )
     for (let i = 0; i < 2; i++)
       tree.spray(
@@ -96,26 +109,26 @@ export function treeModel(fir: boolean, lod: number) {
         w * (1 - i * 0.27),
         w * 0.86,
         3,
-        1.25,
+        0.98,
       )
     return tree.finish()
   }
-  tree.branch(origin, junction, 0.018, 0.013, lod === 2 ? 10 : 5)
+  tree.branch(origin, junction, 0.02, 0.014, lod === 2 ? 10 : 5)
   tree.branch(junction, polar(1, 0.005, fir ? 0.98 : 0.85), 0.014, 0.003, lod === 2 ? 8 : 4)
   if (lod === 2) {
     for (let i = 0; i < 6; i++) {
       // Sink the root flares into sloped soil.
-      tree.branch(polar(0, 0, 0.072), polar(i * 1.047, 0.048, -0.031), 0.011, 0.012, 4)
+      tree.branch(polar(0.52, 0.003, 0.044), polar(i * 1.047, 0.042, -0.016), 0.012, 0.007, 4)
     }
   }
   if (fir) {
-    const count = lod === 2 ? 112 : 44
+    const count = lod === 2 ? 94 : 52
     for (let i = 0; i < count; i++) {
       const t = i / count
       const angle = i * 2.39996 + (rnd() - 0.5) * 0.48
       const attach = polar(0, 0, 0.24 + t * 0.75)
       const reach = ((1 - t) ** 0.65 * 0.21 + 0.025) * (0.82 + rnd() * 0.37)
-      const pitch = 1.87 - 0.81 * t + (rnd() - 0.5) * 0.31
+      const pitch = 1.93 - 0.95 * t + (rnd() - 0.5) * 0.54
       const width = reach * (lod === 2 ? 1.1 : 1.68)
       if (lod === 2) {
         const tip = attach
@@ -127,42 +140,46 @@ export function treeModel(fir: boolean, lod: number) {
       tree.spray(attach, angle, pitch, width, reach * 1.22, 1, 1.16 + t * 0.42)
     }
   } else {
-    const limbs = lod === 2 ? 15 : 11
+    const limbs = lod === 2 ? 19 : 15
     for (let j = 0; j < limbs; j++) {
       const t = j / limbs
       const a = j * 2.39996 + rnd() * 0.31
-      const r = 0.17 + Math.sin(t * 3.4 + 0.27) * 0.06 - 0.135 * t * t
-      const parent = polar(0, 0, 0.26 + t * 0.36)
-      const elbow = polar(a + 0.15, r * 0.56, 0.365 + t * 0.4)
-      const limb = polar(a, r, 0.45 + t * 0.395 + rnd() * 0.045)
+      const r = (0.17 + Math.sin(t * 3.4 + 0.27) * 0.08 - 0.135 * t * t) * (0.69 + 0.54 * rnd())
+      const parent = polar(0.52, 0.007, 0.2 + t * 0.33 + rnd() * 0.084)
+      const elbow = polar(
+        a + rnd() * 0.56 - 0.28,
+        r * (0.33 + rnd() * 0.29),
+        0.29 + t * 0.37 + rnd() * 0.075,
+      )
+      const limb = polar(a, r, 0.37 + t * 0.446 + rnd() * 0.069)
       if (lod === 2) {
-        tree.branch(parent, elbow, 0.008, 0.005, 5)
-        tree.branch(elbow, limb, 0.005, 0.0025, 4)
+        tree.branch(parent, elbow, 0.0075, 0.004, 5)
+        tree.branch(elbow, limb, 0.0045, 0.0023, 4)
       } else tree.branch(parent, limb, 0.007, 0.002, 3)
-      const bunches = lod === 2 ? 4 : 1
+      const bunches = lod === 2 ? 5 : 2
       for (let k = 0; k < bunches; k++) {
         const da = a + (k - 1) * 1.4
-        const base = limb.clone().add(polar(da, 0.06 * rnd(), -0.065 * rnd()))
+        const base = limb.clone().add(polar(da, 0.087 * rnd(), 0.054 * rnd() - 0.042))
         const angle = a + rnd() * 2.41 - 1.22
-        const pitch = 0.52 + 1.14 * rnd() - t * 0.48
-        const span = (0.85 + 0.3 * rnd()) * (lod === 2 ? 0.255 : 0.425)
+        const pitch = 0.4 + 1.31 * rnd() - t * 0.42
+        const span = (0.77 + 0.43 * rnd()) * (lod === 2 ? 0.193 : 0.29)
         if (lod === 2)
           tree.branch(
             limb,
-            base.clone().add(polar(angle, span * 0.34, span * 0.21)),
+            base.clone().add(polar(angle, span * 0.14, span * 0.13)),
             0.0029,
             0.0015,
             3,
           )
-        for (let n = 0; n < (lod === 2 ? 4 : 3); n++) {
+        for (let n = 0; n < (lod === 2 ? 4 : 2); n++) {
           tree.spray(
             base,
             angle + n * 1.78,
-            pitch + n * 0.4 - 0.72,
+            pitch + n * 0.52 - 0.65,
             span,
             span * (0.84 + rnd() * 0.24),
             lod === 2 ? 0 : 3,
-            (1.04 + 0.53 * t) * (0.83 + rnd() * 0.45),
+            (0.97 + 0.63 * t) * (0.68 + rnd() * 0.68),
           )
         }
       }
@@ -180,6 +197,12 @@ export function understory() {
     const base = polar(angle, d, -0.14)
     tree.spray(base, angle, rnd() * 0.5, 0.46 + rnd() * 0.35, 0.33 + rnd() * 0.47, 5, 1.3)
     if (d < 0.6) tree.spray(base, angle, rnd() * 0.8, 0.82, 0.73 + rnd() * 0.43, 0, 1.24)
+  }
+  // Smaller grasses fringe the shrub, thinning away from its center.
+  for (let j = 0; j < 33; j++) {
+    const a = j * 2.3999
+    const r = 0.81 + rnd() * 0.59
+    tree.spray(polar(a, r, -0.104), a, 0.23 + rnd() * 0.49, 0.48, 0.17 + rnd() * 0.27, 5, 1.52)
   }
   return tree.finish()
 }

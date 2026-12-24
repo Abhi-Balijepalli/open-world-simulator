@@ -48,10 +48,10 @@ export function foliageAtlas() {
       const y = 254 + 156 * Math.sin(a) * r
       if (count < 55) stroke(256, 490, x - 256, y - 490, rnd() * 2 + 1, '#706656')
       const luminance = 133 + rnd() * 57 + 36 * (1 - y / 512)
-      for (let k = 0; k < 40; k++) {
+      for (let k = 0; k < (count < 55 ? 21 : 31); k++) {
         const angle = rnd() * 6.28,
           radius = Math.sqrt(rnd()) * 53
-        const leafSize = (count < 55 ? 0.8 : 0.5) * (0.55 + rnd())
+        const leafSize = (count < 55 ? 0.74 : 0.56) * (0.55 + rnd())
         c.save()
         c.translate(x + Math.cos(angle) * radius, y + Math.sin(angle) * radius)
         c.rotate(angle + 1.6 + (rnd() - 0.5) * 1.4)
@@ -82,7 +82,7 @@ export function foliageAtlas() {
       )
     }
   }
-  cell(0, () => maple(38))
+  cell(0, () => maple(32))
   cell(1, () => {
     // Paired drooping spray fans on a fir branch.
     for (let j = 0; j < 7; j++) {
@@ -102,8 +102,20 @@ export function foliageAtlas() {
     }
   })
   cell(2, () => {
-    c.fillStyle = '#8f8070'
+    c.fillStyle = '#908170'
     c.fillRect(0, 0, size, size)
+    // Larger plates of outer bark under the narrower fissures.
+    const relief = random(5621)
+    for (let i = 0; i < 370; i++) {
+      const x = size * relief(),
+        y = size * relief()
+      const width = 4 + relief() * 18
+      const h = 18 + relief() * 72
+      c.fillStyle = relief() < 0.42 ? '#452f2474' : '#bcb79370'
+      c.beginPath()
+      c.ellipse(x, y, width, h, 0.28 * relief() - 0.14, 0, 6.28)
+      c.fill()
+    }
     for (let i = 0; i < 6500; i++) {
       const x = rnd() * size,
         y = rnd() * size,
