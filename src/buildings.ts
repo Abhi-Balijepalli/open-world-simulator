@@ -1,3 +1,4 @@
+import { belltownHeight, belltownDetails, belltownStyle } from './belltown'
 import { towerStyle, towerHeight, towerDetails } from './towers'
 import { details } from './envelope'
 import * as T from 'three'
@@ -63,7 +64,10 @@ class Batch {
         ? [tone * (0.49 + rand() * 0.44), tone * (0.72 + rand() * 0.32), tone]
         : [tone * 1.01, tone * (0.85 + rand() * 0.21), tone * (0.71 + rand() * 0.5)]
     const bottom = Math.min(base, ...ring.map((p) => terrainHeight(p.x, p.z))) - 2
-    if (!towerDetails(this, ring, x, z, base, h, bottom)) {
+    if (
+      !belltownDetails(this, ring, x, z, base, h, bottom) &&
+      !towerDetails(this, ring, x, z, base, h, bottom)
+    ) {
       const points = ring.map((p) => new T.Vector2(p.x, p.z))
       if (!T.ShapeUtils.isClockWise(points)) points.reverse()
       for (const pt of points) {
@@ -153,9 +157,11 @@ export function skyline(scene: T.Scene, local?: import('./local').Outlines) {
     )
       continue
     const h =
-      towerHeight(x, z, height, w, d) || ((w * d > 900 ? 3 : 1) + Math.floor(rand() * 3)) * 3.5
+      belltownHeight(x, z, towerHeight(x, z, height, w, d), w, d) ||
+      ((w * d > 900 ? 3 : 1) + Math.floor(rand() * 3)) * 3.5
     const draw = rand()
     const style =
+      belltownStyle(x, z, h) ??
       towerStyle(x, z, h) ??
       (h > 58
         ? draw < 0.82
