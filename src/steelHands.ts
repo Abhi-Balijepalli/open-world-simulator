@@ -3,26 +3,23 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 
 const { clamp, smoothstep, damp } = T.MathUtils
 type Side = 'L' | 'R'
+const digits = ['Index', 'Middle', 'Ring', 'Pinky', 'Thumb']
 
 // Extract just the faces belonging to this arm, preserving UV seams, normals
 // and the source wrist blend. The original model, textures and rig stay live
 // and untouched for the other camera.
-function subset(g: T.BufferGeometry, forearm: number, hand: number, palm: number) {
+function subset(g: T.BufferGeometry, mapping: Int16Array) {
   const { position, skinIndex, skinWeight } = g.attributes
   if (!position || !skinIndex || !skinWeight) return
   const count = position.count
-  const fore = new Float32Array(count),
-    glove = new Float32Array(count)
+  const coverage = new Float32Array(count)
   let active = false
-  for (let i = 0; i < count; i++)
+  for (let i = 0; i < count; i++) {
     for (let j = 0; j < 4; j++) {
-      const joint = skinIndex.getComponent(i, j)
-      const weight = skinWeight.getComponent(i, j)
-      if (!weight) continue
-      if (joint === forearm) fore[i] += weight
-      if (joint === hand || joint === palm) glove[i] += weight
-      if (fore[i] + glove[i] > 0.5) active = true
+      if (mapping[skinIndex.getComponent(i, j)] >= 0) coverage[i] += skinWeight.getComponent(i, j)
     }
+    if (coverage[i] > 0.5) active = true
+  }
   if (!active) return
   const mapped = new Uint32Array(count)
   const vertices: number[] = [],
@@ -36,7 +33,7 @@ function subset(g: T.BufferGeometry, forearm: number, hand: number, palm: number
     const a = faces?.[i] ?? i,
       b = faces?.[i + 1] ?? i + 1,
       c = faces?.[i + 2] ?? i + 2
-    if (fore[a] + glove[a] + fore[b] + glove[b] + fore[c] + glove[c] < 1.5) continue
+    if (coverage[a] + coverage[b] + coverage[c] < 1.5) continue
     index.push(remap(a), remap(b), remap(c))
   }
   if (!index.length) return
@@ -54,11 +51,18 @@ function subset(g: T.BufferGeometry, forearm: number, hand: number, palm: number
   const joints = new Uint16Array(vertices.length * 4),
     weights = new Float32Array(vertices.length * 4)
   vertices.forEach((v, i) => {
-    const total = fore[v] + glove[v],
-      t = total ? glove[v] / total : 0
-    joints[4 * i + 1] = 1
-    weights[4 * i] = 1 - t
-    weights[4 * i + 1] = t
+    // Preserve all four original influences across each knuckle. At an
+    // elbow seam omit upper-arm weights and normalize the retained ones.
+    if (!coverage[v]) {
+      weights[4 * i] = 1
+      return
+    }
+    for (let j = 0; j < 4; j++) {
+      const joint = mapping[skinIndex.getComponent(v, j)]
+      if (joint < 0) continue
+      joints[4 * i + j] = joint
+      weights[4 * i + j] = skinWeight.getComponent(v, j) / coverage[v]
+    }
   })
   shell.setAttribute('skinIndex', new T.BufferAttribute(joints, 4))
   shell.setAttribute('skinWeight', new T.BufferAttribute(weights, 4))
@@ -104,41 +108,93 @@ function gauntlet(group: T.Group, source: T.Object3D, side: Side) {
   wrist.name = 'Cockpit wrist ' + side
   arm.add(wrist)
   group.add(arm)
+  const fingers: T.Bone[] = []
+  const emitter = new T.Vector3(),
+    muzzle = new T.Vector3()
   let hasSleeve = false,
     hasHand = false
   source.traverse((mesh) => {
     if (!(mesh instanceof T.SkinnedMesh)) return
     const bones = mesh.skeleton.bones
-    const fore = bones.findIndex((b) => b.name === 'Forearm_' + side)
-    const hand = bones.findIndex((b) => b.name === 'Hand_' + side)
-    const palm = bones.findIndex((b) => b.name === 'Palm_' + side)
+    const find = (name: string) => bones.findIndex((b) => b.name === name + '_' + side)
+    const fore = find('Forearm'),
+      hand = find('Hand'),
+      palm = find('Palm')
     if (fore < 0 || hand < 0 || palm < 0) return
-    const geometry = subset(mesh.geometry, fore, hand, palm)
+    const mapping = new Int16Array(bones.length).fill(-1)
+    mapping[fore] = 0
+    mapping[hand] = mapping[palm] = 1
+    const indices = digits.map(find)
+    let next = 2
+    for (const id of indices) if (id >= 0) mapping[id] = next++
+    const geometry = subset(mesh.geometry, mapping)
     if (!geometry) return
     const rest = (i: number) => mesh.skeleton.boneInverses[i].clone().invert()
     const elbow = rest(fore),
-      knuckle = rest(hand)
-    const back = new T.Vector3().setFromMatrixColumn(rest(palm), 1).negate()
-    const skeleton = new T.Skeleton(
-      [arm, wrist],
-      [cameraFrame(elbow, back), cameraFrame(knuckle, back)],
-    )
+      knuckle = rest(hand),
+      marker = rest(palm)
+    const back = new T.Vector3().setFromMatrixColumn(marker, 1).negate()
+    const frame = cameraFrame(knuckle, back)
+    const joints = [arm, wrist],
+      inverses = [cameraFrame(elbow, back), frame]
+    emitter.setFromMatrixPosition(marker).applyMatrix4(frame)
     wrist.position.z = -new T.Vector3()
       .setFromMatrixPosition(elbow)
       .distanceTo(new T.Vector3().setFromMatrixPosition(knuckle))
+    indices.forEach((id, i) => {
+      if (id < 0) return
+      if (!fingers[i]) {
+        fingers[i] = new T.Bone()
+        fingers[i].name = 'Cockpit ' + bones[id].name
+        wrist.add(fingers[i])
+      }
+      // Rebase around the supplied knuckle, with axes parallel to the
+      // wrist. The neutral finger skin matrix exactly matches the hand.
+      const pivot = fingers[i].position.setFromMatrixPosition(rest(id)).applyMatrix4(frame)
+      joints.push(fingers[i])
+      inverses.push(new T.Matrix4().makeTranslation(-pivot.x, -pivot.y, -pivot.z).multiply(frame))
+    })
+    const skeleton = new T.Skeleton(joints, inverses)
     const sleeve = new T.SkinnedMesh(geometry, helmetFinish(mesh.material))
     sleeve.name = mesh.name + ' cockpit ' + side
     sleeve.bind(skeleton, mesh.bindMatrix)
     sleeve.frustumCulled = false
     sleeve.receiveShadow = true
     group.add(sleeve)
-    const weights = geometry.attributes.skinWeight
-    for (let i = 0; i < weights.count && !(hasSleeve && hasHand); i++) {
-      if (weights.getX(i) > 0.5) hasSleeve = true
-      if (weights.getY(i) > 0.5) hasHand = true
+    const { skinIndex, skinWeight } = geometry.attributes
+    for (let i = 0; i < skinWeight.count && !(hasSleeve && hasHand); i++) {
+      for (let j = 0; j < 4; j++) {
+        if (!skinWeight.getComponent(i, j)) continue
+        if (skinIndex.getComponent(i, j) === 0) hasSleeve = true
+        if (skinIndex.getComponent(i, j) === 1) hasHand = true
+      }
     }
   })
-  return { arm, wrist, complete: hasSleeve && hasHand }
+  function update(aim: number, air: number) {
+    // Open and spread from the knuckles for discharge. The outer fingers
+    // curl more deeply around the palm in relaxed and high-speed poses.
+    const sign = side === 'L' ? 1 : -1
+    fingers.forEach((finger, i) => {
+      if (i === 4) {
+        finger.rotation.z = sign * (0.18 * aim - 0.11)
+      } else {
+        finger.rotation.set(
+          -(0.19 + 0.055 * i + air * 0.24) * (1 - aim),
+          sign * (i - 1.25) * 0.083 * aim,
+          0,
+        )
+      }
+    })
+    // Compose the palm marker in camera space before the scene updates
+    // world matrices, keeping beam origins in sync with this frame.
+    muzzle
+      .copy(emitter)
+      .applyQuaternion(wrist.quaternion)
+      .add(wrist.position)
+      .applyQuaternion(arm.quaternion)
+      .add(arm.position)
+  }
+  return { arm, wrist, complete: hasSleeve && hasHand, update, muzzle }
 }
 
 function instrument(parent: T.Bone) {
@@ -250,11 +306,26 @@ export function steelHands(camera: T.PerspectiveCamera, model: T.Object3D) {
     const width = clamp(camera.aspect / 1.51, 0.55, 1)
     const fov = Math.tan((camera.fov * Math.PI) / 360) / Math.tan((57 * Math.PI) / 360)
     aim = damp(aim, shot > 0 ? 1 : 0, shot > 0 ? 34 : 6, dt)
-    left.arm.position.set(-0.288 * width, -0.225 * fov + breath, -0.319 - 0.04 * air)
-    left.arm.rotation.set(0.113 - 0.045 * air, -0.173 * width, -0.18, 'YXZ')
-    left.wrist.rotation.set(-0.097 + 0.047 * air, -0.084, -0.053)
+    // Leave room around the reticle for the spread hands on narrow displays.
+    const spread = 0.09 * (1 - width) * aim
+    left.arm.position.set(
+      (-0.288 - 0.014 * aim) * width - spread,
+      (-0.225 + 0.024 * aim) * fov + breath,
+      -0.319 - 0.04 * air - 0.046 * aim + 0.022 * shot,
+    )
+    left.arm.rotation.set(
+      0.113 + 0.079 * aim - 0.045 * air,
+      (-0.173 - 0.174 * aim) * width,
+      -0.18 + 0.09 * aim,
+      'YXZ',
+    )
+    left.wrist.rotation.set(
+      -0.097 + 0.047 * air + 1.023 * aim + 0.19 * shot,
+      -0.084 - 0.035 * aim,
+      -0.053,
+    )
     right.arm.position.set(
-      (0.349 - 0.055 * aim) * width,
+      (0.349 - 0.055 * aim) * width + spread,
       (-0.234 + 0.045 * aim) * fov - breath,
       -0.308 - 0.042 * aim + 0.024 * shot,
     )
@@ -265,9 +336,12 @@ export function steelHands(camera: T.PerspectiveCamera, model: T.Object3D) {
       'YXZ',
     )
     right.wrist.rotation.set(0.006 + aim * 0.92 + 0.19 * shot, 0.059 + aim * 0.06, 0.038)
+    left.update(aim, air)
+    right.update(aim, air)
     screen(tool, charge)
     ring(charge, shot)
   }
   update(0, 0, 100, 0, 0)
-  return { group, update }
+  const muzzles: [T.Vector3, T.Vector3] = [left.muzzle, right.muzzle]
+  return { group, update, muzzles }
 }

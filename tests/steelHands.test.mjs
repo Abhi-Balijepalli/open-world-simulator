@@ -5,13 +5,16 @@ import { steelHands } from '../src/steelHands.ts'
 
 // Two synthetic triangles per wrist and a separate torso triangle.
 // This fixture never loads a model, image or animation from a local pack.
-function mockRig() {
+function mockRig(withDigits = false) {
   const bones = ['Forearm_L', 'Hand_L', 'Palm_L', 'Forearm_R', 'Hand_R', 'Palm_R', 'Hips'].map(
     (name, i) => {
       const b = new T.Bone()
       b.name = name
       if (i % 3 === 1) b.position.y = 0.27
-      if (i % 3 === 2) b.rotation.z = Math.PI * 0.5
+      if (i % 3 === 2) {
+        b.position.set(-0.04, 0.35, 0)
+        b.rotation.z = Math.PI * 0.5
+      }
       b.updateMatrixWorld()
       return b
     },
@@ -32,6 +35,34 @@ function mockRig() {
     const start = (k / 3) * 4
     index.push(start, start + 1, start + 2, start + 1, start + 3, start + 2)
   }
+  if (withDigits) {
+    for (const side of ['L', 'R']) {
+      const wrist = side === 'L' ? 1 : 4
+      for (const digit of ['Thumb', 'Pinky', 'Ring', 'Middle', 'Index']) {
+        const bone = new T.Bone()
+        bone.name = digit + '_' + side
+        bone.position.set(0, 0.38, 0)
+        bone.updateMatrixWorld()
+        const id = bones.push(bone) - 1
+        // Each digit has a rigid fingertip and one vertex shared with the wrist.
+        for (let i = 0; i < 3; i++) {
+          index.push(vertices.length / 3)
+          vertices.push(0, 0.38 + (i === 1 ? 0.08 : 0), i === 2 ? 0.01 : 0)
+          uv.push(0, 0)
+          joints.push(id, wrist, 0, 0)
+          weights.push(i ? 1 : 0.75, i ? 0 : 0.25, 0, 0)
+        }
+      }
+      // A separate face centered on the actual emitter marker.
+      for (let i = 0; i < 3; i++) {
+        index.push(vertices.length / 3)
+        vertices.push(-0.04, 0.35 + (i === 1 ? 0.01 : 0), i === 2 ? 0.01 : 0)
+        uv.push(0, 0)
+        joints.push(wrist + 1, 0, 0, 0)
+        weights.push(1, 0, 0, 0)
+      }
+    }
+  }
   g.setIndex(index)
   g.setAttribute('position', new T.Float32BufferAttribute(vertices, 3))
   g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
@@ -43,9 +74,7 @@ function mockRig() {
   return model
 }
 
-test('local helmet view extracts independent skinned wrists, preserving model textures and transforms', (t) => {
-  const camera = new T.PerspectiveCamera(57, 1.6, 0.12, 500)
-  const model = mockRig()
+function mockDisplay(t) {
   const labels = []
   globalThis.document = {
     createElement: () => ({
@@ -60,6 +89,13 @@ test('local helmet view extracts independent skinned wrists, preserving model te
   t.after(() => {
     delete globalThis.document
   })
+  return labels
+}
+
+test('local helmet view extracts independent skinned wrists, preserving model textures and transforms', (t) => {
+  const camera = new T.PerspectiveCamera(57, 1.6, 0.12, 500)
+  const model = mockRig()
+  const labels = mockDisplay(t)
   const { group, update } = steelHands(camera, model)
   assert.equal(group.parent, camera)
   assert.equal(group.visible, false)
@@ -83,6 +119,42 @@ test('local helmet view extracts independent skinned wrists, preserving model te
   const previous = labels.length
   update(1.02, 2, 81.7, 0, 120)
   assert.equal(labels.length, previous)
+})
+
+test('both gauntlets preserve every finger and track camera-local beam origins through recoil', (t) => {
+  const labels = mockDisplay(t)
+  const camera = new T.PerspectiveCamera(57, 1.6, 0.12, 500)
+  camera.position.set(-170, 210, 455)
+  camera.rotation.set(0.5, 1.4, 0)
+  const model = mockRig(true)
+  const { group, update, muzzles } = steelHands(camera, model)
+  const arms = group.children.filter((o) => o.isSkinnedMesh)
+  const rest = muzzles.map((v) => v.clone())
+  const curls = arms.map((a) => a.skeleton.bones.slice(2).map((b) => b.quaternion.clone()))
+  update(1, 0, 91, 0.8, 0)
+  camera.updateMatrixWorld()
+  assert.deepEqual(labels.slice(-3), ['PULSE', '01', '91%'])
+  assert.ok(muzzles[0].x < 0 && muzzles[1].x > 0)
+  assert.equal(arms.length, 2)
+  arms.forEach((arm, side) => {
+    const { skinIndex, skinWeight } = arm.geometry.attributes
+    assert.equal(arm.geometry.index.count, 24)
+    const digits = arm.skeleton.bones.slice(2)
+    assert.equal(digits.length, 5)
+    for (let i = 0; i < 5; i++) {
+      const vertex = 4 + i * 3
+      const digit = skinIndex.getX(vertex) - 2
+      assert.equal(digits[digit].name, 'Cockpit ' + model.skeleton.bones[7 + 5 * side + i].name)
+      assert.equal(skinIndex.getY(vertex), 1)
+      assert.equal(skinWeight.getX(vertex), 0.75)
+      assert.equal(skinWeight.getY(vertex), 0.25)
+      assert.ok(curls[side][digit].angleTo(digits[digit].quaternion) > 0.05)
+    }
+    assert.ok(muzzles[side].y > rest[side].y + 0.08)
+    const marker = arm.getVertexPosition(19, new T.Vector3())
+    assert.ok(marker.distanceTo(muzzles[side]) < 1e-6)
+  })
+  assert.ok(model.skeleton.bones.slice(7).every((b) => b.quaternion.equals(new T.Quaternion())))
 })
 
 test('incompatible models leave the camera unchanged', () => {
