@@ -21,9 +21,9 @@ const haze = `
       float cap = 34.+87.*density+45.*seaMist;
       volume += (1.-smoothstep(cap-73.,cap+51.,probe.y))*(.28+density)*.25;
     }
-    float optical = min(2400.,depth)*volume*(.00028+.00134*seaMist);
+    float optical = min(2400.,depth)*volume*(.00018+.00134*seaMist);
     opacity = 1.-(1.-opacity)*exp(-optical);
-    vec3 tint = fogColor + vec3(.104,.035,-.048)*pow(max(0.,dot(segment/depth,lowSun)),3.)*(1.-seaMist*.82);
+    vec3 tint = fogColor + vec3(.185,.064,-.035)*pow(max(0.,dot(segment/depth,lowSun)),3.)*(1.-seaMist*.82);
     gl_FragColor.rgb=mix(gl_FragColor.rgb,tint,opacity);
   }else gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,opacity);
 #endif

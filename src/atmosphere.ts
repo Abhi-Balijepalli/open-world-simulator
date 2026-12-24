@@ -20,6 +20,10 @@ function field() {
   tex.generateMipmaps = tex.needsUpdate = true
   return tex
 }
+// Independent departures, speeds and opposing runs in separate channels.
+// Positions feed both the hull transforms and the water shader.
+const departures = [418, 2981, 1824, 3740, 981, 2306, 129]
+const ferries = departures.map(() => new T.Vector2())
 const noise = `
 float n(vec2 p){return texture(field,(p+.5)/256.).r;}
 float fbm(vec2 p){return n(p)*.5+n(p*2.2)*.25+n(p*4.1)*.15+n(p*9.)*.1;}
@@ -31,6 +35,7 @@ function surface(sky: boolean, tex: T.Texture) {
     uniforms: {
       ...skyUniforms,
       ...waterView,
+      crossings: { value: ferries },
       time: { value: 0 },
       field: { value: tex },
       ultra: { value: false },
@@ -46,6 +51,7 @@ function surface(sky: boolean, tex: T.Texture) {
     uniform sampler2D cityLight;
     uniform mat4 mirrorMatrix;
     uniform float mirrorWeight;
+    uniform vec2 crossings[7];
     uniform bool hasSky;
     uniform float darkness,storm;
     uniform vec3 solar,horizon;
@@ -55,24 +61,50 @@ function surface(sky: boolean, tex: T.Texture) {
       float h=clamp(d.y,0.,1.);
       float alt=clamp(cameraPosition.y/18000.,0.,1.);
       float sun=max(0.,dot(d,solar));
-      float west=smoothstep(-.58,.98,dot(d,solar));
+      float toward=dot(d,solar);
+      float west=smoothstep(-.58,.99,toward);
       float u=.609375+(atan(d.z,d.x)-atan(solar.z,solar.x))*.15915494;
       float v=.5+asin(h)*.31830989;
-      vec2 drift=time*vec2(.000099,-.000017)*smoothstep(.02,.35,h);
+      vec2 drift=time*vec2(.000077,-.000009)*smoothstep(.04,.35,h);
       vec3 cloud=hasSky?texture2D(skyMap,vec2(u,v)+drift).rgb:vec3(.85);
-      float value=dot(cloud,vec3(.3,.6,.1));
-      float edge=clamp((cloud.r-cloud.b*.57)*2.9,0.,1.);
-      vec3 violet=mix(vec3(.126,.066,.36),vec3(.034,.018,.124),smoothstep(.16,.85,h));
-      vec3 blush=mix(vec3(.43,.16,.32),vec3(.91,.29,.18),west);
-      float under=exp(-h*7.);
-      vec3 atmosphere=mix(violet,blush,under);
-      vec3 scattered=mix(vec3(.13,.098,.37),vec3(.81,.24,.39),edge);
-      vec3 L=atmosphere*(.37+.31*min(value,1.6)) + scattered*(.17+.43*edge)*min(value,2.2);
-      L+=cloud*vec3(.105,.044,.075)*(.22+.78*west);
-      L=mix(L,vec3(.31,.244,.394)*(.72+.28*min(1.7,value)),storm);
-      L=mix(horizon,L,smoothstep(-.006,.059,h));
-      L+=vec3(1.,.47,.19)*(.41*pow(sun,11.)+.46*pow(sun,180.)+18.*smoothstep(.999942,.999975,sun))*(1.-storm);
-      return mix(L,vec3(.013,.012,.06),alt*(.48+.48*smoothstep(.02,.45,h)));
+      float lum=dot(cloud,vec3(.30,.59,.11));
+      // Lighter cirrus strands behind a low bank of broken marine cloud.
+      // Project onto a horizontal plane to foreshorten distant formations.
+      // Domain warping breaks up the texture grid and keeps the field
+      // continuous across the azimuth seam.
+      vec2 p=mat2(.8,.6,-.6,.8)*d.xz*vec2(1.87,2.42)/(.131+h)+vec2(111.14,22.8);
+      p+=time*vec2(.0023,.0016);
+      vec2 bend=vec2(fbm(p),fbm(p.yx+47.));
+      vec2 q=p+1.54*(bend-.5);
+      float w=fbm(q*2.4);
+      float low=exp(-h*6.);
+      float noonBlue=smoothstep(.035,.41,h);
+      float sunlit=smoothstep(.55,1.8,cloud.r/(cloud.b+.012));
+      float silver=smoothstep(.13,1.23,lum);
+      float marine=.60*bend.x+.15*bend.y+.25*w;
+      float rim=smoothstep(.32,.80,marine);
+      float fiery=pow(west,2.9);
+      vec3 air=mix(vec3(.23,.30,.47),vec3(.038,.085,.208),noonBlue);
+      vec3 warm=mix(vec3(.77,.265,.112),vec3(1.53,.128,.013),fiery);
+      vec3 undertone=mix(air,warm,clamp(low*(.18+.86*fiery),0.,1.));
+      vec3 L=undertone*(.40+.82*min(lum,1.3));
+      vec3 edge=mix(vec3(.27,.194,.16),vec3(1.06,.189,.045),fiery);
+      L+=edge*sunlit*(.13+.5*west)*silver;
+      L+=vec3(1.,.17,.016)*(.045+.92*fiery)*exp(-abs(h-.105)*13.)*(.58+.68*silver);
+      float cap=smoothstep(.013,.074,h)*(1.-smoothstep(.12,.32,h));
+      float bank=smoothstep(.318,.605,marine+.071*cap-.146*fiery);
+      float wool=.25*fbm(q*7.13)+.53*w+.22*bend.y;
+      vec3 shade=mix(vec3(.018,.046,.095),vec3(.225,.259,.33),clamp(1.74*wool-.36,0.,1.));
+      shade=mix(shade,edge,(.12+.25*sunlit+.5*fiery)*(.53+.37*silver));
+      shade+=edge*pow(max(0.,1.-rim),3.)*1.04;
+      L=mix(L,shade,bank*(.48+.51*cap)*smoothstep(.011,.045,h));
+      // Thin copper-lit edges near the setting sun, blue-gray shadow
+      // in the east. Keep the western horizon luminous but unclipped.
+      L*=mix(vec3(1.),vec3(.86,.57,.37),fiery*exp(-abs(h-.11)*5.));
+      L=mix(L,vec3(.32,.36,.41)*(.62+.36*min(1.7,lum)),storm);
+      L=mix(mix(horizon,vec3(.7,.116,.047),west*.87),L,smoothstep(-.018,.056,h));
+      L+=vec3(1.,.50,.14)*(.28*pow(sun,23.)+.92*pow(sun,415.)+21.*smoothstep(.999946,.999979,sun))*(1.-storm);
+      return mix(L,vec3(.009,.021,.067),alt*(.44+.54*smoothstep(.02,.45,h)));
     }
     void main(){
       vec3 d=normalize(pos-cameraPosition);
@@ -91,8 +123,11 @@ function surface(sky: boolean, tex: T.Texture) {
       vec3 reflection=reflect(d,normal);
       float fresnel=pow(1.-clamp(abs(dot(d,normal)),0.,1.),5.);
       float glint=pow(max(0.,dot(reflection,solar)),670.);
-      vec3 waterTint=vec3(.031,.033,.094)*(.42+waves*.91)*(1.-storm*.65);
-      vec3 radiance=skyColor(reflection);
+      vec3 waterTint=vec3(.014,.033,.065)*(.42+waves*.91)*(1.-storm*.65);
+      float solarCone=pow(max(.0,dot(reflection,solar)),12.);
+      vec3 cloudLight=skyColor(reflection);
+      vec3 blue=vec3(.054,.131,.232)*(.17+min(.67,dot(cloudLight,vec3(.15,.49,.36))));
+      vec3 radiance=mix(blue,cloudLight*vec3(.74,.70,.64),solarCone);
       if (mirrorWeight>0.) {
         vec4 projected = mirrorMatrix * vec4(pos,1.);
         vec2 plane = projected.xy / projected.w * .5 + .5;
@@ -105,20 +140,22 @@ function surface(sky: boolean, tex: T.Texture) {
         vec4 sampleLight=texture2D(cityLight,plane);
         radiance += mask*mirrorWeight*(sampleLight.rgb-radiance*sampleLight.a);
       }
-      c=mix(waterTint,radiance,.135+.73*fresnel);
+      c=mix(waterTint,radiance,.084+.61*fresnel);
       c+=vec3(1.,.49,.17)*glint*4.*(1.-storm);
       float path=length(pos.xz-cameraPosition.xz)/(1.+max(0.,cameraPosition.y-500.)*.0011);
-      c=mix(c,horizon,smoothstep(1100.,18000.,path)*.86);
+      c=mix(c,horizon,smoothstep(1100.,18000.,path)*.62);
       // At flight ceiling match the surrounding orthoimagery instead of
       // applying sea-level haze to the entire vertical atmosphere.
       c=mix(c,vec3(.004,.019,.030)*(1.-.9*darkness),smoothstep(1300.,8000.,cameraPosition.y)*.93);
       // Nearest ferry lane and distance astern, in meters.
       float i=clamp(floor((-pos.x-1250.)/190.+.5),0.,6.);
       float x=abs(pos.x+1250.+i*190.);
-      float z=mod(time*8.+i*648.,4500.)-1200.-pos.z;
+      vec2 crossing=crossings[int(i)];
+      float z=(crossing.x-pos.z)*crossing.y;
       float foam=(1.-smoothstep(1.,7.,abs(x-7.-.21*z)))*(1.-smoothstep(60.,290.,z));
       foam+=.6*(1.-smoothstep(4.,16.,x))*(1.-smoothstep(35.,150.,z));
-      c=mix(c,vec3(.86,.945,.94),clamp(foam*waves*smoothstep(-26.,5.,z),0.,1.));
+      float churn=smoothstep(.19,.62,waves+.12*crosswave);
+      c=mix(c,vec3(.47,.53,.61),.51*churn*clamp(foam*smoothstep(-26.,11.,z),0.,1.));
       `
       }
       if(cameraPosition.y<0.) c=mix(vec3(.018,.19,.22),vec3(.15,.65,.68),max(0.,d.y));
@@ -126,7 +163,7 @@ function surface(sky: boolean, tex: T.Texture) {
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
       if (cameraPosition.y>0.0) {
-        float rim=1.-smoothstep(.0,${sky ? '.042' : '.016'},abs(d.y));
+        float rim=(1.-smoothstep(.0,${sky ? '.033' : '.012'},abs(d.y)))*(1.-.78*max(0.,dot(d,solar)));
         gl_FragColor.rgb=mix(gl_FragColor.rgb,linearToOutputTexel(vec4(horizon,1.)).rgb,rim*.86);
       }
     }`,
@@ -224,7 +261,11 @@ export function environment(scene: T.Scene) {
     air.uniforms.time.value = water.uniforms.time.value = t
     air.uniforms.ultra.value = water.uniforms.ultra.value = ultra
     ships.forEach((g, i) => {
-      g.position.set(-1250 - i * 190, 0.32 * Math.sin(t + i), ((t * 8 + i * 648) % 4500) - 1200)
+      const speed = 7.3 + ((i * 1.9) % 3.2)
+      const sign = i % 2 ? -1 : 1
+      const z = 1050 + sign * (((t * speed + departures[i]) % 4500) - 2250)
+      ferries[i].set(z, sign)
+      g.position.set(-1250 - i * 190, 0.29 * Math.sin(t + i), z)
       g.rotation.z = 0.022 * Math.sin(t * 0.83 + i)
     })
     jets.forEach((g, i) =>

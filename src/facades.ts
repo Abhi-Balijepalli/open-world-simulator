@@ -82,8 +82,8 @@ function tile(width: number, seed: number) {
         float aa=smoothstep(34.,200.,length(vViewPosition));
         float farView=smoothstep(280.,1850.,length(vViewPosition));
         float shop=step(-.1,cell.y)*(1.-step(.5,cell.y));
-        float activeRoom=smoothstep(.603,.631,group*.53+occ*.32+floorLight*.15+shop*.132);
-        float lit=glazing*nightLight*mix(activeRoom,.055+.11*floorLight,farView*.46);
+        float activeRoom=smoothstep(.715,.754,group*.53+occ*.32+floorLight*.15+shop*.181);
+        float lit=glazing*nightLight*mix(activeRoom,.018+.037*floorLight,farView*.46);
         float blind=smoothstep(.16,.22,paneUV.y+bright*.53);
         vec3 windowTint=mix(vec3(1.,.63,.28),vec3(.59,.75,1.),smoothstep(.61,.9,group));
         float interior=.55;

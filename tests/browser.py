@@ -53,7 +53,7 @@ def check_world(page: Page) -> None:
 def check_atmosphere(page: Page) -> None:
     """Legacy sky indices must not select mist, even when the old index is 1."""
     climate = page.locator("#climate")
-    expect(climate.locator("option")).to_have_text(["Violet sunset", "Marine mist"])
+    expect(climate.locator("option")).to_have_text(["Puget Sound sunset", "Marine mist"])
     for legacy_sky in (0, 1, 5):
         page.evaluate(
             """sky => localStorage.setItem('emerald.settings',
@@ -62,7 +62,7 @@ def check_atmosphere(page: Page) -> None:
         )
         page.reload()
         expect(page.locator("#alt")).to_have_text(re.compile(r"\d+"))
-        expect(climate).to_have_value("Violet sunset")
+        expect(climate).to_have_value("Puget Sound sunset")
         expect(page.locator("#sensitivity")).to_have_value("7")
         expect(page.locator("#showHints")).not_to_be_checked()
     page.keyboard.press("t")
@@ -72,7 +72,7 @@ def check_atmosphere(page: Page) -> None:
     expect(page.locator("#alt")).to_have_text(re.compile(r"\d+"))
     expect(climate).to_have_value("Marine mist")
     page.keyboard.press("t")
-    expect(climate).to_have_value("Violet sunset")
+    expect(climate).to_have_value("Puget Sound sunset")
     check_world(page)
     print("Dry sunset migration, mist toggle and saved settings passed", flush=True)
 

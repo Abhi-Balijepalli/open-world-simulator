@@ -5,20 +5,20 @@ import skyURL from '../assets/environment/belfast_sunset_puresky_2k.hdr?url'
 // Sunset is fixed for every weather state. The camera, shadows, reflections
 // and map share a single solar direction in the rotated Seattle grid.
 const sunset = {
-  az: 3.07,
-  el: 0.056,
-  tint: 0xff9953,
-  sun: 3.95,
-  ambient: 1.17,
-  haze: 0xb497c5,
-  density: 0.000247,
+  az: -2.55,
+  el: 0.092,
+  tint: 0xffac64,
+  sun: 3.45,
+  ambient: 1.04,
+  haze: 0x8395a8,
+  density: 0.000184,
   cloud: 0,
-  night: 0.72,
+  night: 0.37,
 }
 
 export const conditions = [
-  { ...sunset, name: 'Violet sunset' },
-  { ...sunset, name: 'Marine mist', cloud: 0.39, sun: 1.65, haze: 0xbea4be, density: 0.00089 },
+  { ...sunset, name: 'Puget Sound sunset' },
+  { ...sunset, name: 'Marine mist', cloud: 0.39, sun: 1.65, haze: 0xafada8, density: 0.00089 },
 ]
 export const skyUniforms = {
   solar: { value: new T.Vector3() },
@@ -68,8 +68,8 @@ export function daylight(
       sun.color.set(cfg.tint)
       sun.intensity = cfg.sun
       fill.intensity = cfg.ambient
-      fill.color.set(0xb7baff)
-      fill.groundColor.set(0xce96a2)
+      fill.color.set(0xb1c9eb)
+      fill.groundColor.set(0xa69e96)
       scene.environmentRotation.y = 0.688 - cfg.az
       const size = [512, 1024, 2048, 4096][quality]
       if (size !== sun.shadow.mapSize.x) {
@@ -103,7 +103,7 @@ export function daylight(
     scene.environment = quality >= 1 ? u.skyMap.value : null
     scene.environmentIntensity =
       (quality === 1 ? 0.38 : quality === 2 ? 0.49 : 0.52) *
-      (1 - cfg.night * 0.87) *
+      (1 - cfg.night * 1.76) *
       (1 - cfg.cloud * 0.58)
     fog.color.set(wet ? 0x064957 : cfg.haze)
     const above = Math.max(0, eye.y - 320)

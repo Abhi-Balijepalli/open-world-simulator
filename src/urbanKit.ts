@@ -14,6 +14,7 @@ const material = new T.MeshStandardMaterial({ vertexColors: true })
 material.onBeforeCompile = (shader) => {
   shader.uniforms.clockSeconds = timer
   shader.uniforms.twilight = skyUniforms.darkness
+  shader.uniforms.solar = skyUniforms.solar
   shader.uniforms.urbanSky = skyUniforms.skyMap
   shader.uniforms.urbanHasSky = skyUniforms.hasSky
   shader.vertexShader =
@@ -23,6 +24,7 @@ material.onBeforeCompile = (shader) => {
     `varying vec2 finish;
     uniform float clockSeconds;
     uniform float twilight;
+    uniform vec3 solar;
     uniform sampler2D urbanSky;
     uniform bool urbanHasSky;
     ` +
@@ -57,7 +59,7 @@ material.onBeforeCompile = (shader) => {
         vec3 ray=inverseTransformDirection(reflect(-view,normal),viewMatrix);
         float fresnel=pow(1.-abs(dot(view,normal)),3.);
         vec2 pano=equirectUv(ray);
-        pano.x=fract(pano.x-.379);
+        pano.x=fract(pano.x+.109375-atan(solar.z,solar.x)*.15915494);
         vec3 light=urbanHasSky?texture2D(urbanSky,pano).rgb:vec3(.48,.48,.6);
         float strip=smoothstep(-.08,.12,ray.y);
         vec3 sky=mix(vec3(.043,.038,.044),min(light,vec3(4.)),strip);
