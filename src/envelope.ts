@@ -1,4 +1,5 @@
-import { inside, random, terrainHeight, type Point } from './world'
+import { random, terrainHeight, type Point } from './world.ts'
+import { roofscape } from './roofscape.ts'
 
 // A rectilinear detail is expanded directly into its district buffer. This
 // keeps parapets and plant rooms on the same damage and culling boundaries as
@@ -32,6 +33,7 @@ export function details(
   h: number,
   style: number,
   seed: number,
+  roofStart?: number,
 ) {
   const range = x * x + z * z
   if (range > 1700 ** 2 && h < 48) return
@@ -49,7 +51,7 @@ export function details(
     depth: number,
     gray: number,
     blue = 1,
-    onlyTop = false,
+    hardware = false,
   ) {
     const t = g.positions.length / 3
     // Eight vertices for small hardware. Flat normals come from screen
@@ -60,11 +62,13 @@ export function details(
         y + height * b * 0.5,
         cz + (uz * w * a + ux * depth * c) * 0.5,
       )
-      g.colors.push(gray, gray * (0.65 + 0.35 * blue), gray * blue)
+      // Falloff under the raised plant and the ventilation curbs.
+      const light = hardware && b < 0 ? gray * 0.58 : gray
+      g.colors.push(light, light * (0.65 + 0.35 * blue), light * blue)
       g.uv.push(0, 0)
     }
     for (let i = 0; i < surfaces.length; i++) {
-      if (onlyTop && i === 2) continue
+      if (hardware && i === 2) continue
       const [a, b, c, d] = surfaces[i]
       g.faces[5].push(t + a, t + b, t + c, t + a, t + c, t + d)
     }
@@ -141,35 +145,8 @@ export function details(
       local(s * 2.21, 1.55, 0.28, 0.2, 3.23, 0.34, 0.3)
     }
   }
-  if (longest < 6 || !inside(ring, { x, z })) return
+  if (longest < 6) return
   ux = directionX
   uz = directionZ
-  const size = Math.min(6.6, longest * 0.22)
-  function fits(cx: number, cz: number, w: number, d: number) {
-    for (const u of [-w * 0.53, w * 0.53])
-      for (const v of [-d * 0.53, d * 0.53])
-        if (!inside(ring, { x: cx + ux * u - uz * v, z: cz + uz * u + ux * v })) return false
-    return true
-  }
-  const r = h > 50 ? 4.4 : 2.6
-  if (fits(x, z, size * 1.36, size)) {
-    solid(x, top + r * 0.47, z, size * 1.36, r, size, 0.17 + rand() * 0.16, 1.06, true)
-    solid(x, top + r, z, size * 1.38, 0.16, size + 0.05, 0.51)
-    if (h > 58) {
-      solid(x, top + r + 0.52, z, size * 0.81, 0.97, size * 0.73, 0.14, 1.16, true)
-      if (rand() > 0.48) solid(x, top + r + 4, z, 0.17, 8, 0.17, 0.25)
-    }
-  }
-  const count = 1 + Math.floor(rand() * 6)
-  for (let i = 0; i < count; i++) {
-    const a = (i - count / 2) * 2.6,
-      b = size * 0.61 + 2.1
-    const cx = x + a * ux - b * uz,
-      cz = z + a * uz + b * ux
-    if (!fits(cx, cz, 2.35, 3.6)) continue
-    solid(cx, top + 0.13, cz, 2.35, 0.26, 3.6, 0.065)
-    solid(cx, top + 0.72, cz, 1.99, 1.1, 3.27, 0.42, 1.03, true)
-    for (const offset of [-0.77, 0.77])
-      solid(cx - uz * offset, top + 1.29, cz + ux * offset, 1.21, 0.066, 1.21, 0.052)
-  }
+  roofscape(g, ring, x, z, top, h, style, seed, ux, uz, roofStart, solid)
 }
