@@ -1,7 +1,9 @@
 import * as T from 'three'
 import { pavementIndex } from './sidewalkContact.ts'
 import { cos30, eastScale, southScale, grids } from './elevation'
-import { terrainHeight } from './world'
+import { random, terrainHeight } from './world'
+import { skyUniforms } from './climate'
+import { pavementInputs, pavingProgram } from './pavementShader'
 import { parkingRows, lotEast, stallWidth, type Road } from './urbanNetwork'
 import asphalt from '../assets/infrastructure/roads/asphalt_02_diff_1k.jpg'
 import aggregate from '../assets/infrastructure/roads/asphalt_02_nor_gl_1k.jpg'
@@ -9,12 +11,12 @@ import roughness from '../assets/infrastructure/roads/asphalt_02_arm_1k.jpg'
 import concrete from '../assets/infrastructure/roads/concrete_floor_02_diff_1k.jpg'
 import grit from '../assets/infrastructure/roads/concrete_floor_02_nor_gl_1k.jpg'
 
-function surface(walk: boolean) {
+function surface(walk: boolean, field: T.DataTexture) {
   const loader = new T.TextureLoader()
   function tile(url: string) {
     const t = loader.load(url)
     t.wrapS = t.wrapT = T.RepeatWrapping
-    t.anisotropy = 8
+    t.anisotropy = 16
     t.repeat.setScalar(walk ? 0.5 : 1 / 3)
     return t
   }
@@ -29,81 +31,16 @@ function surface(walk: boolean) {
     side: T.DoubleSide,
   })
   mat.onBeforeCompile = (shader) => {
+    shader.uniforms.pavingField = { value: field }
+    shader.uniforms.pavingDetail = skyUniforms.highDetail
     shader.vertexShader =
-      'attribute vec4 road; varying vec4 indexRoad; varying vec2 st;\n' +
+      'attribute vec4 road;' +
+      pavementInputs +
       shader.vertexShader.replace(
         '#include <uv_vertex>',
-        '#include <uv_vertex>\n indexRoad=road; st=uv;',
+        '#include <uv_vertex>\n indexRoad=road; roadCoord=vec4(uv,position.xz);',
       )
-    shader.fragmentShader =
-      `varying vec4 indexRoad;
-      varying vec2 st;
-      float band(float x, float w) {
-        float delta=max(.0001,fwidth(x)*.56);
-        return 1.-smoothstep(w-delta,w+delta,abs(x));
-      }
-      ` +
-      shader.fragmentShader.replace(
-        '#include <map_fragment>',
-        `#include <map_fragment>
-        float raw = diffuseColor.g;
-
-        float edge=abs(st.x), halfWidth=indexRoad.x;
-        float start=st.y-indexRoad.y, finish=indexRoad.z-st.y;
-        float dist=min(start,finish);
-        vec3 ivory=vec3(.69,.68,.59);
-        vec3 amber=vec3(.86,.44,.036);
-        ` +
-          (walk
-            ? `
-          float joint=band(fract(st.y/1.85+.5)-.5,.008);
-          float border=band(edge-.24,.011);
-          float kerb=1.-smoothstep(.235,.24,edge);
-          float v=raw*.61+.18+kerb*.05;
-          float marker=band(dist-1.66,1.25)*band(edge-.58,.34);
-          float stud=band(length(fract(st*16.)-.5),.25);
-          vec3 base=mix(vec3(v,v*.97,v*.93),amber*(.68+stud*.29),marker);
-          base*=1.-.64*border-.34*joint*(1.-kerb);
-          if(indexRoad.w>1.5){
-            // Running bond with a soldier course along each side.
-            float trim=step(halfWidth-.224,edge);
-            vec2 block=mix(st,st.yx,trim)/vec2(.46,.232);
-            block.x+=mod(floor(block.y),2.)*.5;
-            vec2 grout=fract(block+.5)-.5;
-            float joint=max(band(grout.x,.008),band(grout.y,.017));
-            float variation=fract(sin(dot(floor(block),vec2(82.13,15.812)))*6239.);
-            vec3 brick=mix(vec3(.89,.8,.7),vec3(.64,.54,.479),trim);
-            base=brick*v*(.89+.17*variation)*(1.-.39*joint);
-          }
-          diffuseColor.rgb=base;
-        `
-            : `
-          float wear=clamp(.25+raw*3.5,.38,.98);
-          float tracks=abs(fract(edge/3.35)-.5)*3.35;
-          float strip=mix(.88,1.,smoothstep(.03,.55,abs(tracks-.8)));
-          float edgeLine=band(halfWidth-edge-.48,.055);
-          float yellow=band(edge-.12,.054);
-          float lane=band(edge-3.36,.068)*step(6.35,halfWidth)*step(6.,mod(st.y,10.));
-          float zebra=band(dist-1.65,1.43)*band(fract(st.x*.84+.5)-.5,.21);
-          float stop=band(dist-4.3,.20)*step(0.,(finish<start?1.:-1.)*st.x);
-          float open=step(4.8,dist);
-          float center=yellow*open*step(4.8,halfWidth);
-          float white=max(max(lane,edgeLine)*open,max(zebra,stop));
-          vec3 base=vec3(raw*.89,raw*.9,raw*.93)*strip;
-          base*=.84+.49*texture2D(map,st*.047).r;
-          base*=1.-.5*band(halfWidth-edge,.17);
-          if(indexRoad.w>0.5){
-             center=0.;
-             white=band(fract(st.x/${stallWidth}+.5)-.5,.016)*step(abs(st.y),2.55)*step(0.,st.x)*step(st.x,halfWidth);
-             base*=.75;
-          }
-          base=mix(base,ivory,white*wear);
-          diffuseColor.rgb=mix(base,amber,center*wear);
-        `) +
-          `
-
-      `,
-      )
+    shader.fragmentShader = pavingProgram(shader.fragmentShader, walk)
   }
   mat.customProgramCacheKey = () => (walk ? 'campus-sidewalk' : 'campus-asphalt')
   return mat
@@ -323,14 +260,14 @@ class Batch {
       }
     }
   }
-  mesh() {
+  mesh(field: T.DataTexture) {
     const geo = new T.BufferGeometry()
     geo.setAttribute('position', new T.Float32BufferAttribute(this.xyz, 3))
     geo.setAttribute('uv', new T.Float32BufferAttribute(this.uv, 2))
     geo.setAttribute('road', new T.Float32BufferAttribute(this.meta, 4))
     geo.setIndex(this.indices)
     geo.computeVertexNormals()
-    const m = new T.Mesh(geo, surface(this.walk))
+    const m = new T.Mesh(geo, surface(this.walk, field))
     m.receiveShadow = true
     m.name = this.walk ? 'Campus concrete walks' : 'SDOT street grades'
     return m
@@ -347,6 +284,17 @@ export function pavementHeight(x: number, z: number) {
 
 export function pavement(scene: T.Scene, roads: Road[], walks: Road[]) {
   const next: ReturnType<typeof pavementIndex>[] = []
+  const rand = random(479)
+  const field = new T.DataTexture(
+    Uint8Array.from({ length: 128 * 128 }, () => 256 * rand()),
+    128,
+    128,
+    T.RedFormat,
+  )
+  field.wrapS = field.wrapT = T.RepeatWrapping
+  field.magFilter = T.LinearFilter
+  field.minFilter = T.LinearMipMapLinearFilter
+  field.generateMipmaps = field.needsUpdate = true
   for (const walk of [false, true]) {
     const batch = new Batch(walk)
     for (const r of roads) batch.draw(r)
@@ -355,7 +303,7 @@ export function pavement(scene: T.Scene, roads: Road[], walks: Road[]) {
       batch.forecourt()
       for (const path of walks) batch.draw(path)
     }
-    const mesh = batch.mesh()
+    const mesh = batch.mesh(field)
     next.push(pavementIndex(mesh.geometry))
     scene.add(mesh)
   }
