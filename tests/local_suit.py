@@ -2,7 +2,7 @@
 
     python3 tests/local_suit.py [http://127.0.0.1:5173/] [--file /path/to/pack.glb] [--manual]
 
-Defaults to .tools/local-suits/steel-man-mock.glb. When the server links a
+Defaults to .tools/local-suits/DeltaPilot.glb. When the server links a
 pack, the test checks automatic activation and live reload. Pass --manual to
 start without a character, fly, then choose the GLB through the file input.
 
@@ -22,7 +22,7 @@ from urllib.parse import parse_qs, urlsplit
 from playwright.sync_api import Page, expect, sync_playwright
 
 
-DEFAULT = Path(__file__).resolve().parents[1] / ".tools/local-suits/steel-man-mock.glb"
+DEFAULT = Path(__file__).resolve().parents[1] / ".tools/local-suits/DeltaPilot.glb"
 
 
 def motions(path: Path) -> list[str]:
@@ -31,7 +31,8 @@ def motions(path: Path) -> list[str]:
         assert (magic, version, chunk) == (b"glTF", 2, b"JSON") and length <= size - 20
         names = [clip["name"] for clip in json.loads(glb.read(length))["animations"]]
     assert len(set(names)) == len(names), "Duplicate source motion names"
-    required = {"Idle", "Walk", "Run", "Takeoff", "Hover", "Fly", "Boost", "AirBrake", "Fire_R"}
+    required = {"Idle", "Walk", "Run", "Takeoff", "Hover", "Fly", "Boost", "AirBrake"}
+    required.add("DualFire" if "DualFire" in names else "Fire_R")
     assert required.issubset(names), f"Missing gameplay motions {required.difference(names)}"
     return names
 
@@ -92,6 +93,26 @@ def boot_clearance(page: Page) -> float:
     }""")
 
 
+def check_flight_toggle(page: Page):
+    """Check flight mode from street level and sample the floor throughout descent."""
+    floor_offset = page.evaluate("sim.p.y - sim.pavementHeight(sim.p.x, sim.p.z)")
+    for airborne in [True, False]:
+        page.keyboard.press("f")
+        page.wait_for_function(
+            """([floorOffset, airborne]) => {
+                const {p, suit, pavementHeight} = sim
+                const height = p.y - pavementHeight(p.x, p.z) - floorOffset
+                if (height < -0.015) throw Error('Pavement penetration in meters ' + (-height))
+                return airborne
+                    ? !p.grounded && height > 0.3 && Math.abs(p.vy) < 0.25 && suit.state === 'Hover'
+                    : p.grounded && Math.abs(height) < 0.015 && suit.state === 'Idle'
+            }""",
+            arg=[floor_offset, airborne],
+            polling="raf",
+        )
+    print("Flight toggle lifted, hovered and landed on the sidewalk", flush=True)
+
+
 def check_animation(page: Page, names: list[str]):
     key = page.keyboard.press
     wait = page.wait_for_function
@@ -132,14 +153,29 @@ def check_animation(page: Page, names: list[str]):
     with held(page, "b"):
         wait("sim.suit.state === 'AirBrake'")
         wait("sim.suit.state === 'Hover' && sim.p.speed < 0.1")
-    key("f")
-    wait("sim.suit.state === 'Fire_R' && sim.suit.shotPoint.length() > 0")
+    # Closing a dialog may give keyboard focus back to a HUD button.
+    page.evaluate("document.activeElement?.blur()")
+    key("Enter")
+    wait(
+        """clip => sim.suit.state === clip &&
+            parseInt(document.querySelector('#energy').textContent) < 100""",
+        arg="DualFire" if "DualFire" in names else "Fire_R",
+    )
+    if page.evaluate(
+        "['Launcher_L', 'Launcher_R'].every(joint => sim.suit.model.getObjectByName(joint))"
+    ):
+        wait("sim.suit.state === 'Hover' && sim.launchers.cooldown <= 0")
+        key("j")
+        wait("sim.launchers.cooldown > 0")
     key("m")
     page.select_option("#viewpoint", label="Broad Street sidewalk")
     page.click("#visit")
     wait("sim.p.grounded && sim.suit.state === 'Idle'")
     page.wait_for_timeout(560)
     offsets = [boot_clearance(page)]
+    check_flight_toggle(page)
+    page.wait_for_timeout(560)
+    offsets.append(boot_clearance(page))
     if "HardLand" in names:
         with held(page, "c"):
             wait("sim.suit.state==='Crouch'")
