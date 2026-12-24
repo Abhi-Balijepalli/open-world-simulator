@@ -5,6 +5,7 @@ import { campus, campusSites, landmarkFootprint } from '../src/campus-sites.ts'
 import { needle } from '../src/campus-needle.ts'
 import { museum, arena } from '../src/campus-halls.ts'
 import { monorail } from '../src/campus-transit.ts'
+import { stadium } from '../src/campus-stadium.ts'
 import { court } from '../src/campus-court.ts'
 import { nightLighting } from '../src/campus-kit.ts'
 import { grid } from '../src/world.ts'
@@ -36,6 +37,7 @@ test('landmark elevations, solid geometry and monorail clearance through MoPOP',
   const scene = new T.Scene()
   needle(scene)
   arena(scene)
+  stadium(scene)
   museum(scene)
   const ride = monorail(scene),
     spray = court(scene)

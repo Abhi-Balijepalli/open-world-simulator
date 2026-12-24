@@ -10,6 +10,7 @@ function site(name: string, east: number, south: number, w: number, d: number, h
 export const campus = {
   needle: site('Space Needle', 0, 0, 40, 40, 184.4),
   arena: site('Climate Pledge Arena', -352.5, -178, 156, 176, 36),
+  stadium: site('Memorial Stadium', -41, -256, 175, 144, 43),
   museum: site('Museum of Pop Culture', 81, -109, 76, 116, 28),
   science: site('Pacific Science Center', -162, 124, 192, 147, 31),
   armory: site('Seattle Center Armory', -117, -109, 91, 106, 22),

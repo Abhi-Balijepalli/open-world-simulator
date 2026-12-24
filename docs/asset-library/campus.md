@@ -12,6 +12,7 @@ The architectural links below supplied dimensions and visual references. No thir
 | --- | ---: | ---: | --- |
 | Space Needle | 33,268 | 2,058,612 | Six curved beam assemblies, lifts, louvers, viewing decks, beacon, uplighting |
 | Climate Pledge Arena | 15,438 | 855,560 | Ruled roof quadrants, tripods, atrium photovoltaics, skylight and entry plaza |
+| [Memorial Stadium](stadium.md) | 43,550 | 2,682,408 | Construction-phase terraces, steel canopies, memorial wall and site equipment |
 | Museum of Pop Culture | 21,110 | 659,036 | Six lofted metal surfaces, varied cladding, track passage |
 | Guideway and train | 13,488 | 949,248 | Twin beams, 68 piers, four animated cars |
 | Monorail station | 626 | 48,812 | Elevated platform, canopy and signage |
@@ -24,7 +25,7 @@ The architectural links below supplied dimensions and visual references. No thir
 | Mural Amphitheatre | 312 | 24,336 | Stage and panel backdrop |
 | International Fountain | 17,976 | 489,924 | Terrain-fitted apron, steel dome and 32 jets |
 
-Counts sum each mesh's indexed triangles and its vertex and index buffers, including the text quads. They exclude engine overhead, textures and 4,100 dynamic fountain points. Signage uses generated 1024 × 128 canvases. The museum material repeats a generated 256 × 256 panel texture as a color and bump map. A shared generated 128² single-channel texture adds concrete variation and pool ripples at the Science Center, Armory and arena. Other meshes use vertex colors. Progressive damage and interiors are future work.
+Counts sum each mesh's indexed triangles and its vertex and index buffers, including the text quads. They exclude engine overhead, textures and 4,100 dynamic fountain points. Signage uses generated 1024 × 128 canvases. The museum material repeats a generated 256 × 256 panel texture as a color and bump map. A shared generated 128² single-channel texture adds concrete variation and pool ripples at the Science Center, Armory and arena. The stadium uses one 256² single-channel noise texture. Other meshes use vertex colors. Progressive damage and interiors are future work.
 
 ## Controls and approximation limits
 
