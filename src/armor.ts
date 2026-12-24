@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { weathering } from './armor-finish'
 import { attachEngines } from './pipeline'
 import { Joint, carbon, finishMaterial, glass, light, titanium } from './armor-mesh'
 import { body, helmet, gauntlet, hand, leg, shoulder, wing } from './armor-model'
@@ -12,6 +13,8 @@ type Motion = {
   strafe?: number
   forward?: number
   wet?: boolean
+  rain?: number
+  freefall?: boolean
   pitch?: number
   yaw?: number
   vx?: number
@@ -67,7 +70,7 @@ function instrument(wrist: Joint) {
   }
 }
 
-// Rotors are stowed inside the arm unit until the pilot fires the tool.
+// The emitter retracts inside the arm unit after use.
 function emitter(cuff: Joint, side: string) {
   const mount = new Joint(cuff, 0, -171, 121)
   mount.name = 'Pod' + side
@@ -142,6 +145,7 @@ function jets() {
 const { damp, clamp, smoothstep } = T.MathUtils
 export function armor(camera: T.Camera) {
   const finish = finishMaterial()
+  const surface = weathering(finish)
   const rig = new T.Group()
   const hull = new Joint(rig)
   const torso = body(hull)
@@ -190,6 +194,7 @@ export function armor(camera: T.Camera) {
     openness = 0,
     crouch = 0,
     landing = 0,
+    falling = 0,
     previousVy = 0
   const position = new T.Vector3()
   const step = (
@@ -224,16 +229,23 @@ export function armor(camera: T.Camera) {
     const run = smoothstep(speed, 2.4, 7)
     const strafe = motion?.strafe ?? 0
     const airborne = 1 - ground
-    cruise = damp(cruise, smoothstep(speed, 3, 75) * Math.max(0, forward) * airborne, 6, dt)
+    falling = damp(
+      falling,
+      motion?.freefall && !motion.wet && !motion.grounded && !motion.braking ? 1 : 0,
+      9,
+      dt,
+    )
+    const lift = airborne * (1 - falling)
+    cruise = damp(cruise, smoothstep(speed, 3, 75) * Math.max(0, forward) * lift, 6, dt)
     brake = damp(brake, motion?.braking ? 1 : 0, 10, dt)
     bank = damp(bank, clamp(-turn * 0.23 - strafe * 0.35, -0.84, 0.84) * airborne, 7, dt)
     aim = shot > 0 ? damp(aim, 1, 38, dt) : damp(aim, 0, 5, dt)
     openness = damp(openness, motion?.open && !motion.wet ? 1 : 0, 10, dt)
-    const lean = cruise * (0.93 + boosting * 0.26) - brake * 0.58 + walk * 0.17 * run
+    const lean = cruise * (0.93 + boosting * 0.26) - brake * 0.58 + walk * 0.17 * run + falling * 0.96
     const sink = Math.min(1, landing + crouch) * ground
     const breath = Math.sin(t * 2.13)
     hull.position.y =
-      airborne * breath * 0.022 - walk * (0.04 + 0.024 * Math.cos(2 * gait)) - sink * 0.25
+      airborne * breath * 0.022 - walk * (0.04 + 0.024 * Math.cos(2 * gait)) - sink * 0.225
     rig.rotation.set(pitch * cruise - lean, Math.PI - yaw, bank, 'YXZ')
     torso.rotation.set(
       -sink * 0.33 + breath * 0.011,
@@ -247,6 +259,7 @@ export function armor(camera: T.Camera) {
     )
     visor.rotation.x = openness * 1.42
     visor.position.z = 0.005 - 0.015 * openness
+    surface(motion?.wear ?? 1, !!motion?.wet, motion?.rain, dt)
     finish.emissive.set([0x63eaff, 0xff9146, 0x77b0ff][tool])
     if (first) drawInstrument(tool, charge)
     hands.position.set(0, breath * 0.006 + walk * Math.sin(gait * 2) * 0.012, shot * 0.024)
@@ -276,11 +289,11 @@ export function armor(camera: T.Camera) {
         -s * (0.415 + cruise * 0.46 + brake * 0.48 + bank * s * 0.25),
       )
       gimbal.rotation.set(-0.13 - cruise * 0.24, 0, -fin.rotation.z + s * 0.12, 'ZXY')
-      spool(airborne * (0.42 + 0.58 * boosting), t)
+      spool(lift * (0.42 + 0.58 * boosting), t)
       arm.rotation.set(
         -0.14 + drift - recoil * (-1.39 - lean + pitch) + cruise * 0.08 - stride * (0.4 + run * 0.22),
         s * (0.08 + 0.31 * cruise),
-        s * (0.16 + airborne * 0.18 + drift + brake * 0.56 + cruise * 0.09),
+        s * (0.16 + airborne * 0.18 + drift + brake * 0.56 + cruise * 0.09 + falling * 0.78),
       )
       elbow.rotation.x = 0.19 + drift + walk * (0.27 + run * 0.4)
       pod.position.z = 0.065 + recoil * 0.06
@@ -299,11 +312,17 @@ export function armor(camera: T.Camera) {
         -0.16 -
         airborne * (0.18 + s * 0.095 - drift) -
         sink * 1.36 -
-        swing * (0.61 + run * 0.6) +
+        swing * (0.61 + run * 0.6) -
+        falling * 0.61 +
         cruise * 0.21
       ankle.rotation.x =
         ground * (-hip.rotation.x - knee.rotation.x) + airborne * (0.078 + 0.16 * cruise)
-      sleeve.position.set(s * (s > 0 ? 0.387 : 0.338), s > 0 ? -0.406 : -0.378, s > 0 ? -0.59 : -0.607)
+      const reach = camera instanceof T.PerspectiveCamera ? clamp(camera.aspect / 1.42, 0.61, 1) : 1
+      sleeve.position.set(
+        s * (s > 0 ? 0.387 : 0.338) * reach,
+        s > 0 ? -0.406 : -0.378,
+        s > 0 ? -0.59 : -0.607,
+      )
       sleeve.rotation.set(
         Math.PI / 2 + 0.107 + (s > 0 ? 0.12 * shot : 0),
         s * 0.295,
@@ -322,7 +341,7 @@ export function armor(camera: T.Camera) {
         })
       }
     }
-    exhaust.burn(t, airborne * (motion?.wet ? 0.48 : 1), boosting)
+    exhaust.burn(t, lift * (motion?.wet ? 0.48 : 1), boosting)
   }
   return Object.assign(step, { model: rig })
 }
