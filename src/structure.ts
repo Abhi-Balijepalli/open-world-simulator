@@ -1,10 +1,10 @@
-import { clamp, inside, type Block, type Point } from './world.ts'
+import { clamp, inside, sole, type Player, type Block, type Point } from './world.ts'
 
 type Position = Point & { y: number }
 type Outline = Block & { ring: Point[]; base: number; hp: number }
 type Contact = { t: number; nx: number; ny: number; nz: number; index: number }
 export type Strike = Position & { joules: number }
-export const footHeight = 1.02
+export const footHeight = sole
 export const radius = 0.34
 
 // Sweep an upright cylinder through the complete step. Test roof, segment interiors
@@ -96,7 +96,7 @@ export function collisionGrid(buildings: Outline[]) {
       cells.get(id)!.push(i)
     }),
   )
-  return (from: Position, to: Position, r = radius, feet = footHeight) => {
+  return (from: Position, to: Position, r = radius, feet = footHeight, ignore = -1) => {
     const hit: Contact = { t: 1, nx: 0, ny: 0, nz: 0, index: -1 }
     query++
     visit(
@@ -108,7 +108,7 @@ export function collisionGrid(buildings: Outline[]) {
         const cell = cells.get(id)
         if (!cell) return
         for (const i of cell) {
-          if (seen[i] === query || !buildings[i].hp) continue
+          if (i === ignore || seen[i] === query || !buildings[i].hp) continue
           seen[i] = query
           sweep(buildings[i], i, from, to, r, feet, hit)
         }
@@ -187,4 +187,110 @@ export function structureKey(b: Outline) {
     Math.round(b.base * 100),
     hash,
   ].join('/')
+}
+
+// Remove only the velocity through the wall. Sweep the leftover displacement
+// along the tangent once more so sliding into a second wall cannot tunnel.
+export function moveAgainstBuildings(
+  p: Player,
+  previous: Position,
+  sweep: ReturnType<typeof collisionGrid>,
+  impact: (index: number, hit: Strike) => string,
+) {
+  let start = previous
+  let result: string | undefined
+  for (let step = 0; step < 3; step++) {
+    const { t, index, nx, ny, nz } = sweep(start, p)
+    if (index < 0) break
+    const x = start.x + (p.x - start.x) * t
+    const y = start.y + (p.y - start.y) * t
+    const z = start.z + (p.z - start.z) * t
+    const normalSpeed = Math.min(0, nx * p.vx + ny * p.vy + nz * p.vz)
+    // A 210 kg equipped pilot transfers part of normal kinetic energy to the
+    // load path. Glancing motion remains with the moving suit.
+    const joules = 0.5 * 210 * normalSpeed ** 2 * 0.68
+    if (joules > 125000 && !result) {
+      result = impact(index, {
+        x: x - radius * nx,
+        y: y - ny * footHeight,
+        z: z - radius * nz,
+        joules,
+      })
+    }
+    p.vx -= nx * normalSpeed
+    p.vy -= ny * normalSpeed
+    p.vz -= nz * normalSpeed
+    p.speed = Math.hypot(p.vx, p.vy, p.vz)
+    if (ny) {
+      p.y = y
+      p.vy = 0
+      p.grounded = true
+    }
+    const remaining = (p.x - x) * nx + (p.y - y) * ny + (p.z - z) * nz
+    p.x -= remaining * nx
+    p.y -= remaining * ny
+    p.z -= remaining * nz
+    if (t === 1) break
+    if (step === 2) {
+      p.x = x
+      p.y = y
+      p.z = z
+    }
+    start = { x, y, z }
+  }
+  return result
+}
+
+// Keep all unmatched keys across geometry revisions. A changed height or
+// footprint starts intact and can never inherit a neighboring building's hits.
+export function damageJournal(open: () => Pick<Storage, 'getItem' | 'setItem'>) {
+  const key = 'emerald.fractures.v1'
+  const events = new Map<string, Strike[]>()
+  let store: ReturnType<typeof open> | undefined
+  let warning = ''
+  try {
+    const storage = open()
+    const raw = storage.getItem(key)
+    if (raw !== null) {
+      const data = JSON.parse(raw)
+      if (!Array.isArray(data)) throw Error()
+      for (const [id, hits] of data) {
+        if (
+          typeof id !== 'string' ||
+          !Array.isArray(hits) ||
+          hits.length === 0 ||
+          !hits.every(
+            (h) =>
+              h &&
+              Number.isFinite(h.x) &&
+              Number.isFinite(h.y) &&
+              Number.isFinite(h.z) &&
+              Number.isFinite(h.joules) &&
+              h.joules > 0,
+          )
+        )
+          throw Error()
+        events.set(id, hits)
+      }
+    }
+    store = storage
+  } catch {
+    events.clear()
+    warning = 'Damage storage unavailable • Changes last this session'
+  }
+  return {
+    events,
+    flush() {
+      try {
+        store?.setItem(key, JSON.stringify([...events]))
+      } catch {
+        warning = 'Damage could not be saved • Previous save retained'
+      }
+    },
+    warning() {
+      const message = warning
+      warning = ''
+      return message
+    },
+  }
 }

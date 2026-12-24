@@ -117,3 +117,70 @@ test('a hit reveals a recessed core and leaves an intact roof, then floors fall 
   assert.ok(rest.settled && Math.abs(rest.height - height()) < 0.00001 && rest.height > 0)
   assert.deepEqual(deform(10), rest)
 })
+
+import { emitter, integrate } from '../src/particles.ts'
+
+test('a wrapped fragment pool reuses objects, limits kinetic energy and sweeps large debris', () => {
+  const { emit, pool } = emitter(30)
+  emit('dust', 0, 100, 0, 23, 3)
+  const first = pool[0]
+  emit('steel', 50, 100, 50, 60, 65, 88000, 7)
+  assert.equal(pool.length, 30)
+  assert.equal(pool[0], first)
+  assert.equal(pool[0].source, 7)
+  const energy = pool.reduce(
+    (sum, q) => sum + 0.5 * q.mass * (q.vx * q.vx + q.vy * q.vy + q.vz * q.vz),
+    0,
+  )
+  assert.ok(Math.abs(energy - 88000) < 0.00001)
+  let swept = 0
+  for (const q of pool)
+    integrate(q, 1 / 120, (piece, from) => {
+      assert.equal(from.y, 100)
+      assert.notEqual(from.x, piece.x)
+      swept++
+    })
+  assert.ok(swept > 0 && swept < 30)
+})
+
+import { moveAgainstBuildings, damageJournal } from '../src/structure.ts'
+import { spawn } from '../src/world.ts'
+test('glancing blows preserve tangential momentum and only high normal speeds fracture walls', () => {
+  const sweep = collisionGrid([rectangle()])
+  let hits = 0
+  const p = { ...spawn(), ...point(61), vx: 13, vy: 0, vz: 200 }
+  const impact = (i, h) => {
+    hits++
+    assert.equal(i, 0)
+    assert.ok(h.joules > 700000)
+    return 'hit'
+  }
+  moveAgainstBuildings(p, point(59, 25, -2), sweep, impact)
+  assert.equal(hits, 0)
+  assert.ok(Math.abs(p.x - (60 - radius)) < 1e-6 && p.z === 0 && p.vz === 200 && p.vx === 0)
+  Object.assign(p, point(75), { vx: 110, vz: 0 })
+  assert.equal(moveAgainstBuildings(p, point(50), sweep, impact), 'hit')
+  assert.equal(hits, 1)
+  assert.ok(Math.abs(p.x - (60 - radius)) < 1e-6)
+  Object.assign(p, point(64, 30), { vy: -12 })
+  moveAgainstBuildings(p, point(64, 40), sweep, impact)
+  assert.equal(p.grounded, true)
+  assert.equal(p.y, 32 + footHeight)
+  assert.equal(p.vy, 0)
+})
+test('damage saves round-trip and a malformed snapshot is preserved, with a one-shot warning', () => {
+  let value = null
+  const open = () => ({ getItem: () => value, setItem: (_, next) => (value = next) })
+  const save = damageJournal(open)
+  const hit = { ...point(60), joules: 450000 }
+  save.events.set('feature', [hit])
+  save.flush()
+  assert.deepEqual(damageJournal(open).events.get('feature'), [hit])
+  value = '[["feature",[{}]]]'
+  const invalid = damageJournal(open)
+  invalid.flush()
+  assert.equal(invalid.events.size, 0)
+  assert.equal(value, '[["feature",[{}]]]')
+  assert.ok(invalid.warning())
+  assert.equal(invalid.warning(), '')
+})

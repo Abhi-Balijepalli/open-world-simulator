@@ -1,65 +1,168 @@
 import * as T from 'three'
-import { ground, inside, type Player } from './world'
+import { inside, land, random, terrainHeight, type Player } from './world'
 import { intersection, type Building } from './buildings'
 import { particles } from './effects'
+import {
+  collisionGrid,
+  damageJournal,
+  footHeight,
+  integrity,
+  moveAgainstBuildings,
+  structureKey,
+  type Strike,
+} from './structure'
+import { crush, fractureRadius, shellGeometry } from './fracture'
+import type { SecondaryContact } from './particles'
 
 export function damage(scene: T.Scene, buildings: Building[], sun: T.DirectionalLight) {
   const fx = particles(scene)
+  const journal = damageJournal(() => localStorage)
+  // A crushed building no longer takes shots, but its rubble still supports a pilot.
+  const colliders = buildings.map((b) => ({ ...b }))
+  const sweep = collisionGrid(colliders)
   const boxes = buildings.map(
     (b) =>
       new T.Box3(
-        new T.Vector3(b.x - b.w / 2, ground, b.z - b.d / 2),
-        new T.Vector3(b.x + b.w / 2, ground + b.h, b.z + b.d / 2),
+        new T.Vector3(b.x - b.w / 2, b.base - 5, b.z - b.d / 2),
+        new T.Vector3(b.x + b.w / 2, b.base + b.h, b.z + b.d / 2),
       ),
   )
   const ray = new T.Ray(),
     hit = new T.Vector3(),
     contact = new T.Vector3()
-  const chunks = new T.InstancedMesh(new T.BoxGeometry(), new T.MeshLambertMaterial(), 384)
-  chunks.frustumCulled = false
-  chunks.count = 0
-  scene.add(chunks)
-  const pieces: { mesh: T.Object3D; v: T.Vector3; spin: number; sleep: boolean }[] = []
-  let cursor = 0
-  function collapse(i: number) {
+  const interior = new T.MeshLambertMaterial({
+    color: 0x91847a,
+    vertexColors: true,
+    side: T.DoubleSide,
+  })
+  const shells = new Map<number, T.Mesh>()
+  const falling = new Map<number, { age: number; band: number; deform: ReturnType<typeof crush> }>()
+  const rand = random(917)
+  const keys = buildings.map(structureKey)
+  let player: Player | undefined
+
+  function removeShell(i: number) {
+    const old = shells.get(i)
+    if (!old) return
+    scene.remove(old)
+    old.geometry.dispose()
+    shells.delete(i)
+  }
+  function fracture(i: number, hits: Strike[], restore = false) {
     const b = buildings[i]
+    b.hp = 3 * integrity(b, hits)
+    removeShell(i)
+    b.paint(0)
+    const g = shellGeometry(b, hits)
+    const mesh = new T.Mesh(g, [b.wall, b.roof, interior])
+    mesh.name = 'Fractured exterior'
+    mesh.castShadow = mesh.receiveShadow = true
+    shells.set(i, mesh)
+    scene.add(mesh)
+    if (b.hp === 0) {
+      const deform = crush(b, g)
+      if (restore) colliders[i].h = deform(Infinity).height
+      else falling.set(i, { age: 0, band: 0, deform })
+    }
     sun.shadow.needsUpdate = true
-    for (let j = 0; j < 4; j++)
-      for (let k = 0; k < 4; k++)
-        for (let l = 0; l < 4; l++) {
-          const mesh = new T.Object3D()
-          mesh.scale.set(b.w / 4, b.h / 4, b.d / 4)
-          mesh.position.set(
-            b.x + ((j - 1.5) * b.w) / 4,
-            ground + ((k + 0.5) * b.h) / 4,
-            b.z + ((l - 1.5) * b.d) / 4,
-          )
-          const v = mesh.position
-            .clone()
-            .sub(contact)
-            .normalize()
-            .multiplyScalar(4 + Math.random() * 14)
-          v.y += Math.random() * 6
-          pieces[cursor] = { mesh, v, spin: Math.random() - 0.5, sleep: false }
-          chunks.setColorAt(cursor, new T.Color(0x807876).multiplyScalar(0.65 + Math.random() * 0.65))
-          cursor = (cursor + 1) % 384
-        }
-    chunks.instanceColor!.needsUpdate = true
   }
-  function impact(i: number, hits: number) {
+  keys.forEach((id, i) => {
+    const events = journal.events.get(id)
+    if (events) fracture(i, events, true)
+  })
+
+  function impact(i: number, h: Strike) {
     const b = buildings[i]
-    const { x, y, z } = contact
-    b.hp = Math.max(0, b.hp - hits)
-    fx.emit('glass', x, y, z, 110, 34)
-    fx.emit('concrete', x, y, z, 62, 25)
-    fx.emit('spark', x, y, z, 48, 42)
-    fx.emit('dust', x, y, z, 74, 11)
-    b.paint(b.hp)
-    if (!b.hp) collapse(i)
-    return b.hp ? 'Structure • ' + Math.round((100 * b.hp) / 3) + '% intact' : 'Structure destroyed'
+    if (!b.hp) return 'Rubble'
+    const hits = journal.events.get(keys[i]) ?? []
+    hits.push(h)
+    journal.events.set(keys[i], hits)
+    journal.flush()
+    fracture(i, hits)
+    const { x, y, z, joules } = h
+    const size = fractureRadius(joules)
+    const count = Math.ceil(size * 15)
+    // Reserve 42% of impact work for ejected material, the rest for fracture,
+    // deformation and heat. The emitter scales actual fragment speeds to fit.
+    fx.emit('glass', x, y, z, count * 2, 38, joules * 0.09, i)
+    fx.emit('concrete', x, y, z, count, 28, joules * 0.24, i)
+    fx.emit('steel', x, y, z, Math.ceil(size), 20, joules * 0.07, i)
+    fx.emit('spark', x, y, z, count, 48, joules * 0.01, i)
+    fx.emit('dust', x, y, z, count, 13, joules * 0.005, i)
+    fx.emit('smoke', x, y, z, Math.ceil(size * 2), 6, joules * 0.005, i)
+    return b.hp
+      ? 'Structure • ' + Math.round((100 * b.hp) / 3) + '% intact'
+      : 'Support failure • Collapse'
   }
+
+  // Queue secondary strikes so integrating the particle pool never mutates
+  // a slot that is currently being simulated. Keep only the largest per facade.
+  const secondary = new Map<number, Strike>()
+  const debrisContact: SecondaryContact = (q, from) => {
+    const extent = q.size * 0.28
+    const { t, index, nx, ny, nz } = sweep(from, q, extent, extent, q.source)
+    if (index < 0) return
+    const v = q.vx * nx + q.vy * ny + q.vz * nz
+    if (v >= 0) return
+    q.x = from.x + (q.x - from.x) * t
+    q.y = from.y + (q.y - from.y) * t
+    q.z = from.z + (q.z - from.z) * t
+    const joules = 0.5 * q.mass * v * v * 0.55
+    if (joules > Math.max(94000, secondary.get(index)?.joules ?? 0) && buildings[index].hp) {
+      secondary.set(index, { x: q.x, y: q.y, z: q.z, joules })
+    }
+    q.vx = (q.vx - 1.24 * nx * v) * 0.78
+    q.vy = (q.vy - 1.24 * ny * v) * 0.78
+    q.vz = (q.vz - 1.24 * nz * v) * 0.78
+    q.spin *= -0.58
+    if (ny > 0 && q.vy < 1) q.sleep = true
+  }
+
+  function settle(dt: number) {
+    for (const [i, state] of falling) {
+      const b = buildings[i],
+        c = colliders[i]
+      state.age += dt
+      const { height, settled } = state.deform(state.age)
+      if (
+        player?.grounded &&
+        Math.abs(player.y - b.base - c.h - footHeight) < 0.001 &&
+        inside(c.ring, player)
+      ) {
+        player.y = Math.max(terrainHeight(player.x, player.z), b.base + height) + footHeight
+      }
+      c.h = height
+      // Successive floors meet the compacted pile. Eject chips and blow dust
+      // out from the footprint edge rather than the center of the bounding box.
+      const band = Math.floor((b.h - height) / 4)
+      if (band > state.band || settled) {
+        state.band = band
+        sun.shadow.needsUpdate = true
+        const count = settled ? 14 : 5
+        for (let j = 0; j < count; j++) {
+          const n = Math.floor(rand() * b.ring.length),
+            p = b.ring[n],
+            q = b.ring[(n + 1) % b.ring.length]
+          const w = rand(),
+            x = p.x + (q.x - p.x) * w,
+            z = p.z + (q.z - p.z) * w
+          const y = Math.max(terrainHeight(x, z), b.base) + Math.min(6, (b.h - height) * 0.19) + 1
+          const work = 0.5 * 3500 * (9.81 * state.age) ** 2
+          fx.emit('dust', x, y, z, 6, 11, work * 0.01, i)
+          fx.emit('concrete', x, y, z, 3, 12, work * 0.08, i)
+          if (!settled) fx.emit('glass', x, b.base + height, z, 5, 16, work * 0.02, i)
+        }
+      }
+      if (settled) {
+        shells.get(i)!.geometry.computeBoundingSphere()
+        falling.delete(i)
+      }
+    }
+  }
+
   return {
     splash: fx.splash,
+    saveWarning: journal.warning,
     use(camera: T.Camera, tool: number) {
       ray.origin.copy(camera.position)
       camera.getWorldDirection(ray.direction)
@@ -81,59 +184,54 @@ export function damage(scene: T.Scene, buildings: Building[], sun: T.Directional
       }
       if (index < 0) return 'No structure in range'
       if (tool === 2)
-        return Math.round(nearest) + ' m  •  ' + Math.round((buildings[index].hp / 3) * 100) + '% intact'
-      return impact(index, tool === 1 ? 3 : 1)
+        return (
+          Math.round(nearest) + ' m  •  ' + Math.round((buildings[index].hp / 3) * 100) + '% intact'
+        )
+      return impact(index, {
+        x: contact.x,
+        y: contact.y,
+        z: contact.z,
+        joules: tool === 1 ? 2200000 : 450000,
+      })
     },
     collide(p: Player, previous: T.Vector3) {
-      hit.set(p.x, p.y, p.z)
-      for (let i = 0; i < boxes.length; i++) {
-        if (!buildings[i].hp || !boxes[i].containsPoint(hit) || !inside(buildings[i].ring, hit)) continue
-        if (p.speed > 200) {
-          contact.copy(hit)
-          return impact(i, 3)
+      player = p
+      return moveAgainstBuildings(p, previous, sweep, impact)
+    },
+    cameraDistance(eye: T.Vector3, desired: T.Vector3) {
+      const length = eye.distanceTo(desired)
+      const hit = sweep(eye, desired, 0.17, 0.17)
+      let distance = hit.t * length
+      for (let d = 0.25; d <= distance + 0.25; d += 0.25) {
+        const u = Math.min(d, distance) / (length || 1)
+        const x = eye.x + u * (desired.x - eye.x),
+          z = eye.z + u * (desired.z - eye.z)
+        if (land(x, z) && eye.y + u * (desired.y - eye.y) < terrainHeight(x, z) + 0.16) {
+          distance = Math.max(0, d - 0.25)
+          break
         }
-        if (previous.y >= boxes[i].max.y) p.y = boxes[i].max.y + 0.1
-        else {
-          p.x = previous.x
-          p.z = previous.z
-        }
-        p.speed = 0
-        break
       }
+      return distance
     },
     tick(dt: number, camera: T.Camera) {
-      chunks.count = pieces.length
-      pieces.forEach((q, i) => {
-        if (q.sleep) return
-        const { mesh, v } = q
-        v.y -= 9.81 * dt
-        mesh.position.addScaledVector(v, dt)
-        mesh.rotation.x += dt * q.spin
-        mesh.rotation.z += dt * q.spin * 0.76
-        const floor = ground + mesh.scale.y * 0.32
-        if (mesh.position.y < floor && v.y < 0) {
-          mesh.position.y = floor
-          if (v.y < -7) fx.emit('dust', mesh.position.x, floor, mesh.position.z, 7, 10)
-          v.y *= -0.16
-          v.x *= 0.58
-          v.z *= 0.58
-          if (v.y < 1) q.sleep = true
-        }
-        mesh.updateMatrix()
-        chunks.setMatrixAt(i, mesh.matrix)
-      })
-      chunks.instanceMatrix.needsUpdate = true
-      fx.tick(dt, camera)
+      settle(dt)
+      fx.tick(dt, camera, debrisContact)
+      for (const [index, event] of secondary) impact(index, event)
+      secondary.clear()
     },
     reset() {
-      buildings.forEach((b, i) => {
-        if (b.hp === 3) return
-        b.hp = 3
-        b.paint(3)
-        sun.shadow.needsUpdate = true
-      })
+      for (const i of shells.keys()) {
+        buildings[i].hp = 3
+        buildings[i].paint(3)
+        colliders[i].h = buildings[i].h
+        removeShell(i)
+        journal.events.delete(keys[i])
+      }
+      journal.flush()
+      sun.shadow.needsUpdate = true
+      falling.clear()
+      secondary.clear()
       fx.clear()
-      pieces.length = cursor = 0
     },
   }
 }

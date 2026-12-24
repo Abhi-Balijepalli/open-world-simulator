@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { emitter, integrate } from './particles'
+import { emitter, integrate, type SecondaryContact } from './particles'
 import { clamp, type Player } from './world'
 
 export function particles(scene: T.Scene) {
@@ -21,6 +21,8 @@ export function particles(scene: T.Scene) {
     1800,
   )
   const colors = {
+    steel: 0x737577,
+    smoke: 0x534f4d,
     glass: 0xb1efff,
     concrete: 0x978677,
     dust: 0xdac3a8,
@@ -32,10 +34,10 @@ export function particles(scene: T.Scene) {
   solid.frustumCulled = mist.frustumCulled = false
   scene.add(solid, mist)
   let remainder = 0
-  function tick(dt: number, camera: T.Camera) {
+  function tick(dt: number, camera: T.Camera, contact?: SecondaryContact) {
     remainder += dt
     while (remainder >= 1 / 120) {
-      for (const q of pool) if (q.age < q.life) integrate(q, 1 / 120)
+      for (const q of pool) if (q.age < q.life) integrate(q, 1 / 120, contact)
       remainder -= 1 / 120
     }
     solid.count = mist.count = 0
@@ -58,8 +60,8 @@ export function particles(scene: T.Scene) {
       if (m.instanceColor) m.instanceColor.needsUpdate = true
     }
   }
-  function splash(p: Player) {
-    const force = clamp(p.speed * 0.22, 5, 44)
+  function splash(p: Player, speed = p.speed) {
+    const force = clamp(Math.abs(speed) * 0.22, 5, 44)
     emit('spray', p.x, 0.1, p.z, Math.round(force * 9), force)
     emit('bubble', p.x, -2, p.z, 90, force * 0.22)
   }
