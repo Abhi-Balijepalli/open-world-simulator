@@ -36,6 +36,7 @@ export function pilotProbe(renderer: T.WebGLRenderer, scene: T.Scene) {
         gl_FragColor=vec4(color,1.);
       }`,
   })
+  const campus: T.Mesh[] = []
   scene.updateMatrixWorld()
   scene.traverse((o) => {
     if (
@@ -44,7 +45,24 @@ export function pilotProbe(renderer: T.WebGLRenderer, scene: T.Scene) {
       !(o.userData.district || o.userData.campusSolid)
     )
       return
-    const mesh = new T.Mesh(o.geometry, backdrop)
+    // The 128 px cube faces cannot resolve distant window trim. The
+    // facade batches put wall and roof faces first. Share their buffers,
+    // but never change the main camera's draw range or material groups.
+    let geometry = o.geometry
+    if (o.userData.district) {
+      const source: T.BufferGeometry = o.geometry
+      const trim = source.groups.find((group) => (group.materialIndex ?? 0) >= 5)
+      if (trim) {
+        geometry = new T.BufferGeometry()
+        geometry.setAttribute('position', source.getAttribute('position'))
+        geometry.setAttribute('normal', source.getAttribute('normal'))
+        geometry.setIndex(source.index)
+        geometry.setDrawRange(0, trim.start)
+        geometry.boundingSphere = source.boundingSphere
+      }
+    }
+    const mesh = new T.Mesh(geometry, backdrop)
+    if (o.userData.campusSolid) campus.push(mesh)
     mesh.matrixAutoUpdate = false
     mesh.matrix.copy(o.matrixWorld)
     env.add(mesh)
@@ -82,6 +100,10 @@ export function pilotProbe(renderer: T.WebGLRenderer, scene: T.Scene) {
       (t - last < 0.28 || distance < (at.y - floor < 13 ? 3 : 19) ** 2)
     )
       return
+    for (const mesh of campus) {
+      const a = mesh.matrix.elements
+      mesh.visible = (a[12] - at.x) ** 2 + (a[14] - at.z) ** 2 < 540 ** 2
+    }
     probe.position.copy(at)
     sky.position.copy(at)
     ground.position.set(at.x, Math.min(at.y - 0.4, floor), at.z)
