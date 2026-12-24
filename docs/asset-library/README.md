@@ -1,10 +1,45 @@
 # Seattle Center asset inventory
 
-The [manifest](manifest.json) covers source files bundled from `assets/`, the six playable JSON layers in `data/`, both fallback font formats and the optional SQLite worker binary. Byte counts are per source file. The network transfer depends on compression, font support, caching and which optional features the player opens. The GLB count is for one shared model, before instancing. Null counts and dimensions mean the field does not apply.
+See the [vertical slice guide](../vertical-slice.md) for gameplay and the [performance report](../performance/README.md) for browser measurements. The [manifest](manifest.json) records 24 public source files totaling 22,969,209 bytes at the 2026-12-24 check. Transfer size varies with bundling, compression, caching, font support and optional features.
+
+| Source group | Files | Contents |
+| --- | ---: | --- |
+| Environment and surface detail | 7 | Poly Haven sunset HDR, turf color and five asphalt and concrete maps |
+| Aerial imagery and vegetation | 4 | Three NAIP orthophotos and a derived tree crown dataset |
+| Geographic layers | 6 | Streets, paths, buildings, roof estimates, terrain and water |
+| Fonts and optional map reader | 7 | Space Grotesk and Barlow Condensed in WOFF and WOFF2, plus the SQLite WebAssembly module |
+
+## Private DeltaPilot character
+
+The project ships the loader and controls. The owner supplies the character separately. Link the artist's export at `.tools/local-suits/DeltaPilot.glb` for automatic loading on a loopback Vite server. The [development route](../../vite.config.mjs) checks the loopback address and same-origin fetch metadata. The [loader](../../src/localSuit.ts) also accepts a self-contained GLB from Settings for the current page session. A static build starts without an avatar. The map and flight controls still work.
+
+The embedded notice in the supplied export identifies a CC BY-NC 4.0 adaptation and points to `NOTICE.txt` for creators and modifications. Keep the model, associated notices, textures, extracted geometry and renders private. The character stays outside the public manifest and production assets. The in-game Credits page displays the embedded notice after a successful load.
+
+| Inspection on 2026-12-24 | Findings |
+| --- | --- |
+| Source geometry | 33,377,884 bytes, 25 meshes, 158,165 triangles from the primitive accessors, one skin and 12 materials. Four embedded PNG textures measure 4096 × 4096 each. |
+| Rig | 38 joints, including ten individual finger bones and two shoulder launchers. The [helmet view](../../src/steelHands.ts) retains the skinned forearms and fingers and uses the two palm markers for beam origins. |
+| Motion | 19 named clips cover ground movement, takeoff, hover, flight, boost, braking, impacts, recovery, landings, left and right firing and `DualFire`. The [mixer](../../src/suitMotion.ts) requires `Idle`, `Hover` and `Fly`. The preview menu reads all available clip names. |
+| Runtime limits | The game uses a single source model detail level and a shared pilot collision shape. The animated limbs have no separate physics bodies. First-person finger flex and spread are procedural around the supplied pivots. |
+| Validation | The local glTF checker reported zero errors and 26 warnings. One concerns generated tangents and 25 concern skinned meshes under parents. Recheck directional lighting, joint clearances and boot contact after each export. |
+
+Use the [local export and Blender tools](../../tools/asset-pipeline/README.md) for inspection and [private browser QA](../../tests/local_suit.py) for the integration check. The Blender nozzle is a standalone test fixture. Its generated models, previews and compressed maps stay in ignored working storage.
+
+## City assets generated at runtime
+
+The project's original modeling code uses [Apache 2.0](../../LICENSE). The geographic data and third-party materials retain their own terms. The city generators share materials, geometry and instance buffers. Their visible counts vary with camera position, detail settings, map input and damage. The linked studies describe individual development passes.
+
+| Content | Sources and limits |
+| --- | --- |
+| Needle and Seattle Center | [Campus models](campus.md), [Memorial Stadium construction](stadium.md), [Needle survey extraction](../../tools/geography/needle.py) and [static collision coverage](landmark-collision.md). The crown, frame, pavilion and visitor terrace have changed since the original campus counts. |
+| Downtown and nearby blocks | [Ten downtown towers](skyline.md), [Belltown profiles](belltown.md), [KOMO Plaza](plaza.md) and [roof fixtures](roofscape.md). Architectural photos informed the original geometry. Upper profiles and equipment placement include estimates. [Raised equipment tests](../../tests/roof-contact.test.mjs) cover newer collision support. |
+| Waterfront | [Pier 57, Pier 58 and Great Wheel](waterfront.md). The 42 cabins move independently of the static support collision mesh. |
+| Streets and people | [Pavement and street furniture](streets.md), [outlying roads](distant-streets.md), [updated sedan and utility models](commuter-cars.md) and [pedestrian variation](pedestrians.md). Street widths, lane markings, signals and walking routes include assumptions. |
+| Vegetation and terrain | [Crown estimates, foliage and distance levels](../vegetation/README.md) and [terrain detail](../performance/terrain.md). Plant species and individual tree positions are estimates. |
 
 ## Update and check
 
-Use Node 24 and `npm ci`. The tools use local files only. Register new files in the manifest with their source, rights, status, collision and detail information. Check each source before using `--write` to refresh file sizes, SHA-256, GLB triangle counts and image dimensions. For new Poly Haven files copy the provider's MD5 from its file metadata into `providerMD5`. The checker verifies these separately from the generated digests. The notices tool copies notices from lockfile-matched dependencies, including the fonts and the decoder embedded in Three.js.
+Use Node 24 and `npm ci`. Register a public file with its source, creator, rights, status, collision and detail information before refreshing measurements. For Poly Haven files record the provider's MD5 from the source metadata. The checker compares that value separately from the generated SHA-256 digest. Run the write commands only when updating the corresponding records.
 
 ```sh
 node tools/validation/assets.mjs --write
@@ -14,19 +49,7 @@ node tools/validation/assets.mjs --dist
 node tools/validation/notices.mjs
 ```
 
-Without options both tools check the repository without writing. The optional `--dist` check compares the production set of separate binary files and notices with the inventory. Vite bundles the JSON layers into scripts, so their hashes are checked at source. The checker supports the baseline and progressive JPEGs, RGBE sky and single-PNG indexed triangle GLB used in this release. Review the parser when introducing another format.
-
-## Models generated in the browser
-
-Original procedural code and art use [Apache 2.0](../../LICENSE). The model budgets belong in the linked inventories because they share meshes, instances, textures and code. Generated objects have no separate transfer size. Their counts vary with culling, geographic input and damage.
-
-| Content | Inventory and limitations |
-| --- | --- |
-| Campus architecture, fountain and monorail | [Geometry counts, references and texture sizes](campus.md) |
-| Downtown tower profiles | [Setbacks, upper bounds and collision limits](skyline.md) |
-| Road surfaces, signals, cars and walkers | [Street details, texture sources, traffic and walking paths](streets.md) |
-| Leaf atlas, trees, understory and grates | [Per-level triangles, draw distances and estimation limits](../vegetation/README.md) |
-| Mechanical assets | [Runtime nozzle and external editable caches](../../tools/asset-pipeline/README.md) |
+Without options both tools check local files without writing. The asset checker reads JPEG and RGBE dimensions. A null count or resolution indicates an inapplicable field. The `--dist` check compares separately emitted binary files and notices against the inventory. Vite bundles JSON into scripts, so the checker verifies JSON hashes at source. The notices tool uses lockfile-matched dependencies, including the fonts and the decoder embedded in Three.js.
 
 ## Distribution review on 2026-12-24
 
