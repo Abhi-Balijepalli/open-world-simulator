@@ -11,6 +11,7 @@ const unitCylinder = new T.CylinderGeometry(0.5, 0.5, 1, 10)
 const unitBall = new T.SphereGeometry(0.5, 9, 7)
 const timer = { value: 0 }
 const material = new T.MeshStandardMaterial({ vertexColors: true })
+material.userData.streetKit = timer
 material.onBeforeCompile = (shader) => {
   shader.uniforms.clockSeconds = timer
   shader.uniforms.twilight = skyUniforms.darkness
