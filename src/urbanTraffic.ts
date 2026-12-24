@@ -31,6 +31,7 @@ import {
   wheelbase,
 } from './urbanVehicles'
 import { companion, dress, profile, wardrobe, denim } from './urbanWalkers'
+import { passingOffset } from './urbanPassing'
 
 const tire = 0x17191d
 // Tapered cloth profiles keep cuffs, hems and backpack straps distinct
@@ -382,6 +383,7 @@ export function cityTraffic(scene: T.Scene, roads: Road[], walks: Road[], emit?:
   const walkers = pedestrians.map(({ road, side, ...person }) => ({
     ...person,
     lane: walkingLane(road, side),
+    offset: 0,
   }))
   const capacity = routes.reduce((n, r) => n + r.cars.length, 0)
   wheels.mount(scene, 4 * capacity)
@@ -430,8 +432,12 @@ export function cityTraffic(scene: T.Scene, roads: Road[], walks: Road[], emit?:
     return item.chassis
   }
   const sweep = cameraSweep()
+  const chaseEye = new T.Vector3()
+  let probeTime: number | undefined
   probe = (eye, desired, elapsed = lastTime ?? 0) => {
     advanceTraffic(elapsed)
+    chaseEye.copy(eye)
+    probeTime = elapsed
     sweep.begin(eye, desired)
     for (const item of stationary) {
       const a = item.chassis.elements
@@ -509,6 +515,8 @@ export function cityTraffic(scene: T.Scene, roads: Road[], walks: Road[], emit?:
       if (car.braking) brakes.move(m)
       shadow.setMatrixAt(shadow.count++, shadowPose(m))
     }
+    // First-person and scenic views bypass the chase probe.
+    const eye = probeTime === t ? chaseEye : camera.position
     for (const person of walkers) {
       const { delay, index, speed, height } = person
       const distance = delay + speed * t
@@ -517,7 +525,13 @@ export function cityTraffic(scene: T.Scene, roads: Road[], walks: Road[], emit?:
       const [torso, arms] = visitors[index]
       const [thighs, calves, shoes] = legs[index % legs.length]
       const { fit } = wardrobe[index]
-      const py = pavementHeight(frame.x, frame.z)
+      let py = pavementHeight(frame.x, frame.z)
+      person.offset = passingOffset(frame, py, eye, camera.position, person.offset, dt)
+      if (person.offset) {
+        frame.x -= frame.dz * person.offset
+        frame.z += frame.dx * person.offset
+        py = pavementHeight(frame.x, frame.z)
+      }
       const phase = distance / (stride * height) + (index % 2) * 0.33
       const previousPhase = (delay + speed * previous) / (stride * height) + (index % 2) * 0.33
       const { yaw, dx, dz } = frame
@@ -525,7 +539,13 @@ export function cityTraffic(scene: T.Scene, roads: Road[], walks: Road[], emit?:
       const close = (frame.x - x) ** 2 + (py - y) ** 2 + (frame.z - z) ** 2 < 72 ** 2
       const contacts = [-1, 1].map((s) => {
         const step = phase + (s < 0 ? 0.5 : 0)
-        const foot = shoeContact(person, distance, step, s * 0.097 * width, pavementHeight)
+        const foot = shoeContact(
+          person,
+          distance,
+          step,
+          person.offset + s * 0.097 * width,
+          pavementHeight,
+        )
         const x = foot.x - frame.x,
           z = foot.z - frame.z
         const forward = (x * dx + z * dz) / height
