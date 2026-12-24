@@ -4,6 +4,7 @@ import { parkingRows, lotEast, stallWidth, type Road } from './urbanNetwork'
 import { cos30 } from './elevation'
 import { circuits, advance } from './urbanRoutes'
 import { random, terrainHeight } from './world'
+import { walkCycle, stride, kneeFlex } from './urbanStride'
 
 // Transverse sections from bumper to bumper. Widths are half-widths.
 // A separate shoulder line and beltline let the paint catch the sky.
@@ -287,22 +288,22 @@ function commuter(coat: number, skin: number, hair: number, style: number) {
 }
 
 function trousers() {
-  const leg = new StreetKit()
-  leg.add(
+  const thigh = new StreetKit(),
+    calf = new StreetKit(),
+    shoe = new StreetKit()
+  const fabric = 0x303948
+  thigh.add(
     cloth([
-      [0.052, -0.793],
-      [0.063, -0.746],
-      [0.067, -0.683],
-      [0.073, -0.667],
-      [0.082, -0.53],
-      [0.077, -0.43],
-      [0.083, -0.418],
-      [0.077, -0.377],
+      [0.041, -0.465],
+      [0.077, -0.429],
+      [0.079, -0.401],
+      [0.086, -0.385],
+      [0.083, -0.377],
       [0.089, -0.352],
       [0.099, -0.145],
-      [0.096, 0.076],
+      [0.096, 0.081],
     ]),
-    0x303948,
+    fabric,
     0,
     0,
     0,
@@ -311,9 +312,35 @@ function trousers() {
     1.138,
     0.853,
   )
-  leg.oval(tire, 0, -0.811, -0.032, 0.134, 0.133, 0.285, 0.691)
-  leg.oval(0xa2a3a5, 0, -0.858, -0.043, 0.137, 0.049, 0.287)
-  return new Fleet('Walking stride', leg)
+  calf.add(
+    cloth([
+      [0.052, -0.393],
+      [0.063, -0.336],
+      [0.067, -0.283],
+      [0.073, -0.267],
+      [0.082, -0.153],
+      [0.078, -0.031],
+      [0.077, 0.017],
+      [0.029, 0.084],
+    ]),
+    fabric,
+    0,
+    0,
+    0,
+    1,
+    1,
+    1.104,
+    0.853,
+  )
+  shoe.oval(tire, 0, 0.004, -0.032, 0.134, 0.122, 0.285, 0.691)
+  shoe.oval(0x979894, 0, -0.057, -0.043, 0.137, 0.049, 0.287)
+  for (let i = 0; i < 3; i++)
+    shoe.box(steel, 0, 0.056 - i * 0.006, -0.05 - i * 0.019, 0.081, 0.005, 0.006)
+  return [
+    new Fleet('Trouser legs', thigh),
+    new Fleet('Lower legs', calf),
+    new Fleet('Walking shoes', shoe),
+  ]
 }
 
 function occlusion(scene: T.Scene, count: number) {
@@ -344,7 +371,7 @@ function occlusion(scene: T.Scene, count: number) {
   return m
 }
 
-export function cityTraffic(scene: T.Scene, roads: Road[]) {
+export function cityTraffic(scene: T.Scene, roads: Road[], walks: Road[]) {
   const routes = circuits(roads),
     rand = random(82323)
   const palette = [0xdedfdc, 0x202529, 0x8b959b, 0x853329, 0x264360, 0xc4c5c1]
@@ -357,7 +384,7 @@ export function cityTraffic(scene: T.Scene, roads: Road[]) {
     commuter(0x363442, 0xe4bda3, 0xa17848, 3),
   ]
   const legs = trousers()
-  const motion = [...motorists, ...visitors.flat(), legs]
+  const motion = [...motorists, ...visitors.flat(), ...legs]
   const feet = new T.Matrix4(),
     pose = new T.Matrix4(),
     rotation = new T.Euler(0, 0, 0, 'YXZ')
@@ -416,10 +443,40 @@ export function cityTraffic(scene: T.Scene, roads: Road[]) {
       )
     }
   }
+  // Some visitors walk together, with different stature, stride and coat.
+  // A separate stream keeps the original parking and route choices stable.
+  const companions = random(3316)
+  for (const person of pedestrians.slice()) {
+    const main = /BROAD|DENNY|5TH AVE N|MERCER|1ST AVE/.test(person.road.name)
+    if (companions() > (main ? 0.58 : 0.14)) continue
+    const side = Math.sign(person.side)
+    person.side = side * (person.road.width * 0.5 + 1.365)
+    pedestrians.push({
+      ...person,
+      side: side * (person.road.width * 0.5 + 2.131),
+      index: (person.index + 1 + Math.floor(companions() * 3)) % visitors.length,
+      delay: person.delay + companions() * 0.868 + 0.14,
+      height: 0.88 + companions() * 0.171,
+    })
+  }
+  for (const road of walks) {
+    const count = Math.max(2, Math.floor(road.length / 21))
+    const speed = 1.12 + companions() * 0.31
+    for (let i = 0; i < count; i++) {
+      pedestrians.push({
+        road,
+        side: 0.431 + 0.241 * companions(),
+        delay: (2 * (road.length - 12) * (i + companions() * 0.381)) / count,
+        speed,
+        index: Math.floor(companions() * visitors.length),
+        height: 0.88 + 0.193 * companions(),
+      })
+    }
+  }
   const capacity = routes.reduce((n, r) => n + r.cars.length, 0)
   for (const group of motorists) group.mount(scene, capacity)
   for (const group of parked) group.mount(scene)
-  for (const group of [...visitors.flat(), legs]) group.mount(scene, pedestrians.length * 2)
+  for (const group of [...visitors.flat(), ...legs]) group.mount(scene, pedestrians.length * 2)
   const shadow = occlusion(scene, capacity + pedestrians.length + stationary.length)
   const pos = new T.Vector3(),
     dir = new T.Vector3()
@@ -456,21 +513,43 @@ export function cityTraffic(scene: T.Scene, roads: Road[]) {
       const span = road.length - road.end.inset - 6 - from
       const travel = (delay + speed * t) % (2 * span),
         sign = travel < span ? 1 : -1
-      const frame = road.frame(from + (sign === 1 ? travel : 2 * span - travel), side)
+      const turnDistance = Math.min(travel, Math.abs(span - travel), 2 * span - travel)
+      const lateral = road.walkLift ? side * sign * Math.min(1, turnDistance / 1.12) : side
+      const frame = road.frame(from + (sign === 1 ? travel : 2 * span - travel), lateral)
       if (!near(frame.x, 23, frame.z, 168)) continue
-      const step = Math.sin(t * speed * 4.83 + delay)
       const [torso, arms] = visitors[index]
-      const py = terrainHeight(frame.x, frame.z) + 0.163
-      shadow.setMatrixAt(shadow.count++, ground(frame, sign, 0.165).scale(footShadow))
-      feet
-        .makeRotationY(heading(frame, sign))
-        .scale(pos.setScalar(height))
-        .setPosition(frame.x, py - 0.047 * step * step, frame.z)
-      torso.move(feet)
+      const [thighs, calves, shoes] = legs
+      const lift = road.walkLift ? road.walkLift + 0.005 : 0.156
+      const py = terrainHeight(frame.x, frame.z) + lift
+      const phase = (delay + speed * t) / (stride * height)
+      const hip = walkCycle(phase).hip
+      shadow.setMatrixAt(shadow.count++, ground(frame, sign, lift + 0.009).scale(footShadow))
+      const slope = rotation.x
+      const pivot = 0.5 * Math.PI * Math.max(0, 1 - turnDistance / 0.81) ** 2
+      const yaw =
+        heading(frame, sign) +
+        pivot * Math.sign(span - travel) * (travel < span * 0.5 || travel > 1.5 * span ? -1 : 1)
+      feet.makeRotationY(yaw).scale(pos.setScalar(height)).setPosition(frame.x, py, frame.z)
+      const twist = 0.063 * Math.cos(2 * Math.PI * phase)
+      rel
+        .makeRotationFromEuler(rotation.set(0.045, twist, 0.011 * Math.sin(phase * 2 * Math.PI)))
+        .setPosition(0.014 * Math.sin(phase * 2 * Math.PI), hip - 0.885, 0.044)
+      torso.move(pose.multiplyMatrices(feet, rel))
       for (const s of [-1, 1]) {
-        rel.makeRotationX(step * 0.37 * s).setPosition(0.096 * s, 0.885, 0.005)
-        legs.move(pose.multiplyMatrices(feet, rel))
-        rel.makeRotationX(-step * 0.32 * s).setPosition(0.223 * s, 1.362, 0)
+        const { forward, ankle, swing } = walkCycle(phase + (s < 0 ? 0.5 : 0))
+        const level = ankle + forward * Math.tan(slope)
+        const gait = kneeFlex(hip - level, forward)
+        rel.makeRotationX(gait.thigh).setPosition(0.09 * s, hip, 0)
+        thighs.move(pose.multiplyMatrices(feet, rel))
+        rel.makeRotationX(gait.calf).setPosition(0.09 * s, hip - gait.kneeDown, -gait.kneeForward)
+        calves.move(pose.multiplyMatrices(feet, rel))
+        rel
+          .makeRotationX(slope - 0.51 * Math.sin(2 * swing * Math.PI) * Math.sin(Math.PI * swing))
+          .setPosition(0.09 * s, level, -forward)
+        shoes.move(pose.multiplyMatrices(feet, rel))
+        rel
+          .makeRotationX(-0.061 - 0.86 * forward)
+          .setPosition(0.218 * s, hip + 0.469, -0.021 - s * 0.218 * twist)
         arms.move(pose.multiplyMatrices(feet, rel))
       }
     }

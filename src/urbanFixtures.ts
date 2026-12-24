@@ -241,7 +241,7 @@ function signs(scene: T.Scene, roads: Road[]) {
   }
 }
 
-export function furniture(scene: T.Scene, roads: Road[]) {
+export function furniture(scene: T.Scene, roads: Road[], walks: Road[]) {
   const lights = lamp(),
     benches = bench(),
     bins = bin(),
@@ -295,6 +295,22 @@ export function furniture(scene: T.Scene, roads: Road[]) {
       for (let d = from + 32; d < to - 16; d += 34.5) lights.place(pt(d, 0.56), sign)
     }
   }
+  const post = new StreetKit()
+  post.pole(dark, 0, 0.391, 0, 0.16, 0.812)
+  post.pole(steel, 0, 0.088, 0, 0.242, 0.19)
+  post.pole(0xffd29b, 0, 0.837, 0, 0.157, 0.175, 'y', 1)
+  post.pole(dark, 0, 0.926, 0, 0.188, 0.073)
+  const beacons = new Fleet('Campus walkway bollards', post, 261)
+  for (const path of walks) {
+    const half = path.width * 0.5
+    for (let d = 11; d < path.length - 8; d += 19.5) {
+      const sign = rand() > 0.5 ? 1 : -1
+      beacons.place(path.frame(d, sign * (half - 0.223)), sign, path.walkLift)
+      if (rand() > 0.63)
+        benches.place(path.frame(d + 2.2, sign * (half - 0.32)), sign, path.walkLift, Math.PI)
+    }
+  }
+  all.push(beacons)
   names.finish()
   for (const group of all) group.mount(scene)
   return (t: number, camera: T.Camera, quality: number) => {

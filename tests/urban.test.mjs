@@ -1,6 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { districtRoads } from '../src/urbanNetwork.ts'
+import { walkCycle, kneeFlex, femur, shin, stride } from '../src/urbanStride.ts'
+import { landmarkFootprint } from '../src/campus-sites.ts'
+import { footprints } from '../src/footprints.ts'
+import { inside, grid } from '../src/world.ts'
+import { campusWalks, districtRoads } from '../src/urbanNetwork.ts'
 import { advance, circuits, lightState, phaseFor } from '../src/urbanRoutes.ts'
 import { terrainHeight } from '../src/world.ts'
 
@@ -73,5 +77,40 @@ test('five minutes of traffic respect alternating signals and maintain headway',
     }
     assert.ok(stopped > 100)
     assert.ok(travel / route.cars.length > 600)
+  }
+})
+
+test('stride holds the planted shoe still while the knee solves the ankle target', () => {
+  for (let i = 0; i < 100; i++) {
+    const p = i / 100,
+      cycle = walkCycle(p)
+    const { forward, hip, ankle } = cycle
+    assert.ok(ankle >= 0.081)
+    assert.ok(Math.abs(walkCycle(p + 0.5).hip - hip) < 1e-6)
+    if (p < 0.55) assert.ok(Math.abs(forward + stride * p - walkCycle(0).forward) < 1e-6)
+    const solved = kneeFlex(hip - ankle, forward)
+    const down = femur * Math.cos(solved.thigh) + shin * Math.cos(solved.calf)
+    const reach = femur * Math.sin(solved.thigh) + shin * Math.sin(solved.calf)
+    assert.ok(Math.hypot(down - hip + ankle, reach - forward) < 0.015)
+  }
+})
+
+test('campus promenades stay clear of mapped buildings and custom landmarks', () => {
+  const rings = footprints
+    .filter(([, p]) => Math.abs(p[0][0] - 47.6205) < 0.004 && Math.abs(p[0][1] + 122.3493) < 0.007)
+    .map(([, ring]) => ring.map(([lat, lon]) => grid(lat, lon)))
+  const walks = campusWalks()
+  assert.equal(walks.length, 15)
+  for (const path of walks) {
+    for (let s = 0; s < path.length; s += 0.85)
+      for (const side of [-0.7, 0, 0.7]) {
+        const p = path.frame(s, side)
+        assert.equal(landmarkFootprint(p.x, p.z), false, path.name)
+        assert.equal(
+          rings.some((r) => inside(r, p)),
+          false,
+          path.name,
+        )
+      }
   }
 })

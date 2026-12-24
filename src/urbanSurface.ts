@@ -68,6 +68,17 @@ function surface(walk: boolean) {
           float stud=band(length(fract(st*16.)-.5),.25);
           vec3 base=mix(vec3(v,v*.97,v*.93),amber*(.68+stud*.29),marker);
           base*=1.-.64*border-.34*joint*(1.-kerb);
+          if(indexRoad.w>1.5){
+            // Running bond with a soldier course along each side.
+            float trim=step(halfWidth-.224,edge);
+            vec2 block=mix(st,st.yx,trim)/vec2(.46,.232);
+            block.x+=mod(floor(block.y),2.)*.5;
+            vec2 grout=fract(block+.5)-.5;
+            float joint=max(band(grout.x,.008),band(grout.y,.017));
+            float variation=fract(sin(dot(floor(block),vec2(82.13,15.812)))*6239.);
+            vec3 brick=mix(vec3(.89,.8,.7),vec3(.64,.54,.479),trim);
+            base=brick*v*(.89+.17*variation)*(1.-.39*joint);
+          }
           diffuseColor.rgb=base;
         `
               : `
@@ -134,7 +145,10 @@ function clip(input: Vertex[], d: (p: Vertex) => number) {
   return output
 }
 const grid = grids[0]
-type SurfaceTag = Pick<Road, 'width' | 'length' | 'begin' | 'end'> & { parking?: boolean }
+type SurfaceTag = Pick<Road, 'width' | 'length' | 'begin' | 'end'> & {
+  parking?: boolean
+  walkLift?: number
+}
 class Batch {
   xyz: number[] = []
   uv: number[] = []
@@ -155,7 +169,7 @@ class Batch {
         road.width * 0.5,
         road.begin.inset || -10,
         road.length - (road.end.inset || -10),
-        road.parking ? 1 : 0,
+        road.parking ? 1 : road.walkLift ? 2 : 0,
       )
     }
     for (let j = 2; j < poly.length; j++) this.indices.push(base, base + j - 1, base + j)
@@ -254,6 +268,11 @@ class Batch {
           make(t1, v0, y1, sign),
         ]
       }
+      if (road.walkLift) {
+        const y = road.walkLift - lift
+        this.patch(road, piece(seg.start, seg.end, -h, h, y, y, 0))
+        continue
+      }
       if (!this.walk) {
         this.patch(road, piece(seg.start, seg.end, -h, h, 0, 0, 0))
         continue
@@ -309,11 +328,12 @@ class Batch {
     return m
   }
 }
-export function pavement(scene: T.Scene, roads: Road[]) {
+export function pavement(scene: T.Scene, roads: Road[], walks: Road[]) {
   for (const walk of [false, true]) {
     const batch = new Batch(walk)
     for (const r of roads) batch.draw(r)
     if (!walk) batch.parking()
+    else for (const path of walks) batch.draw(path)
     scene.add(batch.mesh())
   }
 }
