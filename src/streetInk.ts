@@ -41,12 +41,12 @@ float repeatMark(float u,float period,float width,float pixel) {
 
 // Each corner of a virtual 2.7 m tile picks a stable offset and rotation.
 // Triangular blending breaks up long repeating cracks in the asphalt scan.
-float asphaltAt(vec2 tile, vec2 p, vec2 dx, vec2 dz) {
+float asphaltAt(vec2 tile, vec2 p, float mip) {
   vec3 h=fract(tile.xyx*vec3(.1031,.103,.0973));
   h+=dot(h,h.yzx+33.33);
   vec2 offset=fract((h.xx+h.yz)*h.zy);
   mat2 uv=offset.x>.5?mat2(.8,-.6,.6,.8)/3.:mat2(.6,.8,-.8,.6)/2.43;
-  return textureGrad(asphalt,uv*p+offset,uv*dx,uv*dz).g;
+  return textureLod(asphalt,uv*p+offset,mip).g;
 }
 
 float aggregate(vec2 p,vec2 dx,vec2 dz) {
@@ -55,10 +55,14 @@ float aggregate(vec2 p,vec2 dx,vec2 dz) {
   vec2 wt=abs(q-flip);
   vec3 weights=vec3(1.-wt.x-wt.y,wt);
   weights*=weights;
+  // Reuse the projected pixel area for all three rotated asphalt samples.
+  // The source scan spans 2.43 to 3 meters and is 1024 pixels wide.
+  float density=float(textureSize(asphalt,0).x)/2.7;
+  float mip=.5*log2(max(1.,abs(dx.x*dz.y-dx.y*dz.x)*density*density));
   vec3 scans=vec3(
-    asphaltAt(origin+flip,p,dx,dz),
-    asphaltAt(origin+vec2(1.-flip,flip),p,dx,dz),
-    asphaltAt(origin+vec2(flip,1.-flip),p,dx,dz));
+    asphaltAt(origin+flip,p,mip),
+    asphaltAt(origin+vec2(1.-flip,flip),p,mip),
+    asphaltAt(origin+vec2(flip,1.-flip),p,mip));
   return dot(weights,scans)/dot(weights,vec3(1.));
 }
 

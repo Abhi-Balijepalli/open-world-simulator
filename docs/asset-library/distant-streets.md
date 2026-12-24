@@ -6,12 +6,14 @@ The stock map contains 2,042 source links. The detailed campus network owns 206 
 
 ## Rendering and cost
 
-[Terrain shading](../../src/terrain.ts) reuses the building contact texture on the existing elevation mesh. The painter reverses the 30-degree world rotation and both local metric corrections to match the raster coordinates. The red channel carries ambient visibility, green carries linear pavement reflectance and blue carries road coverage. Inverse alpha supplies the curb-light falloff. The shader sharpens paint and edges near the camera and blends to mip averages in the distance. Existing grass and paving tiles supply ground texture at two scales.
+Near the camera, the [street shader](../../src/streetInk.ts) evaluates paint, sidewalks and asphalt at screen resolution on the elevation mesh. It uses the same [asphalt and concrete scans](../../src/streetTextures.ts) as the campus streets. Curbs and utility covers are flat shading details. Centerlines omit traffic direction, so a one-way street may show two-way striping.
 
-The city map grew from 1,536² to 3,072² pixels, corresponding to roughly 36 MiB more GPU storage for RGBA8 with mipmaps. The corridor map remains 1,536². Browser canvas backing memory is additional. This change adds no meshes, draw calls, samplers or asset downloads. Fine markings can blur close to the ground, particularly outside the detailed district.
+The [spatial index](../../src/streetProfiles.ts) bins road segments into 16 m squares. It simplifies render copies of dense curves to a tolerance of 4 cm and preserves junctions. The two lookup textures total 2.39 MiB for the bundled map. A pixel checks at most 25 candidate segments. This pass adds shader work without additional draw calls or geometry.
+
+[Terrain shading](../../src/terrain.ts) fades to the overview map by 185 m on Performance, 390 m on Balanced and 760 m on Realistic and Ultra. The painter reverses the 30-degree world rotation and both local metric corrections to match the raster coordinates. The city texture is 3,072² and the corridor texture is 1,536². Red stores ambient visibility, green stores linear pavement reflectance, blue stores road coverage and inverse alpha supplies curb lighting.
 
 ## Validation
 
-Run `node --experimental-strip-types --test tests/distant-streets.test.mjs` to check coverage, campus exclusions and representative roads. For the visual review, use the camera coordinates in the [roofscape report](roofscape.md). Lower Queen Anne and the Seattle Center approach show the change most clearly.
+Run `node --experimental-strip-types --test tests/distant-streets.test.mjs tests/street-profiles.test.mjs` to check coverage, exclusions, centerline error, intersection setbacks and storage. For a close visual check, look down Fourth Avenue from world coordinates (245, 1380), 13 m above the terrain, with yaw −0.03 and pitch −0.48 radians.
 
-The integrated Realistic view at 1440 × 900 in Chromium on Apple M5 Pro via ANGLE Metal measured 119.1 animation callbacks per second over Lower Queen Anne (p95 interval 10.5 ms), 120.3 over the campus approach (9.0 ms) and 120.1 at Seattle Center (9.0 ms). Each stationary sample used 60 callback intervals with the HUD and suit hidden. These short samples measure browser pacing during development.
+The shader shares one mip level across three rotated samples of the asphalt scan. A 120-frame Fourth Avenue flyby at 2160 × 1350 on Balanced measured 57.6 FPS with the original per-sample filtering and 63.7 FPS with shared filtering. Both runs showed a 25 ms 95th-percentile frame interval. Repeated Realistic runs varied enough to obscure the difference. These isolated development measurements used Chromium 145 on Apple M5 Pro via ANGLE Metal with the HUD and pilot hidden.
