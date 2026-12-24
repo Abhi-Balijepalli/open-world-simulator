@@ -1,3 +1,6 @@
+import { districtLighting } from './skylineLight'
+import { wheelStation } from './waterfront'
+import { plazaDetails, plazaDistrict } from './plaza'
 import { belltownHeight, belltownDetails, belltownStyle } from './belltown'
 import { towerStyle, towerHeight, towerDetails } from './towers'
 import { details } from './envelope'
@@ -65,6 +68,7 @@ class Batch {
         : [tone * 1.01, tone * (0.85 + rand() * 0.21), tone * (0.71 + rand() * 0.5)]
     const bottom = Math.min(base, ...ring.map((p) => terrainHeight(p.x, p.z))) - 2
     if (
+      !plazaDetails(this, ring, x, z, base, h, bottom) &&
       !belltownDetails(this, ring, x, z, base, h, bottom) &&
       !towerDetails(this, ring, x, z, base, h, bottom)
     ) {
@@ -89,7 +93,7 @@ class Batch {
           this.colors.push(wall[0] * shade, wall[1] * shade, wall[2] * shade)
         this.faces[style].push(j, j + 1, j + 2, j, j + 2, j + 3)
       }
-      details(this, ring, x, z, base, h, style, seed)
+      details(this, ring, x, z, base, h, style, seed, begin)
     }
     const end = this.positions.length / 3
     return (hp: number) => {
@@ -152,6 +156,7 @@ export function skyline(scene: T.Scene, local?: import('./local').Outlines) {
       z = Math.min(...zs) + d / 2
     if (
       !land(x, z) ||
+      wheelStation(x, z, w, d, height) ||
       landmarkFootprint(x, z) ||
       (Math.abs(x) < 600 && Math.abs(z) < 600 && campusSites.some((s) => inside(ring, s)))
     )
@@ -161,6 +166,7 @@ export function skyline(scene: T.Scene, local?: import('./local').Outlines) {
       ((w * d > 900 ? 3 : 1) + Math.floor(rand() * 3)) * 3.5
     const draw = rand()
     const style =
+      (plazaDistrict(x, z, h) ? 0 : undefined) ??
       belltownStyle(x, z, h) ??
       towerStyle(x, z, h) ??
       (h > 58
@@ -196,6 +202,7 @@ export function skyline(scene: T.Scene, local?: import('./local').Outlines) {
       paint,
     })
   }
+  districtLighting(materials, buildings)
   for (const batch of batches.values()) scene.add(batch.mesh(materials))
   return buildings
 }

@@ -245,8 +245,8 @@ export function roofMaterial(): T.MeshStandardMaterial {
   const { fill, rand, finish } = tile(24, 814)
   fill('#898b8a', 0, 0, 24, 24)
   for (let i = 0; i < 16; i++) {
-    fill(i % 3 ? '#ffffff09' : '#00000008', i * 1.5, 0, 1.5, 24)
-    fill('#3f403c69', i * 1.5, 0, 0.038, 24)
+    fill(i % 3 ? '#ffffff03' : '#00000003', i * 1.5, 0, 1.5, 24)
+    fill('#3f403c4c', i * 1.5, 0, 0.038, 24)
     fill('#e6ded469', i * 1.5 + 0.038, 0, 0.037, 24)
     fill('#34353555', i * 1.5, rand() * 20, 1.5, 0.044)
   }

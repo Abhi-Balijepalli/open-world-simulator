@@ -189,6 +189,23 @@ class Batch {
       }
     }
   }
+  forecourt() {
+    // Infill between the storefront and back of the SDOT sidewalk.
+    // Clip each terrace to the same terrain triangles as the curb ramps.
+    const inset = { name: '', inset: 0 }
+    const tag = { width: 24, length: 90, begin: inset, end: inset, walkLift: 0.12 }
+    const at = (e: number, s: number) => ({
+      u: (e / eastScale - grid.x) / grid.step,
+      v: (s / southScale - grid.z) / grid.step,
+      side: s - 94,
+      along: e - 38,
+      y: 0.126,
+    })
+    this.patch(tag, [at(37, 89.13), at(118, 89.52), at(118, 96), at(42, 96)])
+    this.patch(tag, [at(37, 89.13), at(42, 96), at(47, 116), at(34, 106), at(29, 99.3)])
+    this.patch(tag, [at(73, 72), at(118, 72), at(118, 79.7), at(73, 79.43)])
+    this.patch(tag, [at(114, 96), at(118, 96), at(118, 177), at(111, 177)])
+  }
   parking() {
     // Cover the drop-off drive and mark the stall divisions in one batch.
     const add = (
@@ -323,7 +340,10 @@ export function pavement(scene: T.Scene, roads: Road[], walks: Road[]) {
     const batch = new Batch(walk)
     for (const r of roads) batch.draw(r)
     if (!walk) batch.parking()
-    else for (const path of walks) batch.draw(path)
+    else {
+      batch.forecourt()
+      for (const path of walks) batch.draw(path)
+    }
     scene.add(batch.mesh())
   }
 }
