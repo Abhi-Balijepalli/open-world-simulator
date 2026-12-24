@@ -1,3 +1,4 @@
+import { cityLight } from './cityLight'
 import { shoreline } from './reflections'
 import { vegetation } from './vegetation'
 import { urban } from './urban'
@@ -94,6 +95,7 @@ const buildings = city(scene, localLayer?.buildings),
 const reflections = shoreline(renderer, scene)
 const canopy = vegetation(scene, buildings)
 const streetscape = urban(scene)
+const mist = cityLight(scene)
 const flash = box(camera, new T.MeshBasicMaterial({ color: 0x8bffef }), 0, 0, -45, 0.08, 0.08, 89)
 
 const p = spawn(),
@@ -161,7 +163,13 @@ function preferences() {
   try {
     localStorage.setItem(
       'emerald.settings',
-      JSON.stringify([pref.selectedIndex, sensitivity.value, hints.checked, climate.selectedIndex]),
+      JSON.stringify([
+        pref.selectedIndex,
+        sensitivity.value,
+        hints.checked,
+        climate.selectedIndex,
+        'sunset',
+      ]),
     )
   } catch {}
 }
@@ -171,7 +179,7 @@ try {
     const [quality, look, show, sky = 0] = settings
     // Original saves predate Balanced, which sits between Performance and Realistic.
     pref.selectedIndex = clamp(settings.length === 3 && quality > 0 ? quality + 1 : quality, 0, 3)
-    climate.selectedIndex = clamp(sky, 0, conditions.length - 1)
+    climate.selectedIndex = settings[4] === 'sunset' && sky === 1 ? 1 : 0
     sensitivity.value = look
     hints.checked = show
   }
@@ -436,7 +444,7 @@ function tick(now: number) {
     ...p,
     wet,
     freefall: !!key('KeyG'),
-    rain: conditions[climate.selectedIndex].rain,
+    rain: 0,
     forward,
     strafe,
     braking,
@@ -480,6 +488,7 @@ function tick(now: number) {
     chart(p, buildings, target)
     lastChart = elapsed
   }
+  mist(elapsed, camera.position, canvas.height)
   reflections(camera, pref.selectedIndex, elapsed)
   renderer.render(scene, camera)
 }

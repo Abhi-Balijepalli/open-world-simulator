@@ -77,11 +77,11 @@ export type Block = { x: number; z: number; w: number; d: number; h: number }
 export const sole = 1.02
 export function spawn() {
   return {
-    x: -230,
-    y: 246,
-    z: -460,
-    yaw: 0.036,
-    pitch: -0.19,
+    x: -165,
+    y: 206,
+    z: -341,
+    yaw: 0.025,
+    pitch: -0.165,
     speed: 0,
     vx: 0,
     vy: 0,

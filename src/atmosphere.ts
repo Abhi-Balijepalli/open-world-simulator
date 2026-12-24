@@ -49,25 +49,30 @@ function surface(sky: boolean, tex: T.Texture) {
     uniform bool hasSky;
     uniform float darkness,storm;
     uniform vec3 solar,horizon;
-    // Sample radiance in local sky coordinates. A moving solar disc stays
-    // aligned with the shadows, including low-angle sunset lighting.
+    // A measured, continuous HDR sky provides cloud structure. Keep the
+    // western solar glow and softer eastern twilight distinct at every angle.
     vec3 skyColor(vec3 d) {
       float h=clamp(d.y,0.,1.);
       float alt=clamp(cameraPosition.y/18000.,0.,1.);
       float sun=max(0.,dot(d,solar));
-      float gold=(1.-smoothstep(.14,.58,solar.y))*(1.-storm)*(1.-darkness);
-      float u=.59472656+(atan(d.z,d.x)-atan(solar.z,solar.x))*.15915494;
+      float west=smoothstep(-.58,.98,dot(d,solar));
+      float u=.609375+(atan(d.z,d.x)-atan(solar.z,solar.x))*.15915494;
       float v=.5+asin(h)*.31830989;
-      vec3 L=hasSky?texture2D(skyMap,vec2(u,v)).rgb:vec3(.12,.23,.49);
-      L=min(vec3(2.4),L*1.65);
-      L=mix(L,vec3(.33,.4,.49)*(.82+.7*L.r),storm);
-      L=mix(L,L*vec3(1.65,.95,.68)+vec3(.06,.01,0.),gold);
-      L=mix(L,vec3(.006,.014,.045)*(.45+L),darkness);
-      L=mix(horizon,L,1.-exp(-h*8.0));
-      L=mix(L,vec3(.004,.018,.054),alt*(.35+.65*smoothstep(.02,.45,h)));
-      vec3 light=mix(vec3(1.,.87,.72),vec3(1.,.53,.18),gold);
-      L+=light*(.19*pow(sun,12.)+1.55*pow(sun,420.)+16.*smoothstep(.99993,.999986,sun))*(1.-storm)*(1.-darkness);
-      return L;
+      vec2 drift=time*vec2(.000099,-.000017)*smoothstep(.02,.35,h);
+      vec3 cloud=hasSky?texture2D(skyMap,vec2(u,v)+drift).rgb:vec3(.85);
+      float value=dot(cloud,vec3(.3,.6,.1));
+      float edge=clamp((cloud.r-cloud.b*.57)*2.9,0.,1.);
+      vec3 violet=mix(vec3(.126,.066,.36),vec3(.034,.018,.124),smoothstep(.16,.85,h));
+      vec3 blush=mix(vec3(.43,.16,.32),vec3(.91,.29,.18),west);
+      float under=exp(-h*7.);
+      vec3 atmosphere=mix(violet,blush,under);
+      vec3 scattered=mix(vec3(.13,.098,.37),vec3(.81,.24,.39),edge);
+      vec3 L=atmosphere*(.37+.31*min(value,1.6)) + scattered*(.17+.43*edge)*min(value,2.2);
+      L+=cloud*vec3(.105,.044,.075)*(.22+.78*west);
+      L=mix(L,vec3(.31,.244,.394)*(.72+.28*min(1.7,value)),storm);
+      L=mix(horizon,L,smoothstep(-.006,.059,h));
+      L+=vec3(1.,.47,.19)*(.41*pow(sun,11.)+.46*pow(sun,180.)+18.*smoothstep(.999942,.999975,sun))*(1.-storm);
+      return mix(L,vec3(.013,.012,.06),alt*(.48+.48*smoothstep(.02,.45,h)));
     }
     void main(){
       vec3 d=normalize(pos-cameraPosition);
@@ -86,7 +91,7 @@ function surface(sky: boolean, tex: T.Texture) {
       vec3 reflection=reflect(d,normal);
       float fresnel=pow(1.-clamp(abs(dot(d,normal)),0.,1.),5.);
       float glint=pow(max(0.,dot(reflection,solar)),670.);
-      vec3 waterTint=vec3(.004,.058,.081)*(.42+waves*.91)*(1.-darkness*.92);
+      vec3 waterTint=vec3(.031,.033,.094)*(.42+waves*.91)*(1.-storm*.65);
       vec3 radiance=skyColor(reflection);
       if (mirrorWeight>0.) {
         vec4 projected = mirrorMatrix * vec4(pos,1.);
@@ -100,8 +105,8 @@ function surface(sky: boolean, tex: T.Texture) {
         vec4 sampleLight=texture2D(cityLight,plane);
         radiance += mask*mirrorWeight*(sampleLight.rgb-radiance*sampleLight.a);
       }
-      c=mix(waterTint,radiance,.083+.78*fresnel);
-      c+=vec3(1.,.76,.47)*glint*5.*(1.-storm)*(1.-darkness);
+      c=mix(waterTint,radiance,.135+.73*fresnel);
+      c+=vec3(1.,.49,.17)*glint*4.*(1.-storm);
       float path=length(pos.xz-cameraPosition.xz)/(1.+max(0.,cameraPosition.y-500.)*.0011);
       c=mix(c,horizon,smoothstep(1100.,18000.,path)*.86);
       // At flight ceiling match the surrounding orthoimagery instead of
@@ -121,7 +126,7 @@ function surface(sky: boolean, tex: T.Texture) {
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
       if (cameraPosition.y>0.0) {
-        float rim=1.-smoothstep(.0,${sky ? '.085' : '.016'},abs(d.y));
+        float rim=1.-smoothstep(.0,${sky ? '.042' : '.016'},abs(d.y));
         gl_FragColor.rgb=mix(gl_FragColor.rgb,linearToOutputTexel(vec4(horizon,1.)).rgb,rim*.86);
       }
     }`,
