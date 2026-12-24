@@ -115,6 +115,10 @@
           <dd>T · U</dd>
           <dt>Photo mode · zoom</dt>
           <dd>Y · scroll or [ ]</dd>
+          <dt>Next local motion · resume flight</dt>
+          <dd>N · move</dd>
+          <dt>Inspect suit from front</dt>
+          <dd>I</dd>
           <dt>Third person / helmet</dt>
           <dd>V</dd>
           <dt>Pulse · impact wave · scanner</dt>
@@ -140,6 +144,21 @@
           </select></label
         >
         <p id="qualityInfo"></p>
+        <label>Powered armor<select id="character">
+          <option value="original">Kestrel</option>
+          <option value="local" disabled>Local suit</option>
+        </select></label>
+        <details>
+          <summary>Local character file</summary>
+          <p>Choose a self-contained GLB with the Delta rig. This selection lasts until reload.</p>
+          <button id="reloadSuit" hidden>Reload linked GLB</button>
+          <input id="characterFile" type="file" aria-label="Local character GLB" accept=".glb" />
+        </details>
+        <p id="characterStatus" role="status"></p>
+        <div id="clipPreview" hidden>
+          <label>Animation<select id="clips" aria-label="Animation preview"></select></label>
+          <button id="playClip">View animation <kbd>N</kbd></button>
+        </div>
         <label>Sunset atmosphere<select id="climate"></select></label>
         <label
           >Look sensitivity<input type="range" min="1" max="10" id="sensitivity" value="5"
@@ -171,6 +190,11 @@
       <div id="credits">
         <h3>Emerald City</h3>
         <p>Original flight simulation, armor and procedural scenery • Apache 2.0</p>
+        <div id="characterCredit" hidden>
+          <h3>Local suit</h3>
+          <p id="characterNotice"></p>
+          <p>Your personal asset stays on this device and retains its own terms.</p>
+        </div>
         <h3>Streets and paths</h3>
         <p>
           <a

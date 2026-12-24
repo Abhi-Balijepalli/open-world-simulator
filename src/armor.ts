@@ -86,7 +86,7 @@ function emitter(cuff: Joint, side: string) {
   return mount
 }
 
-function jets() {
+export function jets() {
   const power = { value: 1 },
     time = { value: 0 }
   const mat = new T.ShaderMaterial({
@@ -121,7 +121,7 @@ function jets() {
   const shape = new T.PlaneGeometry()
   const outputs: { jet: T.Mesh; y: number; length: number }[] = []
   return {
-    nozzle(joint: Joint, y: number, length: number, w: number) {
+    nozzle(joint: T.Object3D, y: number, length: number, w: number) {
       const jet = new T.Mesh(shape, mat)
       jet.scale.x = w
       jet.userData.fx = true
@@ -241,7 +241,8 @@ export function armor(camera: T.Camera) {
     bank = damp(bank, clamp(-turn * 0.23 - strafe * 0.35, -0.84, 0.84) * airborne, 7, dt)
     aim = shot > 0 ? damp(aim, 1, 38, dt) : damp(aim, 0, 5, dt)
     openness = damp(openness, motion?.open && !motion.wet ? 1 : 0, 10, dt)
-    const lean = cruise * (0.93 + boosting * 0.26) - brake * 0.58 + walk * 0.17 * run + falling * 0.96
+    const lean =
+      cruise * (0.93 + boosting * 0.26) - brake * 0.58 + walk * 0.17 * run + falling * 0.96
     const sink = Math.min(1, landing + crouch) * ground
     const breath = Math.sin(t * 2.13)
     hull.position.y =
@@ -291,7 +292,11 @@ export function armor(camera: T.Camera) {
       gimbal.rotation.set(-0.13 - cruise * 0.24, 0, -fin.rotation.z + s * 0.12, 'ZXY')
       spool(lift * (0.42 + 0.58 * boosting), t)
       arm.rotation.set(
-        -0.14 + drift - recoil * (-1.39 - lean + pitch) + cruise * 0.08 - stride * (0.4 + run * 0.22),
+        -0.14 +
+          drift -
+          recoil * (-1.39 - lean + pitch) +
+          cruise * 0.08 -
+          stride * (0.4 + run * 0.22),
         s * (0.08 + 0.31 * cruise),
         s * (0.16 + airborne * 0.18 + drift + brake * 0.56 + cruise * 0.09 + falling * 0.78),
       )
@@ -333,7 +338,9 @@ export function armor(camera: T.Camera) {
       if (barrel) barrel.position.y = -0.17 - recoil * 0.081
       for (const glove of [wrist, forehand]) {
         const grip =
-          glove === wrist ? 0.82 - 0.67 * airborne * (1 - cruise) - recoil * 0.39 : 0.91 - recoil * 0.24
+          glove === wrist
+            ? 0.82 - 0.67 * airborne * (1 - cruise) - recoil * 0.39
+            : 0.91 - recoil * 0.24
         glove.thumb.rotation.x = 0.12 + 0.34 * grip
         glove.fingers.forEach(({ finger, tip }, j) => {
           finger.rotation.x = 0.12 + 0.85 * grip + j * 0.041

@@ -99,6 +99,7 @@ export function move(
   dt: number,
   brake = false,
   freefall = false,
+  surfaceHeight = terrainHeight,
 ) {
   if (dt <= 0) return
   const wet = p.y < 0
@@ -138,14 +139,14 @@ export function move(
   const x = clamp(p.x + p.vx * dt, -5000, 4750)
   const z = clamp(p.z + p.vz * dt, -3200, 5500)
   const nextLand = land(x, z)
-  const crossedWall = nextLand && !land(p.x, p.z) && p.y < terrainHeight(x, z) + sole
+  const crossedWall = nextLand && !land(p.x, p.z) && p.y < surfaceHeight(x, z) + sole
   if (!crossedWall) {
     if (x === p.x) p.vx = 0
     if (z === p.z) p.vz = 0
     p.x = x
     p.z = z
   } else p.vx = p.vz = 0
-  const floor = nextLand && !crossedWall ? terrainHeight(p.x, p.z) + sole : -95
+  const floor = nextLand && !crossedWall ? surfaceHeight(p.x, p.z) + sole : -95
   p.y += p.vy * dt
   if (wet && !vertical && !forward && !brake) {
     p.y += Math.min(1.25, -p.y * 1.6) * dt

@@ -3,6 +3,7 @@ import { viewpoints, destinations as sites } from './viewpoints'
 import { cityLight } from './cityLight'
 import { shoreline } from './reflections'
 import { vegetation } from './vegetation'
+import { pavementHeight } from './urbanSurface'
 import { urban } from './urban'
 import { tickCampus } from './campus'
 import { tickWaterfront } from './waterfront'
@@ -33,9 +34,10 @@ import {
   Play,
 } from 'lucide'
 import { chase } from './chase'
-import { clamp, move, spawn, land, grid, terrainHeight } from './world'
+import { clamp, move, spawn, land, grid, terrainHeight, sole } from './world'
 import { city, box, detailLevel } from './scenery'
 import { environment } from './atmosphere'
+import { localSuit } from './localSuit'
 import { armor } from './armor'
 import { chart, compass, track } from './navigation'
 import { damage } from './damage'
@@ -97,6 +99,8 @@ const buildings = city(scene, localLayer?.buildings),
   lod = detailLevel(scene),
   physics = damage(scene, buildings, sun),
   suit = armor(camera)
+const personal = localSuit(camera, scene)
+const helmetArms = camera.getObjectByName('HelmetArms')!
 const reflections = shoreline(renderer, scene)
 const canopy = vegetation(scene, buildings)
 const streetscape = urban(scene)
@@ -211,6 +215,7 @@ function sceneryCamera(on: boolean) {
   if (scenic === on) return
   if (on) priorHud = el('hud').hidden
   el('hud').hidden = on || priorHud
+  controls.orbit = 0
   scenic = on
   camera.zoom = 1
   camera.visible = !on
@@ -229,8 +234,34 @@ canvas.addEventListener(
   },
   { passive: false },
 )
-function view() {
+function exitPreview() {
+  if (!personal.active()?.previewing) return
+  personal.reset()
+  controls.orbit = 0
+}
+function playClip() {
+  const actor = personal.active()
+  if (!actor) return
+  const name = personal.motions.value
+  panel.close()
+  if (!name) {
+    exitPreview()
+    return
+  }
+  if (first) view()
   sceneryCamera(false)
+  if (!actor.previewing) controls.orbit = Math.PI + 0.28
+  actor.play(name)
+  say(name + '  •  ← → orbit  •  N next  •  Move to fly')
+}
+el('playClip').onclick = playClip
+el('character').addEventListener('change', () => {
+  controls.orbit = 0
+})
+function view() {
+  exitPreview()
+  sceneryCamera(false)
+  controls.orbit = 0
   first = !first
   el('hud').classList.toggle('first', first)
   el('view').querySelector('span')!.textContent = first ? 'Helmet view' : 'Third person'
@@ -246,18 +277,26 @@ function select(i: number) {
 slots.forEach((b, i) => (b.onclick = () => select(i)))
 function fire() {
   if (shot > 0 || panel.open || scenic) return
+  if (controls.orbit || personal.active()?.previewing) {
+    exitPreview()
+    controls.orbit = 0
+    return
+  }
   const cost = [9, 38, 0][tool]
   if (charge < cost) {
     say('Recharging')
     return
   }
   charge -= cost
+  if (tool !== 2) personal.active()?.shoot(tool === 1)
   shot = 0.21
   ;(flash.material as T.MeshBasicMaterial).color.set([0x82ffec, 0xffb555, 0x80baff][tool])
   flash.scale.x = flash.scale.y = tool === 1 ? 0.18 : 0.045
   say(physics.use(camera, tool))
 }
 function home() {
+  personal.reset()
+  controls.orbit = 0
   Object.assign(p, spawn())
   charge = 100
   shot = 0
@@ -307,9 +346,12 @@ sites.forEach((s, i) => {
 const starts = el('viewpoint') as HTMLSelectElement
 for (const { name } of viewpoints) starts.add(new Option(name))
 el('visit').onclick = () => {
+  personal.reset()
+  controls.orbit = 0
   const view = viewpoints[starts.selectedIndex]
   clearStreet()
   Object.assign(p, view.player)
+  if (p.grounded) p.y = pavementHeight(p.x, p.z) + sole
   target = view.target
   keys.clear()
   panel.close()
@@ -386,7 +428,23 @@ window.onkeydown = (e) => {
   if (panel.open) return
   if (e.code === 'Space') e.preventDefault()
   keys.add(e.code)
+  if (/^(Key[WASDQYGBFC]|Space|ControlLeft)$/.test(e.code)) exitPreview()
+  if (e.code === 'KeyN' && personal.active()) {
+    const menu = personal.motions
+    const count = menu.options.length - 1
+    menu.selectedIndex = e.shiftKey
+      ? menu.selectedIndex <= 1
+        ? count
+        : menu.selectedIndex - 1
+      : (menu.selectedIndex % count) + 1
+    playClip()
+  }
   if (e.code === 'KeyV') view()
+  if (e.code === 'KeyI') {
+    sceneryCamera(false)
+    if (first) view()
+    controls.orbit = controls.orbit ? 0 : Math.PI
+  }
   if (e.code === 'KeyO') controls.open = !controls.open
   if (e.code === 'KeyT') {
     climate.selectedIndex = (climate.selectedIndex + 1) % conditions.length
@@ -450,7 +508,9 @@ function tick(now: number) {
   elapsed += dt
   shot = Math.max(0, shot - dt)
   if (elapsed > noticeUntil) el('notice').textContent = ''
-  p.yaw += (key('ArrowRight') - key('ArrowLeft')) * dt * 1.45
+  const turn = (key('ArrowRight') - key('ArrowLeft')) * dt * 1.45
+  if (personal.active()?.previewing) controls.orbit -= turn
+  else p.yaw += turn
   p.yaw = (p.yaw + Math.PI * 2) % (Math.PI * 2)
   p.pitch = clamp(p.pitch + (key('ArrowUp') - key('ArrowDown')) * dt, -1.51, 1.51)
   const boost = !!(key('ShiftLeft') || key('ShiftRight'))
@@ -460,6 +520,7 @@ function tick(now: number) {
   const forward = key('KeyW') - key('KeyS')
   const strafe = key('KeyD') - key('KeyA')
   const braking = !!key('KeyB')
+  let hit = false
   const steps = Math.ceil(dt * 120)
   for (let i = 0; i < steps; i++) {
     previous.set(p.x, p.y, p.z)
@@ -472,9 +533,13 @@ function tick(now: number) {
       dt / steps,
       braking,
       !!key('KeyG'),
+      pavementHeight,
     )
     const result = physics.collide(p, previous)
-    if (result) say(result)
+    if (result) {
+      hit = true
+      say(result)
+    }
   }
   const wet = p.y < 0
   if (wet !== wasWet) physics.splash(p, Math.max(entry, Math.abs(p.vy)))
@@ -482,35 +547,50 @@ function tick(now: number) {
   if (warning) say(warning)
   if (wet !== wasWet) say(wet ? 'Submerged • Seal engaged' : 'Surface reached')
   physics.tick(dt, camera)
+  const actor = personal.active()
   const close = follow(
     p,
     dt,
     first || scenic,
     physics.cameraDistance,
-    controls.distance,
-    controls.shake && !scenic,
+    controls.orbit ? Math.min(controls.distance, 3.07) : controls.distance,
+    controls.shake && !scenic && !actor?.previewing,
     controls.orbit,
-    controls.tilt,
-    controls.center,
+    controls.orbit ? -p.pitch + 0.018 : controls.tilt,
+    controls.orbit ? 0.13 : actor ? 0.75 : controls.center,
   )
   lod(pref.selectedIndex, camera.position)
   camera.updateMatrixWorld()
-  suit(elapsed, first || close, boost && p.speed > 0, tool, shot / 0.21, charge, {
+  const motion = {
     ...p,
+    boost,
     wet,
     freefall: !!key('KeyG'),
     rain: 0,
     forward,
     strafe,
     braking,
+    hit,
     wear: controls.wear,
     open: controls.open,
     crouch: !!key('KeyC'),
-  })
-  if (scenic) suit.model.visible = false
+  }
+  if (actor) {
+    suit.model.visible = helmetArms.visible = false
+    actor.animate(elapsed, dt, motion, first || close, tool, charge, shot / 0.21)
+    if (scenic) actor.hide()
+  } else {
+    suit(elapsed, first || close, boost && p.speed > 0, tool, shot / 0.21, charge, motion)
+    if (scenic) suit.model.visible = false
+  }
   flash.visible = shot > 0.1 && !scenic
   if (flash.visible) {
-    const origin = first ? new T.Vector3(0.44, -0.26, -1.1) : new T.Vector3(0.6, -1.9, -6.4)
+    const origin =
+      first || close
+        ? new T.Vector3(0.44, -0.26, -1.1)
+        : actor
+          ? camera.worldToLocal(actor.shotPoint.clone())
+          : new T.Vector3(0.6, -1.9, -6.4)
     const end = new T.Vector3(0, 0, -170)
     flash.position.lerpVectors(origin, end, 0.5)
     flash.scale.z = origin.distanceTo(end)
@@ -569,9 +649,13 @@ if (import.meta.env.DEV && new URLSearchParams(location.search).has('qa')) {
       home,
       say,
       fire,
-      suit,
+      get suit() {
+        return personal.active() ?? suit
+      },
+      personal,
       grid,
       terrainHeight,
+      pavementHeight,
       viewpoints,
       select,
     },
