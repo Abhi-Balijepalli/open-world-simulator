@@ -28,18 +28,65 @@ export function kneeFlex(down: number, forward: number) {
   return { thigh, kneeDown, kneeForward, calf }
 }
 
-type Walker = { road: Road; side: number; height: number }
+// Use the same mitered offsets as the rendered sidewalk. An offset on
+// each independent centerline segment jumps several metres at sharp bends.
+// Recompute distances after offsetting so both legs move at walking speed.
+export function walkingLane(road: Road, side: number) {
+  const from = road.begin.inset + 6
+  const to = road.length - road.end.inset - 6
+  if (road.walkLift || road.pieces.length === 1) {
+    return {
+      span: to - from,
+      frame: (along: number, sign: number, turn: number) =>
+        road.frame(from + along, road.walkLift ? side * sign * Math.min(1, turn / 1.12) : side),
+    }
+  }
+  const first = road.frame(from, side)
+  const nodes = [{ x: first.x, z: first.z, s: 0 }]
+  function add(x: number, z: number) {
+    const prev = nodes.at(-1)!
+    const d = Math.hypot(x - prev.x, z - prev.z)
+    if (d > 1e-5) nodes.push({ x, z, s: prev.s + d })
+  }
+  for (let i = 1; i < road.pieces.length; i++) {
+    const a = road.pieces[i - 1],
+      b = road.pieces[i]
+    if (b.start <= from || b.start >= to) continue
+    const k = side / Math.max(0.8, 1 + a.dx * b.dx + a.dz * b.dz)
+    add(b.a.x - (a.dz + b.dz) * k, b.a.z + (a.dx + b.dx) * k)
+  }
+  const last = road.frame(to, side)
+  add(last.x, last.z)
+  const span = nodes.at(-1)!.s
+  const at = (s: number) => {
+    let i = 1
+    while (i < nodes.length - 1 && nodes[i].s < s) i++
+    const a = nodes[i - 1],
+      b = nodes[i]
+    const f = (s - a.s) / (b.s - a.s)
+    return { x: a.x + (b.x - a.x) * f, z: a.z + (b.z - a.z) * f }
+  }
+  return {
+    span,
+    frame: (s: number) => {
+      const a = at(s - 0.55),
+        b = at(s + 0.55)
+      const length = Math.hypot(b.x - a.x, b.z - a.z) || 1
+      return { ...at(s), dx: (b.x - a.x) / length, dz: (b.z - a.z) / length }
+    },
+  }
+}
+
+type Walker = { lane: ReturnType<typeof walkingLane>; height: number }
 
 // Sample the same continuous route for both the body and the planted
 // shoe. Keeping the distance unwrapped lets a step straddle either turn.
-export function walkPose({ road, side }: Walker, distance: number) {
-  const from = road.begin.inset + 6
-  const span = road.length - road.end.inset - 6 - from
+export function walkPose({ lane }: Walker, distance: number) {
+  const { span } = lane
   const travel = ((distance % (2 * span)) + 2 * span) % (2 * span)
   const sign = travel < span ? 1 : -1
   const turn = Math.min(travel, Math.abs(span - travel), 2 * span - travel)
-  const lateral = road.walkLift ? side * sign * Math.min(1, turn / 1.12) : side
-  const p = road.frame(from + (sign === 1 ? travel : 2 * span - travel), lateral)
+  const p = lane.frame(sign === 1 ? travel : 2 * span - travel, sign, turn)
   const pivot = 0.5 * Math.PI * Math.max(0, 1 - turn / 0.81) ** 2
   const yaw =
     Math.atan2(-sign * p.dx, -sign * p.dz) +
@@ -101,6 +148,7 @@ export function shoeContact(
     grade,
     roll,
     base,
+    planted: cycle.swing === 0,
     heelX,
     heel,
     heelZ,

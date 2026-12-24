@@ -3,11 +3,11 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import { createServer } from 'vite'
 import { campusWalks, districtRoads } from '../src/urbanNetwork.ts'
-import { stride, shoeContact, heelStrike } from '../src/urbanStride.ts'
+import { stride, shoeContact, heelStrike, walkingLane, walkPose } from '../src/urbanStride.ts'
 
 test('a planted shoe stays fixed through a sloped path turn, with one heel strike per stride', () => {
   const road = campusWalks()[0]
-  const person = { road, side: 0.51, height: 1.05 }
+  const person = { lane: walkingLane(road, 0.51), height: 1.05 }
   const grade = (x, z) => 11 + 0.126 * x - 0.073 * z
   // Place mid-stance on either side of a U-turn.
   const center = road.length - 12
@@ -29,6 +29,20 @@ test('a planted shoe stays fixed through a sloped path turn, with one heel strik
   }
 })
 
+test('pedestrians follow the miter at the sharp Cedar Street bend without jumping', () => {
+  const road = districtRoads().find(
+    (r) => r.name === 'CEDAR ST' && r.pieces.some((p) => Math.abs(p.end - 47.318) < 0.01),
+  )
+  const lane = walkingLane(road, road.width / 2 + 2)
+  const person = { lane, height: 1 }
+  let prev = walkPose(person, 0)
+  for (let s = 0.05; s < lane.span; s += 0.05) {
+    const pos = walkPose(person, s)
+    assert.ok(Math.hypot(pos.x - prev.x, pos.z - prev.z) <= 0.050001)
+    prev = pos
+  }
+})
+
 test('tires and walkers emit bounded contacts on the actual Seattle paving only once per frame', async (t) => {
   const vite = await createServer({
     configFile: false,
@@ -39,7 +53,8 @@ test('tires and walkers emit bounded contacts on the actual Seattle paving only 
   t.after(() => vite.close())
   t.mock.method(T.TextureLoader.prototype, 'load', () => new T.Texture())
   const { pavement, pavementHeight } = await vite.ssrLoadModule('/src/urbanSurface.ts')
-  const { cityTraffic, trafficCameraDistance } = await vite.ssrLoadModule('/src/urbanTraffic.ts')
+  const { cityTraffic, trafficCameraDistance, trafficContacts } =
+    await vite.ssrLoadModule('/src/urbanTraffic.ts')
   const { vehiclePose, mountWheels, TireTravel } = await vite.ssrLoadModule('/src/urbanVehicles.ts')
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera()
@@ -99,19 +114,28 @@ test('tires and walkers emit bounded contacts on the actual Seattle paving only 
   camera.position.set(-63, 42, 115)
   update(0, camera, 2)
   assert.deepEqual(hits, { foot: 0, tire: 0 })
+  let worstFoot = 0,
+    worstTire = 0
   for (let f = 1; f <= 90; f++) {
     const time = f / 30
     const prev = hits.foot + hits.tire
     trafficCameraDistance(camera.position, new T.Vector3(-60, 42, 117), time)
     assert.equal(hits.foot + hits.tire, prev)
     update(time, camera, 2)
+    const report = trafficContacts()
+    worstFoot = Math.max(worstFoot, report.maxFootGap)
+    worstTire = Math.max(worstTire, report.maxTireGap)
     const count = hits.foot + hits.tire
     update(time, camera, 2)
     assert.equal(hits.foot + hits.tire, count)
   }
   assert.ok(hits.foot > 0 && hits.tire > 0)
+  const gaps = trafficContacts()
+  assert.ok(gaps.feet > 0 && gaps.tires > 0)
+  assert.ok(worstFoot < 0.01 && worstTire < 0.02)
   const before = { ...hits }
   camera.position.y += 100
   for (let f = 91; f <= 120; f++) update(f / 30, camera, 2)
   assert.deepEqual(hits, before)
+  assert.deepEqual(trafficContacts(), { feet: 0, tires: 0, maxFootGap: 0, maxTireGap: 0 })
 })

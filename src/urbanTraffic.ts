@@ -10,6 +10,7 @@ import type { StreetEmitter } from './streetParticles'
 import {
   walkCycle,
   walkPose,
+  walkingLane,
   shoeContact,
   heelStrike,
   stride,
@@ -26,6 +27,7 @@ import {
   brakeBar,
   vehiclePose,
   TireTravel,
+  tireGap,
   wheelbase,
 } from './urbanVehicles'
 import { companion, dress, profile, wardrobe, denim } from './urbanWalkers'
@@ -250,6 +252,14 @@ export function trafficCameraDistance(eye: T.Vector3, desired: T.Vector3, elapse
   return probe(eye, desired, elapsed)
 }
 
+const gaps = { feet: 0, tires: 0, maxFootGap: 0, maxTireGap: 0 }
+
+/** Largest absolute sole and tread clearances in metres for planted feet
+ * and rolling wheels within 70 metres of the latest display camera. */
+export function trafficContacts() {
+  return { ...gaps }
+}
+
 export function cityTraffic(scene: T.Scene, roads: Road[], walks: Road[], emit?: StreetEmitter) {
   const routes = circuits(roads),
     rand = random(82323)
@@ -278,6 +288,7 @@ export function cityTraffic(scene: T.Scene, roads: Road[], walks: Road[], emit?:
       .setPosition(x, pavementHeight(x, z) + 0.014, z)
   }
   const soleShadow = new T.Vector3()
+  const bottom = new T.Vector3()
   const legRotation = new T.Euler(0, 0, 0, 'ZXY')
   const pedestrians: {
     road: Road
@@ -368,6 +379,10 @@ export function cityTraffic(scene: T.Scene, roads: Road[], walks: Road[], emit?:
       })
     }
   }
+  const walkers = pedestrians.map(({ road, side, ...person }) => ({
+    ...person,
+    lane: walkingLane(road, side),
+  }))
   const capacity = routes.reduce((n, r) => n + r.cars.length, 0)
   wheels.mount(scene, 4 * capacity)
   brakes.mount(scene, capacity)
@@ -435,6 +450,18 @@ export function cityTraffic(scene: T.Scene, roads: Road[], walks: Road[], emit?:
     displayed = t
     const scale = [0.5, 0.75, 1, 1.45][quality]
     const { x, y, z } = camera.position
+    gaps.feet = gaps.tires = gaps.maxFootGap = gaps.maxTireGap = 0
+    // Mirror Fleet's detail selection when sampling the actual tread.
+    const detail = [26, 44, 63, 92][quality] ** 2
+    const checkTire = (m: T.Matrix4, spin: number) => {
+      const a = m.elements
+      const planar = (a[12] - x) ** 2 + (a[14] - z) ** 2,
+        dy = a[13] - y
+      if (planar + dy ** 2 >= 70 ** 2) return
+      gaps.tires++
+      const gap = tireGap(m, spin, planar + (0.65 * dy) ** 2 < detail)
+      gaps.maxTireGap = Math.max(gaps.maxTireGap, gap)
+    }
     // Measure the actual contact in three dimensions. A pilot high above a
     // busy junction should never fill the nearby particle pool.
     const contact: StreetEmitter | undefined =
@@ -470,11 +497,19 @@ export function cityTraffic(scene: T.Scene, roads: Road[], walks: Road[], emit?:
       const strength = travel.strength(steer, car.braking)
       const spray =
         contact && strength > 0 ? { emit: contact, speed: travel.speed, strength } : undefined
-      mountWheels(wheels, m, travel.spin, false, steer, spray)
+      mountWheels(
+        wheels,
+        m,
+        travel.spin,
+        false,
+        steer,
+        spray,
+        travel.speed > 0.01 ? checkTire : undefined,
+      )
       if (car.braking) brakes.move(m)
       shadow.setMatrixAt(shadow.count++, shadowPose(m))
     }
-    for (const person of pedestrians) {
+    for (const person of walkers) {
       const { delay, index, speed, height } = person
       const distance = delay + speed * t
       const frame = walkPose(person, distance)
@@ -532,6 +567,15 @@ export function cityTraffic(scene: T.Scene, roads: Road[], walks: Road[], emit?:
           .scale(pedestrianScale)
           .setPosition(foot.x, foot.y, foot.z)
         shoes.move(pose)
+        if (foot.planted && close) {
+          // The bottom ring of the outsole is centered 37 mm ahead of the ankle.
+          bottom.set(0, -0.081, -0.037).applyMatrix4(pose)
+          if (bottom.distanceToSquared(camera.position) < 70 ** 2) {
+            gaps.feet++
+            const gap = Math.abs(bottom.y - pavementHeight(bottom.x, bottom.z))
+            gaps.maxFootGap = Math.max(gaps.maxFootGap, gap)
+          }
+        }
         // Split the contact shadow between the two feet. Each patch stays
         // on its own grade and fades as the corresponding foot lifts.
         const weight = T.MathUtils.clamp(1.8 - ((foot.y - foot.base) * 10) / height, 0.12, 1)

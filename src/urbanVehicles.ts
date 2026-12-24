@@ -799,6 +799,19 @@ export class TireTravel {
   }
 }
 
+// Independently sample the bottom vertex of the rendered tread. The two
+// LODs have different facet counts and offsets, so a rotating polygon can
+// leave a small visible gap even when the ideal tire is exactly tangent.
+const bottom = new T.Vector3()
+export function tireGap(matrix: T.Matrix4, spin: number, detailed: boolean) {
+  const step = (2 * Math.PI) / (detailed ? 22 : 10)
+  const angle = Math.round((Math.PI / 2 - spin) / step) * step
+  bottom
+    .set(detailed ? -offset : -0.011, -axle * Math.sin(angle), axle * Math.cos(angle))
+    .applyMatrix4(matrix)
+  return Math.abs(bottom.y - pavementHeight(bottom.x, bottom.z))
+}
+
 type Spray = { emit: StreetEmitter; speed: number; strength: number }
 export function mountWheels(
   fleet: Fleet,
@@ -807,6 +820,7 @@ export function mountWheels(
   still: boolean,
   steer = 0,
   spray?: Spray,
+  check?: (m: T.Matrix4, spin: number) => void,
 ) {
   const m = chassis.elements
   for (const s of [-1, 1])
@@ -823,6 +837,7 @@ export function mountWheels(
       a[13] = y + a[1] * offset + m[5] * axle
       if (still) fleet.park(wheelPose)
       else fleet.move(wheelPose)
+      check?.(wheelPose, s * spin)
       if (spray && z === rear)
         spray.emit('tire', x, y, pz, -m[8] * spray.speed, -m[10] * spray.speed, spray.strength)
     }
