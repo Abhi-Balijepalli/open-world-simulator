@@ -1,6 +1,7 @@
+import { mainDestinations, destinations as sites } from './viewpoints'
 import type { Building } from './buildings'
 import { sheet, surface, streets } from './streets'
-import { mainland, lake, sites, terrainHeight, rad, type Player } from './world'
+import { mainland, lake, terrainHeight, rad, type Player } from './world'
 import * as T from 'three'
 
 const ctx = (id: string) => (document.getElementById(id) as HTMLCanvasElement).getContext('2d')!
@@ -141,6 +142,9 @@ export function chart(p: Player, buildings: Building[], target: number, large = 
   }
   c.restore()
   sites.forEach((s, i) => {
+    // Label only the selected campus stop when the overview is zoomed out.
+    if (i >= mainDestinations && target !== i) return
+    if (target >= mainDestinations && (i === 0 || i === 4)) return
     c.save()
     c.translate(s.x, s.z)
     c.rotate(Math.PI / 4)
@@ -186,7 +190,7 @@ export function chart(p: Player, buildings: Building[], target: number, large = 
 }
 export function track(camera: T.Camera, i: number) {
   const s = streetTarget ?? sites[i],
-    v = new T.Vector3(s.x, terrainHeight(s.x,s.z) + s.h + 10, s.z)
+    v = new T.Vector3(s.x, terrainHeight(s.x, s.z) + s.h + 10, s.z)
   const dist = v.distanceTo(camera.position)
   const label = document.getElementById('poi')!
   v.project(camera)

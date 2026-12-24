@@ -300,12 +300,17 @@
           <button id="streetGo">Track street</button>
           <button id="overview">Overview</button>
         </div>
+        <div id="travel">
+          <label for="viewpoint">Start from</label>
+          <select id="viewpoint"></select>
+          <button id="visit">Go there</button>
+        </div>
         <canvas width="1200" height="1080" id="bigMap"></canvas>
         <p>
           North up • Partial street coverage • City of Seattle • © OpenMapTiles.org • ©
           OpenStreetMap contributors (ODbL)
         </p>
-        <div id="locations"></div>
+        <div id="locations" aria-label="Track a landmark"></div>
       </div>
       <button class="primary" id="resume">Resume flight <i data-lucide="play"></i></button>
     </dialog>

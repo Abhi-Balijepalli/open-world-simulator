@@ -1,3 +1,4 @@
+import { viewpoints, destinations as sites } from './viewpoints'
 import { cityLight } from './cityLight'
 import { shoreline } from './reflections'
 import { vegetation } from './vegetation'
@@ -30,7 +31,7 @@ import {
   Play,
 } from 'lucide'
 import { chase } from './chase'
-import { clamp, move, spawn, sites, land, grid, terrainHeight } from './world'
+import { clamp, move, spawn, land, grid, terrainHeight } from './world'
 import { city, box, detailLevel } from './scenery'
 import { environment } from './atmosphere'
 import { armor } from './armor'
@@ -271,6 +272,18 @@ sites.forEach((s, i) => {
   }
   el('locations').append(b)
 })
+const starts = el('viewpoint') as HTMLSelectElement
+for (const { name } of viewpoints) starts.add(new Option(name))
+el('visit').onclick = () => {
+  const view = viewpoints[starts.selectedIndex]
+  clearStreet()
+  Object.assign(p, view.player)
+  target = view.target
+  keys.clear()
+  panel.close()
+  lastChart = -1
+  say(view.name)
+}
 const input = el('streetSearch') as HTMLInputElement
 for (const name of streetNames) el('streetNames').append(new Option(name, name))
 function clearStreet() {
@@ -512,6 +525,7 @@ if (import.meta.env.DEV && new URLSearchParams(location.search).has('qa')) {
       suit,
       grid,
       terrainHeight,
+      viewpoints,
       select,
     },
   })

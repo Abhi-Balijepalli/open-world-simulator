@@ -697,3 +697,56 @@ dialog:has(#atlas:not([hidden])) {
 #activeLayer {
   overflow-wrap: anywhere;
 }
+
+/* Separate traveling to a viewpoint from setting a distant waypoint. */
+#atlas #locations {
+  max-height: min(406px, 47vh);
+  overflow-y: auto;
+  padding-right: 3px;
+  scrollbar-color: #67bca9 #0f2430;
+  scrollbar-width: thin;
+}
+#atlas #locations button {
+  min-height: 33px;
+  height: auto;
+  text-align: left;
+}
+#atlas #travel {
+  grid-column: 1/-1;
+  grid-row: 3;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding-top: 8px;
+  border-top: var(--line);
+}
+#atlas #travel label {
+  margin: 0;
+  font-size: 14px;
+}
+#atlas #viewpoint {
+  min-width: 0;
+  flex: 1;
+  margin: 0;
+  font-size: 14px;
+}
+#atlas #visit {
+  width: auto;
+  margin: 0;
+  color: var(--mint);
+}
+#atlas p {
+  grid-row: 4;
+}
+@media (max-width: 650px) {
+  #atlas #travel { margin-block: 8px; }
+  #atlas #travel label { display: none; }
+}
+
+@media (max-height: 750px) {
+  #atlas #travel {
+    grid-row: 2;
+    padding-top: 0;
+    border-top: 0;
+  }
+}
