@@ -151,6 +151,8 @@ export function cityLight(scene: T.Scene) {
     )
       return
     patched.add(mat)
+    if (ground) mat.userData.pools = pools
+    if (road) mat.userData.trafficBeam = traffic.poses
     const build = mat.onBeforeCompile
     const key = mat.customProgramCacheKey()
     mat.customProgramCacheKey = () => key + '-haze-' + ground + '-' + road + '-' + roof
