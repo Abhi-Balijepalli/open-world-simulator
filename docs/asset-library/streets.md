@@ -1,12 +1,30 @@
 # Seattle Center street detail
 
-The game projects the [City of Seattle](https://data.seattle.gov/) centerlines and street widths documented in [map sources](../../data/SOURCES.md) directly onto the 3DEP mesh. Its 206 open-air SDOT line records around campus and along Broad Street cover approximately 20 km of centerlines. A downtown block includes many more surface meters than its geographic extent. Underground ramps and internal Seattle Center paths are excluded from vehicular surfacing. SDOT zero-width records use the same nine-meter fallback as the chart. Existing municipal distribution terms still apply.
+The [Seattle Center network](../../src/urbanNetwork.ts) models 206 open-air street links totaling 20.01 km, including 856 m of Broad Street. The centerlines and widths come from the [City of Seattle street export](../../data/SOURCES.md#municipal-streets). The vehicle layer skips tunnels, freeway ramps and pedestrian space inside the campus. [Other downtown streets](distant-streets.md) use a separate terrain shader.
 
-Roads, profile edges, grade changes, sidewalk ramps, stripes and tactile warnings are original geometry and shaders under Apache-2.0. They reconstruct plausible street details rather than a survey of individual markings. Grade comes from the bare-earth terrain, with no overrides for decks or excavation. Each polygon is clipped on the DEM cell edges and diagonals. The surfaces receive shadows. The underlying DEM is the collision model, so the 12 cm curb relief is visual.
+A zero width in the export means the measurement is missing. The usual fallback is 9 m. On Broad Street the 22.3 m link between Fourth Avenue N and John Street borrows the 15.5 m width of both adjoining links. This estimate applies only to the local street model. The source record still reads zero and the chart uses 9 m. See the [corridor alignment checks](../geographic-controls.md#broad-street-controls) for remaining uncertainty.
+
+## Broad Street at Denny Way
+
+The old square sidewalk ends extended across traffic lanes at this oblique crossing. The [curb layout](../../src/curbLayout.ts) now fits each side of the approach separately and moves the crossing behind the longer corner. The images use the same camera. Lighting and traffic also changed between captures.
+
+| Before | Fitted corners and ramps |
+| --- | --- |
+| ![Straight sidewalk ends overlap the driving lanes at Broad and Denny](broad-denny-before.webp) | ![Curved sidewalks now clear the junction and meet the marked crossings](broad-denny-after.webp) |
+
+To repeat this view, use Realistic at 1440 × 900, hide the HUD and suit, and look down from local X −183 m, Z 131 m at 36 m above the terrain. Set yaw to 0 and pitch to −1.33 radians. Both captures used Chromium on an Apple M5 Pro via ANGLE Metal.
+
+## Curb and ramp geometry
+
+The district has 344 modeled curb connections. Typical sidewalks are 3.1 m wide. A nominal 3.8 m corner radius accommodates that width. The curb rises 12 cm above the street and drops to 8 mm at a marked ramp. Very short links, shallow forks and split approaches can lack a connecting corner. Traffic islands, curb dimensions, tactile panels, paint and signal locations still need field verification.
+
+The [paving meshes](../../src/urbanSurface.ts) follow the edges and diagonals of the 4 m [USGS 3DEP terrain grid](../../data/SOURCES.md#terrain-and-aerial-photography). Bare-earth elevations omit decks and excavations. The two shadow-receiving meshes contain 142,582 asphalt and 206,669 sidewalk and plaza triangles. The pilot's [ground contact](../../src/sidewalkContact.ts) samples the highest supporting triangle, including the sloped ramps. Vertical curb faces do not block lateral movement.
+
+Signals and traffic stops use the same crossing setback. The model places signals where at least one road is 13 m wide or wider and at least 17 m of the link remains between setbacks. A larger corner alone cannot trigger a new signal. Run `node --experimental-strip-types --test tests/curb-layout.test.mjs tests/sidewalk-contact.test.mjs tests/urban.test.mjs` to check widths, corner continuity, signal placement, ground contact and traffic.
 
 ## PBR maps
 
-These original 1024² JPEGs by Rob Tuytel downloaded on 2026-12-24 are [CC0](https://polyhaven.com/license). Attribution is optional. The links include the full download metadata and file checksums. Every texture here uses mipmaps with anisotropic sampling. No collisions or mesh levels apply to the maps.
+Rob Tuytel created both 1024 × 1024 texture sets for Poly Haven. The bundled JPEGs were downloaded on 2026-12-24 under [CC0](https://polyhaven.com/license). The [asset manifest](manifest.json) records checksums. The project supplies the street geometry and shaders under [Apache-2.0](../../LICENSE).
 
 | Asset | Source | File in assets/infrastructure/roads | Bytes |
 | --- | --- | --- | ---: |
@@ -16,13 +34,15 @@ These original 1024² JPEGs by Rob Tuytel downloaded on 2026-12-24 are [CC0](htt
 | Concrete Floor 02 albedo | [Poly Haven](https://polyhaven.com/a/concrete_floor_02) | concrete_floor_02_diff_1k.jpg | 776097 |
 | Concrete Floor 02 normal | [OpenGL](https://api.polyhaven.com/files/concrete_floor_02) | concrete_floor_02_nor_gl_1k.jpg | 192757 |
 
-Use the albedo and normal fields at a three-meter repeat on the asphalt and two meters on the sidewalk. Local lane paint, expansion joints and wear use continuously interpolated arc-length coordinates. No downloading is required at runtime beyond the bundled files.
+The [texture loader](../../src/streetTextures.ts) shares the asphalt and concrete color maps with downtown streets. Asphalt repeats every 3 m and concrete every 2 m. The renderer requests up to 16× anisotropic filtering for low viewing angles. On Balanced and higher, the [pavement shader](../../src/pavementShader.ts) samples the same color and normal scans a second time at a rotated 0.93 m repeat, about 1,100 texels per meter. This fine layer fades between 29 m and 98 m from the camera. The source images remain 1K.
+
+Lane stripes, arrowheads, utility covers, drainage slots, tactile studs and pavement joints follow the local road coordinates. Tire wear and repairs vary the asphalt color and roughness. Surface markings and small hardware are visual details. Their patterns may repeat and their placement is approximate.
 
 ## Street activity
 
 Original procedural meshes, lighting shaders, sign lettering and animation are under Apache-2.0. Traffic uses three connected circuits over approximately 7.28 km of SDOT centerlines, with some routes using opposite lanes of a shared street. The centerline chain has to connect before any car can use it. The visual signal cycle and vehicle controller alternate phases every 16 seconds. Cars in the same lane scale their braking distance to speed, stop ahead of marked crossings and maintain 6.4 meters of center spacing. The route tests cover a five-minute simulation at 100 ms steps and sample turns at two-meter intervals.
 
-The asphalt and sidewalk are two shadow-receiving meshes of 126,147 and 176,726 triangles respectively. The painted curbside parking, visitors and moving car instances are culled by quality level and camera distance. A separate translucent batch simulates contact shadows. Each first-party procedural asset is constructed at startup, so it has no external model payload. The stall banks beside Broad Street and Denny Way follow the positions in the bundled corridor aerial image. Lane paint, vehicle liveries, occupants, direction restrictions, individual street fixtures and timing are visual reconstructions. Street furniture and vehicles have no player collision, intersection reservation or damage model.
+The painted curbside parking, visitors and moving car instances are culled by quality level and camera distance. A separate translucent batch simulates contact shadows. Each first-party procedural asset is constructed at startup, so it has no external model payload. The stall banks beside Broad Street and Denny Way follow the positions in the bundled corridor aerial image. Lane paint, vehicle liveries, occupants, direction restrictions, individual street fixtures and timing are visual reconstructions. Street furniture and vehicles have no player collision, intersection reservation or damage model.
 
 ## Open campus promenades
 
