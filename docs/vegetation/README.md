@@ -12,12 +12,19 @@ The Emerald City team created the procedural meshes and textures under [Apache 2
 
 | Asset and category | Source in this repository | Near / middle / far triangles | Generated texture | Status |
 | --- | --- | --- | --- | --- |
-| Broadleaf canopy | [Tree generator](../../src/vegetationMesh.ts) | 2,516 / 348 / 18 | Shared 1536 × 1024 atlas | In game |
-| Fir canopy | [Tree generator](../../src/vegetationMesh.ts) | 1,400 / 226 / 20 | Shared 1536 × 1024 atlas | In game |
+| Broadleaf canopy | [Tree generator](../../src/vegetationMesh.ts) | 2,516 / 348 / 34 | Shared 1536 × 1024 atlas | In game |
+| Fir canopy | [Tree generator](../../src/vegetationMesh.ts) | 1,400 / 226 / 24 | Shared 1536 × 1024 atlas | In game |
 | Shrubs and grasses | [Understory](../../src/vegetationMesh.ts) | 364 each, near only | Shared 1536 × 1024 atlas | In game |
 | Root contact shading | [Canopy batches](../../src/vegetation.ts) | 2 each, through middle distance | 128 × 128 | In game |
 | Street tree grates | [Sidewalk wells](../../src/vegetationWells.ts) | 32 each, fixed | 256 × 256 | In game |
+| Fallen maple leaves | [Sidewalk wells](../../src/vegetationWells.ts) | 10 each, fixed | Vertex tint | In game |
 
 [Leaf and bark atlas](../../src/vegetationAtlas.ts) generation is deterministic. Placement uses the current building layer, district streets and terrain. Street grates are inferred where a tree falls in the raised sidewalk run outside ramp approaches. The stock map produced 217 grates in the browser review. These placements and species are artistic approximations.
 
-Canopy batches use up to nine main-pass draws. Near, middle and far limits in meters are 22 / 130 / 800 on Performance, 50 / 220 / 1,300 on Balanced, 84 / 350 / 1,850 on Realistic and 125 / 480 / 2,500 on Ultra. The first two ranges cast directional shadows when enabled. Gusts and leaf flutter change with rain. Shadow silhouettes hold the static tree shape between sun atlas updates. Abrupt LOD changes and visible cutouts at very close range remain possible.
+Mature broadleaf crowns spread up to 22% wider where road clearance permits. Their overlapping lobes retain depth from the air. Shaded inner sprays, translucent tips and leaf edges respond to the sun and sky. The renderer compensates for transparent black in the lower-resolution atlas mip levels. Seeded spatial variation introduces copper and gold stands while conifers remain green. The stock map adds 1,596 curled fallen leaves around sidewalk maples.
+
+Canopy batches use up to ten main-pass draws. Near, middle and far limits in meters are 22 / 130 / 800 on Performance, 50 / 220 / 1,300 on Balanced, 84 / 350 / 1,850 on Realistic and 125 / 480 / 2,500 on Ultra. The first two ranges cast directional shadows when enabled. A light breeze bends the crowns and flutters the tips. Shadow silhouettes hold the static tree shape between sun atlas updates. Abrupt LOD changes and visible cutouts at very close range remain possible.
+
+[Frustum culling](../../src/vegetationView.ts) removes distant trees outside the camera view with a guard band for 7 m of travel and 6 degrees of rotation. The two closer tiers keep off-camera shadow casters. The view cache also refreshes when the camera projection or quality changes.
+
+On the Realistic preset at 1440 × 900, the Seattle Center view from local x −139 m, z −302 m, height 147 m above terrain, yaw −0.016 and pitch −0.165 radians submitted 1,003 distant trees and 31,902 distant tree triangles. The earlier meshes drew 5,566 and 102,372, respectively. A 90-interval Chromium sample on the Apple M5 Pro via ANGLE Metal measured 120 animation callbacks per second and an 8.5 ms p95 interval at that stationary view with the HUD and suit hidden. This sample measures browser callback pacing. GPU timings and sustained flight require separate tests.

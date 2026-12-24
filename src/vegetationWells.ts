@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { districtRoads, type Road } from './urbanNetwork'
-import { terrainHeight } from './world'
+import { random, terrainHeight } from './world'
 
 // Only add wells on the flat sidewalk runs. Reserve the whole ramp and
 // crosswalk landing at each intersecting end and avoid the curb face.
@@ -16,6 +16,8 @@ function pavement(x: number, z: number, roads: Road[]) {
       const side = Math.abs(u * dz - v * dx) - half
       if (side >= 0.5 && side <= 2.7)
         return {
+          dx,
+          dz,
           radius: Math.min(0.78, side - 0.08, 3.04 - side),
           rise: 0.158 + road.width * 0.0004,
         }
@@ -68,13 +70,31 @@ function ironwork() {
 
 // A single shared batch with a small grid per grate to follow the same DEM
 // triangles as the raised pavement, including at steep changes in grade.
-export function treeWells(stems: { x: number; z: number; gap: number }[]) {
+export function treeWells(
+  stems: { x: number; z: number; gap: number; fir: boolean; color: T.Color }[],
+) {
   const roads = districtRoads()
   const position: number[] = [],
     uv: number[] = [],
     index: number[] = []
   const n = 4
-  for (const { x, z, gap } of stems) {
+  const litter: number[] = [],
+    colors: number[] = [],
+    triangles: number[] = []
+  const leaf = [
+    [0, 0],
+    [0, -0.6],
+    [-0.8, -0.2],
+    [-0.48, 0],
+    [-0.88, 0.64],
+    [-0.28, 0.48],
+    [0, 1],
+    [0.28, 0.48],
+    [0.88, 0.64],
+    [0.48, 0],
+    [0.8, -0.2],
+  ]
+  for (const { x, z, gap, fir, color } of stems) {
     if (gap < 0.5 || gap > 2.7 || Math.hypot(x, z) > 1170) continue
     const well = pavement(x, z, roads)
     if (!well) continue
@@ -87,6 +107,33 @@ export function treeWells(stems: { x: number; z: number; gap: number }[]) {
         uv.push(i / n, j / n)
         if (i < n && j < n) index.push(k, k + n + 1, k + 1, k + 1, k + n + 1, k + n + 2)
       }
+    if (fir) continue
+    // Dry leaves collect along the sidewalk, especially under turning
+    // maples. Keep each drift within the fitted curb margins.
+    const rnd = random(Math.round(x * 9789 + z * 37411))
+    const count = Math.floor(rnd() * 8) + (color.r > color.g ? 14 : 3)
+    for (let i = 0; i < count; i++) {
+      const along = (rnd() - 0.45) * 3.9,
+        across = (rnd() - 0.5) * 1.7 * well.radius
+      const px = x + along * well.dx + across * well.dz
+      const pz = z + along * well.dz - across * well.dx
+      const angle = rnd() * 6.28,
+        radius = 0.045 + rnd() * 0.048
+      const dx = Math.cos(angle) * radius,
+        dz = Math.sin(angle) * radius
+      const tint = new T.Color(rnd() > 0.38 ? 0xc99447 : 0xa45630).multiplyScalar(
+        0.57 + rnd() * 0.68,
+      )
+      const base = litter.length / 3
+      for (const [u, v] of leaf) {
+        const tx = px + dx * u - dz * v,
+          tz = pz + dz * u + dx * v
+        litter.push(tx, terrainHeight(tx, tz) + well.rise + 0.004 + Math.abs(u) * 0.009, tz)
+        colors.push(tint.r, tint.g, tint.b)
+      }
+      for (let j = 1; j < leaf.length; j++)
+        triangles.push(base, base + j, base + (j === leaf.length - 1 ? 1 : j + 1))
+    }
   }
   const geo = new T.BufferGeometry()
   geo.setAttribute('position', new T.Float32BufferAttribute(position, 3))
@@ -96,5 +143,14 @@ export function treeWells(stems: { x: number; z: number; gap: number }[]) {
   const mesh = new T.Mesh(geo, ironwork())
   mesh.receiveShadow = true
   mesh.name = 'Sidewalk tree grates'
+  const fallen = new T.BufferGeometry()
+  fallen.setAttribute('position', new T.Float32BufferAttribute(litter, 3))
+  fallen.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+  fallen.setIndex(triangles)
+  fallen.computeVertexNormals()
+  const leaves = new T.Mesh(fallen, new T.MeshLambertMaterial({ vertexColors: true }))
+  leaves.name = 'Fallen maple leaves'
+  leaves.receiveShadow = true
+  mesh.add(leaves)
   return mesh
 }

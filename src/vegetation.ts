@@ -6,7 +6,8 @@ import { clamp, grid, inside, land, random, terrainHeight } from './world'
 import { nearby } from './streets'
 import { treeWells } from './vegetationWells'
 import { foliageAtlas } from './vegetationAtlas'
-import { treeModel, understory } from './vegetationMesh'
+import { crownTint, treeModel, understory } from './vegetationMesh'
+import { CanopyView } from './vegetationView'
 
 // Center each inferred crown over its bare-earth sample, excluding roads and
 // whichever buildings are actually in the current game (including local imports).
@@ -25,8 +26,6 @@ function grove(buildings: Building[]) {
       }
   }
   const result = []
-  const firs = [0x3a6242, 0x447055, 0x4d7552, 0x507051]
-  const broadleaf = [0x718b56, 0x859854, 0x768f50, 0x5e7b4f, 0x94a05a, 0x52744c, 0x658b61]
   for (const [e, s, dm, light] of crowns) {
     const point = grid(47.6205 - s / 111200, -122.3493 + e / 75000)
     const { x, z } = point
@@ -38,11 +37,11 @@ function grove(buildings: Building[]) {
     const rnd = random(e * 3667 + s * 37213)
     const height = dm * 0.1
     const fir = dm > 105 && rnd() < (dm > 204 ? 0.69 : light < 81 ? 0.45 : 0.13)
-    const colors = fir ? firs : broadleaf
-    const color = new T.Color(colors[Math.floor(rnd() * colors.length)]).multiplyScalar(
-      clamp(light / 86, 0.72, 1.22),
-    )
-    const width = Math.min(20, height) * (rnd() * 0.4 + 0.78)
+    const color = crownTint(fir, x, z, light, rnd())
+    // Give mature park trees room to spread without moving trunks or
+    // widening the small, closely planted sidewalk specimens over roads.
+    const spread = fir ? 1 : 1 + 0.22 * clamp((gap - 2) / 4, 0, 1) * clamp((height - 4) / 5, 0, 1)
+    const width = Math.min(20, height) * (rnd() * 0.4 + 0.78) * spread
     const y = terrainHeight(x, z)
     const matrix = new T.Matrix4().makeRotationY(rnd() * Math.PI * 2)
     matrix.scale(new T.Vector3(width, height, width * (0.85 + rnd() * 0.3))).setPosition(x, y, z)
@@ -58,8 +57,9 @@ function contactMaterial() {
   const ctx = c.getContext('2d')!
   const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64)
   g.addColorStop(0, '#000000bf')
-  g.addColorStop(0.18, '#00000066')
-  g.addColorStop(0.56, '#00000029')
+  g.addColorStop(0.12, '#05091374')
+  g.addColorStop(0.44, '#080f1d3a')
+  g.addColorStop(0.78, '#0b162313')
   g.addColorStop(1, '#00000000')
   ctx.fillStyle = g
   ctx.fillRect(0, 0, 128, 128)
@@ -86,6 +86,9 @@ function foliageMaterial(time: { value: number }) {
     float bend = max(0.,position.y);
     transformed.xz+=bend*vec2(sin(local.x*.711),cos(local.y))*.057;
     transformed.xz+=sin(position.y*vec2(14.,11.)+local)*bend*.023;
+    // Vary the spread and lift of individual tiers between trees.
+    transformed.xz+=position.xz*sin(position.y*8.+local.y)*.115;
+    transformed.y+=dot(position.xz,position.xz)*sin(local.x+6.*position.z)*.21;
   `
   depth.onBeforeCompile = (shader) => {
     // Leave wind out of cached sun passes. The shadow map samples much
@@ -107,19 +110,51 @@ function foliageMaterial(time: { value: number }) {
       float gust = breeze * 1.3 + dot(local, vec2(.11, .07));
       bool wood = uv.x > .66666 && uv.y > .5;
       if(wood) vColor.rgb=color.rgb;
+      else vColor.rgb *= mix(vec3(.87,.92,1.), vec3(1.19,1.04,.85),
+                              smoothstep(.4,.94,bend));
       float wind=.005;
       transformed.x += sin(gust)*wind*bend*bend;
       if(!wood) transformed.z+=sin(gust*1.7+position.x*22.+position.y*14.)*wind*.55*bend;
     `,
       )
-    shader.fragmentShader = shader.fragmentShader.replace(
-      '#include <normal_fragment_begin>',
-      `
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <map_fragment>',
+        `
+      #include <map_fragment>
+      // Generated atlas mips average leaves with transparent black. Recover
+      // covered color before alpha-to-coverage consumes the original alpha.
+      bool foliage = vMapUv.x < .66666 || vMapUv.y < .5;
+      if (foliage) diffuseColor.rgb = min(vec3(1.),diffuseColor.rgb/max(.32,diffuseColor.a));
+    `,
+      )
+      .replace(
+        '#include <normal_fragment_begin>',
+        `
       #include <normal_fragment_begin>
       // Both sides of each cluster follow its outward-facing crown normal.
       normal*=faceDirection;
     `,
-    )
+      )
+      .replace(
+        '#include <opaque_fragment>',
+        `
+      if (foliage) {
+        // Soft sky bounce around the crown. In the single-sun Lambert pass
+        // directLight already contains the scene's directional shadow sample.
+        outgoingLight += reflectedLight.indirectDiffuse * vec3(.46,.48,.67);
+        #if NUM_DIR_LIGHTS == 1
+          float facing = dot(normal, directLight.direction);
+          float through = max(0., -dot(geometryViewDir, directLight.direction));
+          float rim = 1. - abs(dot(normal, geometryViewDir));
+          float scatter = (.036 + .21*through*through) * (.35+.65*rim)
+                          * (1.-smoothstep(-.5,.32,facing));
+          outgoingLight += diffuseColor.rgb * directLight.color * vec3(1.,1.36,.62) * scatter;
+        #endif
+      }
+      #include <opaque_fragment>
+    `,
+      )
   }
   return { material, depth }
 }
@@ -166,29 +201,29 @@ export function vegetation(scene: T.Scene, buildings: Building[] = []) {
     'Root shade',
     false,
   )
-  const last = new T.Vector3(Infinity, Infinity, Infinity)
+  const view = new CanopyView()
   const pose = new T.Matrix4()
   const dimensions = new T.Vector3()
   const tint = new T.Color(0x729842)
-  let preset = -1
   return (elapsed: number, camera: T.Camera, quality: number) => {
     const pos = camera.position
     time.value = elapsed
-    if (preset === quality && pos.distanceToSquared(last) < 49) return
-    preset = quality
-    last.copy(pos)
+    if (!view.update(camera, quality)) return
     const near = [22, 50, 84, 125][quality] ** 2
     const mid = [130, 220, 350, 480][quality] ** 2
     const far = [800, 1300, 1850, 2500][quality] ** 2
     for (const batch of batches) batch.count = 0
     for (const { x, y, z, matrix, color, fir, height, width, plants, gap } of stems) {
-      const dist = (x - pos.x) ** 2 + (y + height * 0.55 - pos.y) ** 2 + (z - pos.z) ** 2
+      const center = y + height * 0.55
+      const dist = (x - pos.x) ** 2 + (center - pos.y) ** 2 + (z - pos.z) ** 2
       if (dist >= far) continue
+      if (dist >= mid && !view.visible(x, center, z, Math.max(width, height), Math.sqrt(dist)))
+        continue
       const mesh = trees[Number(fir)][dist < near ? 2 : dist < mid ? 1 : 0]
       mesh.setMatrixAt(mesh.count, matrix)
       mesh.setColorAt(mesh.count++, color)
       if (dist >= mid) continue
-      const d = Math.min(7, width * 0.66)
+      const d = Math.min(gap < 3.1 ? 6 : 11, width * (fir ? 0.64 : 0.82))
       pose.makeScale(d, 1, d).setPosition(x, y + (gap < 3.1 ? 0.185 : 0.047), z)
       pose.elements[1] = (terrainHeight(x + 0.5, z) - terrainHeight(x - 0.5, z)) * d
       pose.elements[9] = (terrainHeight(x, z + 0.5) - terrainHeight(x, z - 0.5)) * d

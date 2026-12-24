@@ -1,9 +1,23 @@
 import * as T from 'three'
-import { random } from './world'
+import { clamp, random } from './world.ts'
 
 const up = new T.Vector3(0, 1, 0)
 const polar = (angle: number, r: number, y: number) =>
   new T.Vector3(Math.cos(angle) * r, y, Math.sin(angle) * r)
+
+const firs = [0x536d59, 0x587862, 0x597453, 0x58755e]
+const maples = [0x88945b, 0x93a061, 0x7b8750, 0x6d8159, 0x9ca15c, 0x6b7e55, 0x788d61]
+const turning = [0xae8436, 0xba8036, 0xa8592f, 0xc69148]
+
+// The orthophoto supplies brightness, not species or season. Small stands turn
+// together, with individual golden and copper crowns among the green maples.
+export function crownTint(fir: boolean, x: number, z: number, light: number, seed: number) {
+  const stand = Math.sin(x * 0.039 + z * 0.017) * Math.sin(z * 0.051 - x * 0.011)
+  const autumn = 0.165 + stand * 0.23 + clamp((light - 85) * 0.002, -0.05, 0.06)
+  const palette = fir ? firs : seed < autumn ? turning : maples
+  const tint = palette[Math.floor(seed * 71) % palette.length]
+  return new T.Color(tint).multiplyScalar(clamp(light / 86, 0.8, 1.18))
+}
 
 // One indexed geometry per species/detail pair. Leaves follow the normals of
 // the whole crown, so a spray reads as one volume rather than a set of planes.
@@ -56,9 +70,15 @@ class Tree {
         .addScaledVector(right, x - 0.5)
         .addScaledVector(along, y)
         .addScaledVector(arc, bulge)
-      const normal = new T.Vector3(p.x * 2, p.y * 0.68 + 0.08, p.z * 2).normalize()
-      normal.addScaledVector(arc, bulge ? 0.35 : -0.065).normalize()
-      this.point(p, normal, cell, x, y, light * (0.42 + 0.61 * y))
+      // Crown normals wrap under the lower canopy and face up at its apex.
+      // Relative depth occludes lower interior leaves, leaving the tips bright.
+      const normal = new T.Vector3(p.x * 2, (p.y - 0.44) * 1.32, p.z * 2)
+      const exposure = clamp(normal.length(), 0, 1)
+      normal
+        .normalize()
+        .addScaledVector(arc, bulge ? 0.32 : -0.065)
+        .normalize()
+      this.point(p, normal, cell, x, y, light * (0.49 + 0.55 * y) * (0.66 + 0.59 * exposure))
     }
     // Arch the cluster along its stem and turn its edges down. A folded
     // silhouette also breaks up the straight edges when viewed side-on.
@@ -90,27 +110,37 @@ export function treeModel(fir: boolean, lod: number) {
   const junction = polar(0.52, 0.009, 0.22)
   if (lod === 0) {
     tree.branch(origin, polar(0, 0, 0.57), 0.016, 0.006, 3)
-    const w = fir ? 0.43 : 0.75
-    for (let i = 0; i < 3; i++)
-      tree.spray(
-        polar(0, 0, fir ? 0.15 : 0.25),
-        (i * Math.PI) / 3,
-        0,
-        w,
-        fir ? 0.93 : 0.8,
-        fir ? 4 : 3,
-        0.99,
-      )
-    for (let i = 0; i < 2; i++)
-      tree.spray(
-        polar(0.67, w * -0.45, 0.55 + i * 0.14),
-        0.67,
-        1.5,
-        w * (1 - i * 0.27),
-        w * 0.86,
-        3,
-        0.98,
-      )
+    if (fir) {
+      for (let i = 0; i < 3; i++)
+        tree.spray(polar(0, 0, 0.13), (i * Math.PI) / 3, 0.065, 0.5, 0.93, 4, 1.24)
+      for (let i = 0; i < 3; i++)
+        tree.spray(
+          polar(i * 2.4, -0.23 + i * 0.05, 0.34 + i * 0.2),
+          i * 2.4,
+          1.42,
+          0.49 - i * 0.1,
+          0.49 - i * 0.1,
+          3,
+          1.11,
+        )
+    } else {
+      // Overlapping inclined lobes have a full silhouette from overhead as
+      // well as from the street, without camera-facing planes or a flat lid.
+      for (let i = 0; i < 6; i++) {
+        const a = i * 2.39996
+        const top = i >= 4
+        tree.spray(
+          polar(a, top ? -0.09 : 0.012, (top ? 0.48 : 0.24) + rnd() * 0.093),
+          a,
+          top ? 0.86 : 0.71,
+          0.49 + rnd() * 0.105,
+          top ? 0.596 : 0.56,
+          3,
+          (top ? 1.14 : 0.91) + rnd() * 0.25,
+        )
+      }
+      tree.spray(polar(1.2, -0.23, 0.72), 1.2, 1.16, 0.46, 0.52, 3, 1.35)
+    }
     return tree.finish()
   }
   tree.branch(origin, junction, 0.02, 0.014, lod === 2 ? 10 : 5)

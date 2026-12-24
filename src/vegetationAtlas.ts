@@ -46,7 +46,14 @@ export function foliageAtlas() {
         r = Math.sqrt(rnd())
       const x = 256 + 153 * Math.cos(a) * r
       const y = 254 + 156 * Math.sin(a) * r
-      if (count < 55) stroke(256, 490, x - 256, y - 490, rnd() * 2 + 1, '#706656')
+      if (count < 55) {
+        c.lineWidth = rnd() * 2 + 1
+        c.strokeStyle = '#706656'
+        c.beginPath()
+        c.moveTo(256, 490)
+        c.quadraticCurveTo(256 + (x - 256) * 0.14, y + (490 - y) * 0.26, x, y)
+        c.stroke()
+      }
       const luminance = 133 + rnd() * 57 + 36 * (1 - y / 512)
       for (let k = 0; k < (count < 55 ? 21 : 31); k++) {
         const angle = rnd() * 6.28,
@@ -123,6 +130,27 @@ export function foliageAtlas() {
       const lean = 4 * Math.sin(x * 0.072 + y * 0.04)
       stroke(x, y, lean, len, rnd() * 5, rnd() > 0.58 ? '#2c1b1960' : '#ecdda330')
       if (i % 8 === 0) stroke(x + 2, y, lean, len, 0.9, '#f2ece667')
+    }
+    // Pale lichen blooms break up long vertical bark fissures. A separate
+    // seed keeps the foliage tiles independent of bark detail.
+    for (let i = 0; i < 46; i++) {
+      const x = size * relief(),
+        y = size * relief()
+      const span = 4 + relief() * 16
+      for (let j = 0; j < 46; j++) {
+        const theta = relief() * Math.PI * 2
+        const r = span * relief()
+        c.fillStyle = relief() > 0.53 ? '#9aab783d' : '#ced2b347'
+        c.beginPath()
+        c.arc(
+          x + Math.cos(theta) * r,
+          y + Math.sin(theta) * r * 1.2,
+          0.5 + relief() * 3,
+          0,
+          Math.PI * 2,
+        )
+        c.fill()
+      }
     }
   })
   cell(3, () => maple(120))
