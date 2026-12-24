@@ -1,3 +1,4 @@
+import { paintStreets } from './distantStreets'
 import { terrainIndices, terrainStride } from './terrainLod'
 import grassURL from '../assets/materials/leafy_grass_diff_1k.jpg'
 import pavingURL from '../assets/infrastructure/roads/concrete_floor_02_diff_1k.jpg'
@@ -28,12 +29,15 @@ const grass = detailMap(grassURL),
 
 function ambientMap(g: Region) {
   const canvas = document.createElement('canvas')
-  canvas.width = canvas.height = 1536
+  const side = g.name === 'city' ? 3072 : 1536
+  canvas.width = canvas.height = side
   const c = canvas.getContext('2d')!
-  c.fillStyle = 'white'
-  c.fillRect(0, 0, 1536, 1536)
-  c.scale(1536 / (g.right - g.x), 1536 / (g.bottom - g.z))
+  c.fillStyle = '#ff0000'
+  c.fillRect(0, 0, side, side)
+  c.scale(side / (g.right - g.x), side / (g.bottom - g.z))
   c.translate(-g.x, -g.z)
+  paintStreets(c, g)
+  c.globalCompositeOperation = 'multiply'
   c.fillStyle = '#b4b4b4'
   c.beginPath()
   for (const [, ring] of footprints) {
@@ -45,10 +49,12 @@ function ambientMap(g: Region) {
     for (const [lat, lon] of ring) c.lineTo((lon + 122.3493) * 75000, (47.6205 - lat) * 111200)
     c.closePath()
   }
-  c.shadowBlur = g.name === 'city' ? 3 : 8
+  c.shadowBlur = g.name === 'city' ? 6 : 8
   c.shadowColor = '#000b'
   c.fill()
-  return new T.CanvasTexture(canvas)
+  const map = new T.CanvasTexture(canvas)
+  map.anisotropy = 4
+  return map
 }
 function streetDetail(mat: T.MeshLambertMaterial, g: Region) {
   const ao = ambientMap(g)
@@ -71,25 +77,54 @@ function streetDetail(mat: T.MeshLambertMaterial, g: Region) {
     uniform float quality;
     varying vec3 worldP;
     ` +
-      shader.fragmentShader.replace(
-        '#include <map_fragment>',
-        `
+      shader.fragmentShader
+        .replace(
+          '#include <map_fragment>',
+          `
       #include <map_fragment>
       vec3 landColor=diffuseColor.rgb;
-      float coverage = smoothstep(.004,.042,landColor.g-min(landColor.b,landColor.r)*.98);
+      vec4 field=texture2D(contact,vMapUv);
+      float road=clamp(field.b/max(.05,field.r),0.,1.);
+      float reflectance=field.g/max(.01,field.b);
+      // Reconstruct sharper boundaries from coverage at medium distance.
+      // At long range preserve the area averages of the lower mip levels.
+      vec2 footprint=fwidth(vMapUv)*vec2(textureSize(contact,0));
+      float sharp=1.-smoothstep(.24,.86,max(footprint.x,footprint.y));
+      road=mix(road,smoothstep(.3,.7,road),sharp);
+      float sidewalk=smoothstep(.24,.31,reflectance);
+      float curbTone=.115+.30*sidewalk+.11*smoothstep(.163,.205,reflectance);
+      reflectance=mix(reflectance,curbTone,.72*sharp);
+      float green=landColor.g-dot(landColor.rb,vec2(.55,.45));
+      float coverage=smoothstep(.025,.29,green/(.025+landColor.g));
       float distanceToEye=length(cameraPosition-worldP);
-      float closeUp=1.-smoothstep(25.,180.,distanceToEye);
-      if(quality>.5 && closeUp>0.){
+      float closeUp=1.-smoothstep(38.,224.,distanceToEye);
+      // Replace deep shadows baked into the ortho with restrained diffuse
+      // albedo. Keep real ground variation under the dynamic sun and trees.
+      vec3 soil=mix(vec3(.188,.184,.177),vec3(.076,.121,.045),coverage);
+      vec3 base=mix(soil,landColor,.46);
+      float grain=1.;
+      if(quality>.5){
         vec2 st=worldP.xz;
-        vec3 concrete=texture2D(paving,st/3.6).rgb;
-        vec3 blades=texture2D(grass,st/2.).rgb;
-        vec3 dirt=mix(vec3(.17),landColor,.24)*(.19+concrete*2.1);
-        vec3 lawn=mix(vec3(.078,.134,.039),landColor,.26)*(.22+blades*5.1);
-        diffuseColor.rgb=mix(landColor,mix(dirt,lawn,coverage),closeUp*.96);
+        float macro=texture2D(paving,st/26.).g;
+        float small=texture2D(paving,st/3.6).g;
+        float blade=texture2D(grass,st/2.).g;
+        grain=.66+macro*.77+small*.55;
+        base=mix(base,soil,closeUp*.72)*mix(grain,.49+blade*4.5,coverage);
       }
-      diffuseColor.rgb *= texture2D(contact,vMapUv).r;
+      vec3 roadColor=mix(vec3(.9,.95,1.04),vec3(1.,.98,.92),smoothstep(.15,.32,reflectance));
+      diffuseColor.rgb=mix(base,roadColor*reflectance*grain,road)*max(.53,field.r);
     `,
-      )
+        )
+        .replace(
+          '#include <opaque_fragment>',
+          `
+        // Cool light reflected from neighbouring surfaces and warm, localized
+        // evening illumination. Leave the near campus lighting pass intact.
+        outgoingLight+=diffuseColor.rgb*vec3(.035,.048,.065)*(.35+.65*road);
+        outgoingLight+=vec3(1.,.54,.22)*(1.-field.a)*(.023+diffuseColor.rgb*.66);
+        #include <opaque_fragment>
+      `,
+        )
   }
 }
 
