@@ -1,8 +1,5 @@
 """Shared headless Blender studio and glTF export helpers for Emerald City."""
 
-import math
-from pathlib import Path
-
 import bpy
 from mathutils import Vector
 
@@ -24,7 +21,21 @@ def studio(directory, samples=12):
     scene.frame_start, scene.frame_end = 1, 25
     scene.unit_settings.system = 'METRIC'
     scene.world = bpy.data.worlds.new('Studio dome')
-    scene.world.color = (0.065, 0.085, 0.12)
+    scene.world.use_nodes = True
+    tree = scene.world.node_tree
+    sky = tree.nodes.get('Background')
+    coordinates = tree.nodes.new('ShaderNodeTexCoord')
+    split = tree.nodes.new('ShaderNodeSeparateXYZ')
+    scale = tree.nodes.new('ShaderNodeMapRange')
+    scale.inputs['From Min'].default_value = -.22
+    scale.inputs['From Max'].default_value = .52
+    ramp = tree.nodes.new('ShaderNodeValToRGB')
+    ramp.color_ramp.elements[0].color = (.078, .106, .142, 1.)
+    ramp.color_ramp.elements[1].color = (.009, .017, .027, 1.)
+    tree.links.new(coordinates.outputs['Generated'], split.inputs[0])
+    tree.links.new(split.outputs['Z'], scale.inputs[0])
+    tree.links.new(scale.outputs[0], ramp.inputs[0])
+    tree.links.new(ramp.outputs[0], sky.inputs['Color'])
     prefs = bpy.context.preferences.addons['cycles'].preferences
     for backend in ('METAL', 'OPTIX', 'HIP', 'CUDA', 'ONEAPI'):
         try:
@@ -143,6 +154,7 @@ def export(path, animated=True):
     bpy.ops.export_scene.gltf(
         filepath=str(path), export_format='GLB', export_yup=True, export_apply=False,
         export_animations=animated, export_animation_mode='SCENE', export_frame_range=True,
+        export_anim_scene_split_object=False,
         export_morph=True, export_texcoords=True, export_normals=True, export_use_gltfpack=False,
         export_cameras=False, export_lights=False, export_materials='EXPORT',
         export_copyright='Emerald City contributors, Apache-2.0',

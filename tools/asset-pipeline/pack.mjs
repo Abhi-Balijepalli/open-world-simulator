@@ -35,6 +35,16 @@ await validate(input, source)
 const doc = await io.readBinary(input)
 const transforms = [weld(), dedup(), prune({ keepLeaves: true, keepAttributes: true })]
 await doc.transform(...transforms, meshopt({ encoder: MeshoptEncoder, level: 'high' }))
+// A multi-material morph mesh referenced by two nodes produces duplicate
+// primitive names in Three. Give the second rig its own named mesh while
+// preserving shared accessors, so each animation track finds its own wing.
+const seen = new Set()
+for (const node of doc.getRoot().listNodes()) {
+  const mesh = node.getMesh()
+  if (!mesh?.listPrimitives().some((p) => p.listTargets().length)) continue
+  if (seen.has(mesh)) node.setMesh(mesh.clone().setName(node.getName() + '_morph'))
+  seen.add(mesh)
+}
 const bytes = await io.writeBinary(doc)
 
 // The Khronos validator cannot read EXT_meshopt_compression directly.
