@@ -8,6 +8,8 @@ import {
   uv,
   vec2,
   vec3,
+  vec4,
+  normalMap,
   wgslFn,
   uniform,
   uniformArray,
@@ -34,7 +36,7 @@ fn centered(x:f32, spacing:f32) -> f32 {
 }`
 
 const street = wgslFn(/* wgsl */ `
-fn streetFinish(st:vec2f, road:vec4f, raw:f32, field:vec3f, rough:f32) -> vec4f {
+fn streetFinish(st:vec2f, road:vec4f, raw:f32, field:vec4f, rough:f32, detail:f32) -> mat3x3f {
   let px=max(fwidth(st),vec2f(.0001));
   let edge=abs(st.x);
   let start=st.y-road.y;
@@ -45,9 +47,23 @@ fn streetFinish(st:vec2f, road:vec4f, raw:f32, field:vec3f, rough:f32) -> vec4f 
   let grit=clamp(.36+raw*3.4+.21*(field.z-.5),.12,1.);
   let ivory=vec3f(.69,.68,.59);
   let amber=vec3f(.86,.44,.036);
-  let tone=raw*(.78+.29*field.x+.23*field.y+.17*(field.z-.5));
+  let drift=(field.x-.5)*.48+(field.y-.5)*.045;
+  let tire=abs(centered(edge+drift-1.72,3.41));
+  let wheel=(1.-smoothstep(.05,.45,abs(tire-.79)))*smoothstep(-.5,4.,dist)*(1.-step(.5,road.w));
+  let patchX=abs(centered(st.x-.61,5.12))-.56;
+  let patchZ=abs(centered(st.y+2.63,27.4))-2.65;
+  let cut=max(patchX,patchZ)+(field.z-.5)*.047;
+  let tarmac=step(.46,field.w)*(1.-smoothstep(-.007,.007,cut));
+  let pixel=max(px.x,px.y);
+  let seam=band(cut,.021,pixel)*step(.46,field.w);
+  let fissure=1.-smoothstep(.036,.092,raw);
+  let asphalt=mix(raw,.101,.05+fissure*.84*smoothstep(.28,.67,.71*field.x+.29*field.y));
+  let tone=asphalt*(.78+.29*field.x+.23*field.y+.17*(field.z-.5))*
+    (1.-(.16+.11*field.y)*wheel-.18*tarmac-.42*seam);
   var base=vec3f(tone*.94,tone*.948,tone);
   var paint=0.;
+  var iron=0.;
+  var bevel=vec2f(0.);
   if(road.w<.5){
     let arterial=step(6.35,road.x);
     let openLane=smoothstep(4.42,4.51,dist);
@@ -70,19 +86,47 @@ fn streetFinish(st:vec2f, road:vec4f, raw:f32, field:vec3f, rough:f32) -> vec4f 
       let arrow=min(max(head,z-.45-.68*x),shaft);
       white=max(white,1.-smoothstep(-.5,.5,arrow/max(px.x,px.y)));
     }
-    paint=max(center,white)*clamp(grit*(.69+.29*field.y+.23*field.z),.08,.98);
+    paint=max(center,white)*clamp(grit*(.69+.29*field.y+.23*field.z)-.29*wheel,.08,.98);
     base=mix(base,mix(ivory,amber,center),paint);
+    if(detail>0.){
+      let inlet=vec2f(curb-.259,dist-7.);
+      if(approach<0. && abs(inlet.x)<.27 && abs(inlet.y)<.51){
+        let rim=max(abs(inlet.x)-.225,abs(inlet.y)-.455);
+        let slot=band(centered(inlet.y,.071),.022,px.y)*band(inlet.x,.198,px.x);
+        let bars=max(band(inlet.x,.017,px.x),band(abs(inlet.x)-.126,.013,px.x));
+        let casting=.087-.079*slot*(1.-bars)-.062*band(rim,.026,pixel);
+        iron=detail*(1.-smoothstep(-pixel,pixel,rim));
+        base=mix(base,vec3f(1.,.94,.9)*casting*(.64+grit*.46),iron);
+      }
+      let utility=vec2f(st.x+1.64,centered(start-19.4,46.3));
+      let r=length(utility);
+      if(r<.55 && dist>6.){
+        let diamond=vec2f(utility.x-utility.y,utility.x+utility.y)*.707;
+        let grid=abs(fract(diamond/.041+.5)-.5);
+        let ribs=band(min(grid.x,grid.y)*.041,.004,pixel)*band(r,.276,pixel);
+        let lip=band(r-.36,.013,pixel);
+        let hole=band(length(vec2f(abs(utility.x)-.233,utility.y)),.019,pixel);
+        let casting=.079+.06*ribs+.082*lip-.062*band(r-.327,.014,pixel)-.074*hole;
+        iron=detail*(1.-smoothstep(.39-pixel,.39+pixel,r));
+        base*=1.-.5*band(r-.397,.033,pixel);
+        base=mix(base,vec3f(1.,.92,.82)*casting*(.7+grit*.46),iron);
+        bevel+=utility*(lip-ribs)*.57;
+      }
+      let stud=band(edge,.047,px.x)*band(centered(st.y,9.),.06,px.y)*detail*openLane*step(4.8,road.x);
+      base=mix(base,amber*1.43,stud);
+    }
   }else if(road.w<1.5){
     let stall=band(centered(st.x,${stallWidth}),.033,px.x)*band(st.y,2.55,px.y);
     paint=stall*step(-.04,st.x)*step(st.x,road.x+.04)*grit;
     base=mix(base*.79,ivory,paint);
   }
-  return vec4f(base,mix(rough,.53,paint));
+  let gloss=mix(clamp(rough-.14*wheel-.12*tarmac,.35,.91),.53,paint);
+  return mat3x3f(base,vec3f(mix(gloss,.47,iron),iron*.74,1.-.53*paint-.8*iron),vec3f(bevel*detail,0.));
 }
 ${stripe}`)
 
 const sidewalk = wgslFn(/* wgsl */ `
-fn walkFinish(st:vec2f, road:vec4f, raw:f32, field:vec3f, rough:f32) -> vec4f {
+fn walkFinish(st:vec2f, road:vec4f, raw:f32, field:vec4f, rough:f32, detail:f32) -> mat3x3f {
   let px=max(fwidth(st),vec2f(.0001));
   let edge=abs(st.x);
   let dist=min(st.y-road.y,road.z-st.y);
@@ -90,9 +134,10 @@ fn walkFinish(st:vec2f, road:vec4f, raw:f32, field:vec3f, rough:f32) -> vec4f {
   let line=centered(st.y,1.85);
   let joint=band(line,.009,px.y);
   let border=band(edge-.24,.011,px.x);
-  let v=(raw*.63+.142+kerb*.05)*(.925+field.y*.14);
+  let v=(raw*.63+.142+kerb*.05)*(.83+field.w*.19+field.y*.14);
   var base=vec3f(v,v*.964,v*.919);
   var plate=0.;
+  var bevel=vec2f(0.);
   if(road.w>1.5){
     let trim=edge>=road.x-.224;
     let dims=vec2f(.46,.232);
@@ -103,19 +148,22 @@ fn walkFinish(st:vec2f, road:vec4f, raw:f32, field:vec3f, rough:f32) -> vec4f {
     let pointing=max(band(grout.x,.004,pw.x),band(grout.y,.004,pw.y));
     let brick=select(vec3f(.89,.8,.7),vec3f(.64,.54,.479),trim);
     base=brick*v*(.81+.38*field.x)*(1.-.48*pointing);
+    bevel=sign(select(grout,grout.yx,trim))*pointing*.22;
   }else{
     let score=max(border,joint*(1.-.54*kerb));
     let cut=max(band(line,.024,px.y),band(edge-.24,.024,px.x));
     base*=1.-.62*score+.095*(cut-score);
     base*=1.-(.15+.37*field.z)*(1.-smoothstep(.005,.091,edge));
     base*=1.-(.31+.27*field.y)*smoothstep(2.98,3.11,edge);
+    bevel=vec2f(sign(edge-.24)*border,sign(line)*joint)*.32;
     plate=step(9.,road.z-road.y)*band(dist-1.66,1.25,px.y)*band(edge-.58,.34,px.x);
     let stud=fract(st*16.)-.5;
     let bump=band(length(stud),.215,max(px.x,px.y)*16.);
     let rubber=vec3f(.86,.44,.036)*(.68+bump*.29)*(.66+raw*1.6);
     base=mix(base,rubber,plate);
+    bevel+=plate*stud*bump*2.;
   }
-  return vec4f(base,mix(rough,.53,plate*.77));
+  return mat3x3f(base,vec3f(mix(rough,.53,plate*.77),0.,1.),vec3f(bevel*detail,0.));
 }
 ${stripe}`)
 
@@ -146,7 +194,10 @@ export function nativePavement(mat: T.MeshStandardMaterial) {
   const road = attribute('road', 'vec4')
   const city = positionWorld.xz
   const grain = (scale: number) => texture(pavingField, city.mul(scale / 128)).r
-  const field = vec3(grain(0.138), grain(1.44), grain(9))
+  const sector = walk
+    ? vec2(st.y.div(1.85).floor(), road.x.mul(7))
+    : st.add(vec2(1.95, 16.33)).div(vec2(5.12, 27.4)).floor().add(0.5)
+  const field = vec4(grain(0.138), grain(1.44), grain(9), texture(pavingField, sector.div(128)).r)
   const raw = texture(mat.map!).g
   const fineUV = vec2(st.x.mul(0.81).add(st.y.mul(0.587)), st.y.mul(0.81).sub(st.x.mul(0.587))).div(
     0.93,
@@ -162,7 +213,12 @@ export function nativePavement(mat: T.MeshStandardMaterial) {
   const rough = mat.roughnessMap
     ? texture(mat.roughnessMap).g.mul(mat.roughness).clamp(0.35, 0.91)
     : mat.roughness
-  const finish = (walk ? sidewalk : street)({ st, road, raw: scan, field, rough })
+  // Evaluate the material once. The three columns hold color, surface
+  // response (roughness, metalness, relief) and tangent-space bevel.
+  const finish = (walk ? sidewalk : street)({ st, road, raw: scan, field, rough, detail })
+  const tint = finish.element(int(0))
+  const response = finish.element(int(1))
+  const bevel = finish.element(int(2)).xy
   const contact = pavingOcclusion
     ? texture(
         pavingOcclusion.map,
@@ -171,12 +227,31 @@ export function nativePavement(mat: T.MeshStandardMaterial) {
         .r.mul(depth.smoothstep(...fixtureFade).oneMinus())
         .oneMinus()
     : float(1)
-  material.colorNode = finish.rgb.mul(contact)
-  material.roughnessNode = finish.a
+  material.colorNode = tint.mul(contact)
+  material.roughnessNode = response.x
+  material.metalnessNode = response.y
+  if (mat.normalMap) {
+    const micro = texture(mat.normalMap, fineUV).xy.mul(2).sub(1)
+    const grainNormal = vec2(
+      micro.x.mul(0.81).sub(micro.y.mul(0.587)),
+      micro.x.mul(0.587).add(micro.y.mul(0.81)),
+    )
+      .mul(0.19)
+      .mul(detail)
+    const normal = texture(mat.normalMap)
+    const slope = normal.xy
+      .mul(2)
+      .sub(1)
+      .mul(vec2(mat.normalScale.x, mat.normalScale.y))
+      .add(grainNormal)
+      .mul(response.z)
+      .add(bevel)
+    material.normalNode = normalMap(vec3(slope.mul(0.5).add(0.5), normal.z))
+  }
   if (pools && trafficBeam) {
     const tex = city.div(2400).add(0.5)
     const lamp = texture(pools, vec2(tex.x, tex.y.oneMinus())).r
-    const glow = vec3(1, 0.55, 0.225).mul(lamp).mul(finish.rgb.mul(1.43).add(0.055))
+    const glow = vec3(1, 0.55, 0.225).mul(lamp).mul(tint.mul(1.43).add(0.055))
     const cars = uniformArray(trafficBeam, 'vec4')
     const beams = Fn(() => {
       const intensity = float(0).toVar()
@@ -187,7 +262,7 @@ export function nativePavement(mat: T.MeshStandardMaterial) {
       })
       return intensity.mul(depth.smoothstep(85, 135).oneMinus())
     })()
-    const headlights = vec3(0.93, 0.946, 1).mul(beams).mul(finish.rgb.mul(1.37).add(0.103))
+    const headlights = vec3(0.93, 0.946, 1).mul(beams).mul(tint.mul(1.37).add(0.103))
     material.emissiveNode = glow.add(headlights).mul(contact)
   }
   material.userData = mat.userData
