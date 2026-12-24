@@ -2,7 +2,8 @@
 
     python tests/browser.py [http://localhost:5173/]
 
-Uses an isolated browser profile and software WebGL 2 for headless Linux.
+Uses an isolated profile, ANGLE Metal on macOS and a software WebGL 2
+fallback on headless Linux. All interactions use the public game UI.
 """
 
 import os
@@ -32,20 +33,116 @@ def check_chart(page: Page, selector: str) -> None:
     )
 
 
+def check_world(page: Page) -> None:
+    """Sample the rendered world without the overlaid HTML instruments."""
+    page.wait_for_function(
+        """() => {
+            const world = document.querySelector('#world')
+            const gl = world.getContext('webgl2')
+            if (!gl || gl.isContextLost() || !gl.drawingBufferWidth) return false
+            // Read during animation, before the WebGL drawing buffer is discarded.
+            const ctx = new OffscreenCanvas(32, 20).getContext('2d')
+            ctx.drawImage(world, 0, 0, 32, 20)
+            const pixels = ctx.getImageData(0, 0, 32, 20).data
+            return new Set(new Uint32Array(pixels.buffer)).size > 32
+        }""",
+        polling="raf",
+    )
+
+
+def check_atmosphere(page: Page) -> None:
+    """Legacy sky indices must not select mist, even when the old index is 1."""
+    climate = page.locator("#climate")
+    expect(climate.locator("option")).to_have_text(["Violet sunset", "Marine mist"])
+    for legacy_sky in (0, 1, 5):
+        page.evaluate(
+            """sky => localStorage.setItem('emerald.settings',
+                JSON.stringify([0, 7, false, sky]))""",
+            legacy_sky,
+        )
+        page.reload()
+        expect(page.locator("#alt")).to_have_text(re.compile(r"\d+"))
+        expect(climate).to_have_value("Violet sunset")
+        expect(page.locator("#sensitivity")).to_have_value("7")
+        expect(page.locator("#showHints")).not_to_be_checked()
+    page.keyboard.press("t")
+    expect(climate).to_have_value("Marine mist")
+    check_world(page)
+    page.reload()
+    expect(page.locator("#alt")).to_have_text(re.compile(r"\d+"))
+    expect(climate).to_have_value("Marine mist")
+    page.keyboard.press("t")
+    expect(climate).to_have_value("Violet sunset")
+    check_world(page)
+    print("Dry sunset migration, mist toggle and saved settings passed", flush=True)
+
+
+def check_viewpoints(page: Page) -> None:
+    """Tracking changes the target. Visiting a viewpoint also moves the pilot."""
+    key = page.keyboard.press
+    start = page.locator("#alt").inner_text()
+    page.set_viewport_size({"width": 1440, "height": 900})
+    key("m")
+    expect(page.locator("#visit")).to_be_in_viewport(ratio=0.99)
+    page.locator("#locations").get_by_role("button", name="International Fountain").click()
+    expect(page.locator("#poi")).to_contain_text("International Fountain")
+    expect(page.locator("#alt")).to_have_text(start)
+    for width, height, viewpoint in (
+        (740, 520, "Broad Street sidewalk"),
+        (610, 520, "Elliott Bay"),
+        (860, 570, "Museum of Pop Culture"),
+    ):
+        page.set_viewport_size({"width": width, "height": height})
+        key("m")
+        expect(page.locator("#atlas")).to_be_visible()
+        assert page.locator("#panel").evaluate(
+            "panel => panel.scrollWidth <= panel.clientWidth"
+        ), f"Map overflows at {width} × {height}"
+        starts = page.get_by_label("Start from")
+        visit = page.get_by_role("button", name="Go there")
+        # Check visibility before Playwright scrolls either control into view.
+        expect(starts).to_be_in_viewport(ratio=0.99)
+        expect(visit).to_be_in_viewport(ratio=0.99)
+        starts.select_option(label=viewpoint)
+        visit.click()
+        expect(page.locator("#panel")).not_to_be_visible()
+        expect(page.locator("#spd")).to_have_text("0")
+        if viewpoint == "Broad Street sidewalk":
+            expect(page.locator("#nearStreet")).to_have_text("BROAD ST")
+            expect(page.locator("#district")).to_have_text("Seattle Center")
+        elif viewpoint == "Elliott Bay":
+            expect(page.locator("#district")).to_have_text("Elliott Bay")
+            expect(page.locator("#nearStreet")).to_be_empty()
+        else:
+            expect(page.locator("#poi")).to_contain_text(viewpoint)
+            expect(page.locator("#district")).to_have_text("Seattle Center")
+        expect(page.locator("#alt")).not_to_have_text(start)
+        for selector in ("#alt", "#spd"):
+            expect(page.locator(selector)).to_be_in_viewport()
+        check_world(page)
+    key("r")
+    expect(page.locator("#alt")).to_have_text(start)
+    expect(page.locator("#poi")).to_contain_text("Space Needle")
+    print("Tracking, viewpoint travel, compact displays and return passed", flush=True)
+
+
 def exercise(page: Page, url: str) -> None:
     page.add_init_script(
-        """localStorage.setItem('emerald.settings', JSON.stringify([0, 5, true]))"""
+        """if (!localStorage.getItem('emerald.settings'))
+            localStorage.setItem('emerald.settings', JSON.stringify([0, 5, true]))"""
     )
     page.goto(url)
     expect(page.locator("#alt")).to_have_text(re.compile(r"\d+"))
-    assert page.locator("#world").evaluate(
+    check_world(page)
+    device = page.locator("#world").evaluate(
         """canvas => {
             const gl = canvas.getContext('webgl2')
-            return gl && !gl.isContextLost() && gl.drawingBufferWidth > 0
+            const debug = gl.getExtension('WEBGL_debug_renderer_info')
+            return gl.getParameter(debug ? debug.UNMASKED_RENDERER_WEBGL : gl.RENDERER)
         }"""
-    ), "No active WebGL 2 rendering context"
+    )
     check_chart(page, "#mini")
-    print("World, WebGL 2 and radar ready", flush=True)
+    print("World, WebGL 2 and radar ready •", device, flush=True)
 
     key = page.keyboard.press
     key("v")
@@ -55,7 +152,7 @@ def exercise(page: Page, url: str) -> None:
     expect(page.locator("#toolName")).to_have_text("Impact wave")
     key("f")
     expect(page.locator("#energy")).not_to_have_text("100%")
-    print("Impact wave:", page.locator("#notice").text_content(), flush=True)
+    print("Impact wave •", page.locator("#notice").text_content(), flush=True)
 
     key("m")
     expect(page.locator("#atlas")).to_be_visible()
@@ -92,9 +189,14 @@ def exercise(page: Page, url: str) -> None:
     width = page.locator("#world").evaluate("canvas => canvas.width")
     page.locator("#check").click()
     expect(page.locator("#device")).to_have_text(re.compile(r"\d+ FPS"))
-    print("Software benchmark:", page.locator("#device").text_content(), flush=True)
-    quality.select_option(index=2)
-    assert page.locator("#world").evaluate("canvas => canvas.width") > width
+    expect(page.locator("#device")).to_contain_text("Suggested preset")
+    print("Scene benchmark •", page.locator("#device").text_content(), flush=True)
+    for index in (1, 2, 3):
+        quality.select_option(index=index)
+        assert page.locator("#world").evaluate("canvas => canvas.width") > width
+        page.locator("#resume").click()
+        check_world(page)
+        page.locator("#settings").click()
     quality.select_option(index=0)
     page.locator("#resume").click()
 
@@ -131,6 +233,8 @@ def exercise(page: Page, url: str) -> None:
     key("r")
     expect(altitude).to_have_text(str(start))
     print("Boost to Elliott Bay, dive and resurfacing passed", flush=True)
+    check_viewpoints(page)
+    check_atmosphere(page)
 
 
 def main() -> None:
@@ -140,9 +244,14 @@ def main() -> None:
         raise SystemExit("Install Chromium or set CHROMIUM_PATH to its executable")
     errors = []
     with sync_playwright() as playwright:
+        flags = ["--enable-gpu"]
+        if sys.platform == "darwin":
+            flags.append("--use-angle=metal")
+        elif sys.platform.startswith("linux"):
+            flags.append("--enable-unsafe-swiftshader")
         browser = playwright.chromium.launch(
             executable_path=chromium,
-            args=["--enable-unsafe-swiftshader"],
+            args=flags,
         )
         try:
             page = browser.new_page(viewport={"width": 860, "height": 570})
