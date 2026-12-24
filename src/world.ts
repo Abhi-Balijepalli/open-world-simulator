@@ -147,7 +147,14 @@ export function move(
   } else p.vx = p.vz = 0
   const floor = nextLand && !crossedWall ? terrainHeight(p.x, p.z) + sole : -95
   p.y += p.vy * dt
-  if (wet && !vertical && !forward && !brake) p.y += Math.min(1.25, -p.y * 1.6) * dt
+  if (wet && !vertical && !forward && !brake) {
+    p.y += Math.min(1.25, -p.y * 1.6) * dt
+    // Settle on the surface instead of hovering at a negative submillimeter depth.
+    if (p.y > -0.01 && p.y < 0 && Math.abs(p.vy) < 0.01) {
+      p.y = 0
+      p.vy = 0
+    }
+  }
   p.grounded = floor > 0 && p.y <= floor + (walking ? 0.28 : 0.00001) && vertical <= 0
   if (p.grounded || p.y < floor || p.y >= 18000) {
     p.y = p.grounded ? floor : clamp(p.y, floor, 18000)

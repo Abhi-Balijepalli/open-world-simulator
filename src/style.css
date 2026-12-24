@@ -485,7 +485,6 @@ input {
     top: 54px;
   }
   #hints,
-  #instruments,
   #toolName,
   .location kbd,
   #view kbd {
@@ -524,9 +523,27 @@ input {
   position: absolute;
   inset: 0;
 }
-.first #instruments,
 .first #hints {
   display: none;
+}
+/* The canvas pitch ladder and tapes only render above this size. */
+@media (min-width: 760px) and (min-height: 560px) {
+  .first #instruments {
+    display: none;
+  }
+}
+@media (max-width: 759px), (max-height: 559px) {
+  #instruments {
+    width: min(76vw, 360px);
+    font-variant-numeric: tabular-nums;
+  }
+  #instruments div {
+    padding: 3px 7px;
+    background: #071d28a8;
+  }
+  #instruments strong {
+    font-size: 20px;
+  }
 }
 .first .identity h1 {
   font-size: 19px;

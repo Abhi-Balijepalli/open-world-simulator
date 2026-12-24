@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { clamp, land, terrainHeight, type Player } from './world'
+import { clamp, land, terrainHeight, type Player } from './world.ts'
 
 export function chase(camera: T.PerspectiveCamera) {
   const pivot = new T.Vector3(),
@@ -34,7 +34,8 @@ export function chase(camera: T.PerspectiveCamera) {
     pivot.set(p.x, p.y, p.z)
     camera.position.copy(pivot)
     if (first) {
-      camera.position.y += 0.64
+      // The water shader and the instruments must agree during shallow dives.
+      camera.position.y = p.y < 0 ? Math.min(-0.1, p.y + 0.64) : p.y + 0.64
       return true
     }
     offset.set(0, center - 0.15 * high, follow + 0.55 * high).applyQuaternion(camera.quaternion)
