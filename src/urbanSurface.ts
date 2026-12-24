@@ -5,10 +5,9 @@ import { random, terrainHeight } from './world'
 import { skyUniforms } from './climate'
 import { pavementInputs, pavingProgram } from './pavementShader'
 import { parkingRows, lotEast, stallWidth, type Road } from './urbanNetwork'
-import asphalt from '../assets/infrastructure/roads/asphalt_02_diff_1k.jpg'
+import { asphaltTexture, concreteTexture } from './streetTextures.ts'
 import aggregate from '../assets/infrastructure/roads/asphalt_02_nor_gl_1k.jpg'
 import roughness from '../assets/infrastructure/roads/asphalt_02_arm_1k.jpg'
-import concrete from '../assets/infrastructure/roads/concrete_floor_02_diff_1k.jpg'
 import grit from '../assets/infrastructure/roads/concrete_floor_02_nor_gl_1k.jpg'
 
 function surface(walk: boolean, field: T.DataTexture) {
@@ -20,10 +19,8 @@ function surface(walk: boolean, field: T.DataTexture) {
     t.repeat.setScalar(walk ? 0.5 : 1 / 3)
     return t
   }
-  const map = tile(walk ? concrete : asphalt)
-  map.colorSpace = T.SRGBColorSpace
   const mat = new T.MeshStandardMaterial({
-    map,
+    map: walk ? concreteTexture() : asphaltTexture(),
     normalMap: tile(walk ? grit : aggregate),
     normalScale: new T.Vector2(0.42, 0.42),
     roughnessMap: walk ? null : tile(roughness),
