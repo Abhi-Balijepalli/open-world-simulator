@@ -1,3 +1,4 @@
+import { shoreline } from './reflections'
 import { vegetation } from './vegetation'
 import { urban } from './urban'
 import { tickCampus } from './campus'
@@ -90,6 +91,7 @@ const buildings = city(scene, localLayer?.buildings),
   lod = detailLevel(scene),
   physics = damage(scene, buildings, sun),
   suit = armor(camera)
+const reflections = shoreline(renderer, scene)
 const canopy = vegetation(scene, buildings)
 const streetscape = urban(scene)
 const flash = box(camera, new T.MeshBasicMaterial({ color: 0x8bffef }), 0, 0, -45, 0.08, 0.08, 89)
@@ -139,8 +141,8 @@ function resize() {
   el('qualityInfo').textContent = [
     'Fast flight with a shorter view, reduced resolution and no sun shadows.',
     'Native resolution with a 1K shadow map and sky reflections.',
-    'Detailed terrain, 2K shadows and sharper reflections. Up to 1.35× resolution.',
-    '4K shadows, fine waves, full terrain filtering and 1.5–2× supersampling.',
+    'Detailed terrain, 2K shadows and skyline reflections. Up to 1.35× resolution.',
+    '4K shadows, sharper bay reflections, fine waves and 1.5–2× supersampling.',
   ][quality]
   el('device').textContent =
     'WebGL 2 • ' +
@@ -478,6 +480,7 @@ function tick(now: number) {
     chart(p, buildings, target)
     lastChart = elapsed
   }
+  reflections(camera, pref.selectedIndex, elapsed)
   renderer.render(scene, camera)
 }
 if (import.meta.env.DEV && new URLSearchParams(location.search).has('qa')) {

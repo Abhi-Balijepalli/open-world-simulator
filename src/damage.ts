@@ -1,3 +1,4 @@
+import { reflectionLayer } from './reflections'
 import * as T from 'three'
 import { inside, land, random, terrainHeight, type Player } from './world'
 import { intersection, type Building } from './buildings'
@@ -57,6 +58,7 @@ export function damage(scene: T.Scene, buildings: Building[], sun: T.Directional
     const g = settled ? rubbleGeometry(b) : shellGeometry(b, hits)
     const mesh = new T.Mesh(g, settled ? interior : [b.wall, b.roof, interior])
     mesh.name = 'Fractured exterior'
+    mesh.layers.enable(reflectionLayer)
     mesh.castShadow = mesh.receiveShadow = true
     shells.set(i, mesh)
     scene.add(mesh)

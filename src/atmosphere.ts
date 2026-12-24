@@ -1,3 +1,4 @@
+import { waterView } from './reflections'
 import { skyUniforms } from './climate'
 import * as T from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
@@ -29,6 +30,7 @@ function surface(sky: boolean, tex: T.Texture) {
     depthWrite: !sky,
     uniforms: {
       ...skyUniforms,
+      ...waterView,
       time: { value: 0 },
       field: { value: tex },
       ultra: { value: false },
@@ -41,6 +43,9 @@ function surface(sky: boolean, tex: T.Texture) {
     uniform sampler2D field;
     ${noise}
     uniform sampler2D skyMap;
+    uniform sampler2D cityLight;
+    uniform mat4 mirrorMatrix;
+    uniform float mirrorWeight;
     uniform bool hasSky;
     uniform float darkness,storm;
     uniform vec3 solar,horizon;
@@ -82,7 +87,20 @@ function surface(sky: boolean, tex: T.Texture) {
       float fresnel=pow(1.-clamp(abs(dot(d,normal)),0.,1.),5.);
       float glint=pow(max(0.,dot(reflection,solar)),670.);
       vec3 waterTint=vec3(.004,.058,.081)*(.42+waves*.91)*(1.-darkness*.92);
-      c=mix(waterTint,skyColor(reflection),.06+.66*fresnel);
+      vec3 radiance=skyColor(reflection);
+      if (mirrorWeight>0.) {
+        vec4 projected = mirrorMatrix * vec4(pos,1.);
+        vec2 plane = projected.xy / projected.w * .5 + .5;
+        // Wave slopes spread the reflected light most along the vertical
+        // axis. Preserve recognizable building edges at the distant shore.
+        float spread = .19+.37*(1.-fresnel);
+        plane += vec2(normal.x*.24,normal.z)*spread;
+        vec2 edge=min(plane,1.-plane);
+        float mask = smoothstep(.0,.036,min(edge.x,edge.y))*step(.0,projected.w);
+        vec4 sampleLight=texture2D(cityLight,plane);
+        radiance += mask*mirrorWeight*(sampleLight.rgb-radiance*sampleLight.a);
+      }
+      c=mix(waterTint,radiance,.083+.78*fresnel);
       c+=vec3(1.,.76,.47)*glint*5.*(1.-storm)*(1.-darkness);
       float path=length(pos.xz-cameraPosition.xz)/(1.+max(0.,cameraPosition.y-500.)*.0011);
       c=mix(c,horizon,smoothstep(1100.,18000.,path)*.86);
@@ -103,7 +121,7 @@ function surface(sky: boolean, tex: T.Texture) {
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
       if (cameraPosition.y>0.0) {
-        float rim=1.-smoothstep(.0,.085,abs(d.y));
+        float rim=1.-smoothstep(.0,${sky ? '.085' : '.016'},abs(d.y));
         gl_FragColor.rgb=mix(gl_FragColor.rgb,linearToOutputTexel(vec4(horizon,1.)).rgb,rim*.86);
       }
     }`,
@@ -194,6 +212,7 @@ export function environment(scene: T.Scene) {
     plane = jet()
   const ships = Array.from({ length: 7 }, () => boat.clone()),
     jets = Array.from({ length: 4 }, () => plane.clone())
+  for (const ship of ships) ship.name = 'Ferry'
   scene.add(...ships, ...jets)
   return (t: number, camera: T.Camera, ultra = false) => {
     sky.position.copy(camera.position)
