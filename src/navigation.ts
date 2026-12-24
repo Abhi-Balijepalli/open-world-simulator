@@ -1,5 +1,6 @@
-import {sheet,surface,streets} from './streets'
-import { shore, sites, ground, rad, type Player, type Block } from './world'
+import type { Building } from './buildings'
+import { sheet, surface, streets } from './streets'
+import { mainland, lake, sites, ground, rad, type Player } from './world'
 import * as T from 'three'
 
 const ctx = (id: string) => (document.getElementById(id) as HTMLCanvasElement).getContext('2d')!
@@ -24,45 +25,60 @@ export function compass(p: Player) {
   document.getElementById('degree')!.textContent = (Math.round(a) % 360) + '°'
 }
 
-let cached:HTMLCanvasElement|undefined
-export let streetTarget:{name:string,x:number,z:number,h:number}|undefined
-export function followStreet(name:string,p:Player){
-  streetTarget=undefined
-  let best=Infinity
-  for(const road of streets){
-    if(road.name!==name)continue
-    const a=road.points[0],b=road.points.at(-1)!
-    const x=(a.x+b.x)/2,z=(a.z+b.z)/2,d=Math.hypot(x-p.x,z-p.z)
-    if(d<best){best=d;streetTarget={name,x,z,h:0}}
+let cached: HTMLCanvasElement | undefined
+export let streetTarget: { name: string; x: number; z: number; h: number } | undefined
+export function followStreet(name: string, p: Player) {
+  streetTarget = undefined
+  let best = Infinity
+  for (const road of streets) {
+    if (road.name !== name) continue
+    const a = road.points[0],
+      b = road.points.at(-1)!
+    const x = (a.x + b.x) / 2,
+      z = (a.z + b.z) / 2,
+      d = Math.hypot(x - p.x, z - p.z)
+    if (d < best) {
+      best = d
+      streetTarget = { name, x, z, h: 0 }
+    }
   }
   return streetTarget
 }
-function labelRoads(c:CanvasRenderingContext2D,scale:number,rotation:number){
-  const used=new Set<string>()
-  const placed:{x:number,z:number}[]=[]
-  const t=c.getTransform()
-  for(const road of streets){
-    if(used.has(road.name)||(!streetTarget&&road.width<13))continue
-    const a=road.points[0],b=road.points.at(-1)!
-    const x=(a.x+b.x)/2,z=(a.z+b.z)/2
-    const pt=t.transformPoint({x,y:z})
-    if(pt.x<90||pt.x>1100||pt.y<55||pt.y>1030)continue
-    if(placed.some(q=>Math.hypot(q.x-x,q.z-z)*scale<185))continue
-    if(sites.some(q=>Math.hypot(q.x-x,q.z-z)*scale<150))continue
-    placed.push({x,z});used.add(road.name)
-    c.save();c.translate(x,z)
-    let angle=Math.atan2(b.z-a.z,b.x-a.x)
-    if(Math.cos(angle+rotation)<0)angle+=Math.PI
-    c.rotate(angle);c.scale(1/scale,1/scale)
-    c.font='bold 22px sans-serif';c.textAlign='center'
-    c.fillStyle='#d2e6f0';c.strokeStyle='#0f202a';c.lineWidth=6
-    c.strokeText(road.name,0,0);c.fillText(road.name,0,0)
+function labelRoads(c: CanvasRenderingContext2D, scale: number, rotation: number) {
+  const used = new Set<string>()
+  const placed: { x: number; z: number }[] = []
+  const t = c.getTransform()
+  for (const road of streets) {
+    if (used.has(road.name) || (!streetTarget && road.width < 13)) continue
+    const a = road.points[0],
+      b = road.points.at(-1)!
+    const x = (a.x + b.x) / 2,
+      z = (a.z + b.z) / 2
+    const pt = t.transformPoint({ x, y: z })
+    if (pt.x < 90 || pt.x > 1100 || pt.y < 55 || pt.y > 1030) continue
+    if (placed.some((q) => Math.hypot(q.x - x, q.z - z) * scale < 185)) continue
+    if (sites.some((q) => Math.hypot(q.x - x, q.z - z) * scale < 150)) continue
+    placed.push({ x, z })
+    used.add(road.name)
+    c.save()
+    c.translate(x, z)
+    let angle = Math.atan2(b.z - a.z, b.x - a.x)
+    if (Math.cos(angle + rotation) < 0) angle += Math.PI
+    c.rotate(angle)
+    c.scale(1 / scale, 1 / scale)
+    c.font = 'bold 22px sans-serif'
+    c.textAlign = 'center'
+    c.fillStyle = '#d2e6f0'
+    c.strokeStyle = '#0f202a'
+    c.lineWidth = 6
+    c.strokeText(road.name, 0, 0)
+    c.fillText(road.name, 0, 0)
     c.restore()
   }
 }
-export function chart(p: Player, buildings: Block[], target: number, large = false) {
+export function chart(p: Player, buildings: Building[], target: number, large = false) {
   const c = ctx(large ? 'bigMap' : 'mini'),
-    scale = large ? (streetTarget?1.15:0.29) : 0.245
+    scale = large ? (streetTarget ? 1.15 : 0.29) : 0.245
   const cx = c.canvas.width / 2,
     cy = c.canvas.height / 2
   c.fillStyle = '#094252'
@@ -71,43 +87,55 @@ export function chart(p: Player, buildings: Block[], target: number, large = fal
   c.translate(cx, cy)
   c.rotate(large ? -Math.PI / 6 : Math.PI - p.yaw)
   c.scale(scale, scale)
-  c.translate(large ? -(streetTarget?.x??0) : -p.x, large ? -(streetTarget?.z??1000) : -p.z)
+  c.translate(large ? -(streetTarget?.x ?? 0) : -p.x, large ? -(streetTarget?.z ?? 1000) : -p.z)
   c.beginPath()
-  c.moveTo(shore(-3400), -3400)
-  c.lineTo(4900, -3400)
-  c.lineTo(4900, 5800)
-  c.lineTo(-390, 5800)
-  c.lineTo(-390, 1200)
-  c.closePath()
+  for (const ring of [mainland, lake]) {
+    c.moveTo(ring[0].x, ring[0].z)
+    for (const pt of ring) c.lineTo(pt.x, pt.z)
+    c.closePath()
+  }
   c.fillStyle = '#152932'
-  c.fill()
+  c.fill('evenodd')
   c.strokeStyle = '#72b0ab'
   c.lineWidth = 6
   c.stroke()
   c.save()
-  c.clip()
-  if(!cached){
-    cached=document.createElement('canvas')
-    cached.width=cached.height=3072
-    surface(cached.getContext('2d')!,true)
+  c.clip('evenodd')
+  if (!cached) {
+    cached = document.createElement('canvas')
+    cached.width = cached.height = 3072
+    surface(cached.getContext('2d')!, true)
   }
-  c.drawImage(cached,sheet.x,sheet.z,sheet.size,sheet.size)
+  c.drawImage(cached, sheet.x, sheet.z, sheet.size, sheet.size)
   c.fillStyle = '#8caaa936'
-  for (const b of buildings) if(!('hp' in b)||b.hp)c.fillRect(b.x-b.w/2,b.z-b.d/2,b.w,b.d)
-  if(large)labelRoads(c,scale,-Math.PI/6)
-  if(streetTarget){
-    c.strokeStyle='#76ffdc';c.lineWidth=7/scale
+  for (const b of buildings) {
+    if (!b.hp || (!large && (Math.abs(p.x - b.x) > 1200 || Math.abs(p.z - b.z) > 1200))) continue
     c.beginPath()
-    for(const r of streets)if(r.name===streetTarget.name){
-      c.moveTo(r.points[0].x,r.points[0].z)
-      for(const pt of r.points)c.lineTo(pt.x,pt.z)
-    }
+    for (const pt of b.ring) c.lineTo(pt.x, pt.z)
+    c.closePath()
+    c.fill()
+  }
+  if (large) labelRoads(c, scale, -Math.PI / 6)
+  if (streetTarget) {
+    c.strokeStyle = '#76ffdc'
+    c.lineWidth = 7 / scale
+    c.beginPath()
+    for (const r of streets)
+      if (r.name === streetTarget.name) {
+        c.moveTo(r.points[0].x, r.points[0].z)
+        for (const pt of r.points) c.lineTo(pt.x, pt.z)
+      }
     c.stroke()
-    if(large){
+    if (large) {
       c.save()
-      c.translate(streetTarget.x,streetTarget.z);c.rotate(Math.PI/6)
-      c.fillStyle='#062925';c.fillRect(-145,-53,290,42);c.textAlign='center'
-      c.font='bold 22px sans-serif';c.fillStyle='#76ffdc';c.fillText(streetTarget.name,0,-25,280)
+      c.translate(streetTarget.x, streetTarget.z)
+      c.rotate(Math.PI / 6)
+      c.fillStyle = '#062925'
+      c.fillRect(-145, -53, 290, 42)
+      c.textAlign = 'center'
+      c.font = 'bold 22px sans-serif'
+      c.fillStyle = '#76ffdc'
+      c.fillText(streetTarget.name, 0, -25, 280)
       c.restore()
     }
   }
@@ -115,7 +143,8 @@ export function chart(p: Player, buildings: Block[], target: number, large = fal
   sites.forEach((s, i) => {
     c.save()
     c.translate(s.x, s.z)
-    c.rotate(Math.PI / 4);c.scale(.29/scale,.29/scale)
+    c.rotate(Math.PI / 4)
+    c.scale(0.29 / scale, 0.29 / scale)
     c.fillStyle = target === i ? '#6effd9' : '#f6f7f5'
     c.fillRect(-16, -16, 32, 32)
     if (large) {
@@ -129,7 +158,8 @@ export function chart(p: Player, buildings: Block[], target: number, large = fal
     c.restore()
   })
   c.translate(p.x, p.z)
-  c.rotate(p.yaw + Math.PI);c.scale(.24/scale,.24/scale)
+  c.rotate(p.yaw + Math.PI)
+  c.scale(0.24 / scale, 0.24 / scale)
   c.fillStyle = '#68ffdc33'
   c.beginPath()
   c.moveTo(0, 0)
@@ -155,7 +185,7 @@ export function chart(p: Player, buildings: Block[], target: number, large = fal
   c.fillText('N', cx - (cy - 27) * Math.sin(theta), cy - (cy - 27) * Math.cos(theta) + 9)
 }
 export function track(camera: T.Camera, i: number) {
-  const s = streetTarget??sites[i],
+  const s = streetTarget ?? sites[i],
     v = new T.Vector3(s.x, ground + s.h + 10, s.z)
   const dist = v.distanceTo(camera.position)
   const label = document.getElementById('poi')!
@@ -163,9 +193,9 @@ export function track(camera: T.Camera, i: number) {
   label.hidden = v.z > 1 || v.z < 0 || Math.abs(v.x) > 0.85 || v.y > 0.65 || v.y < -0.69
   label.style.left = (v.x + 1) * 50 + '%'
   label.style.top = (1 - v.y) * 50 + '%'
-  const text=label.querySelector('span')!
-  text.textContent=s.name
-  const range=document.createElement('em')
-  range.textContent=dist<1000?Math.round(dist)+' m':(dist/1000).toFixed(1)+' km'
+  const text = label.querySelector('span')!
+  text.textContent = s.name
+  const range = document.createElement('em')
+  range.textContent = dist < 1000 ? Math.round(dist) + ' m' : (dist / 1000).toFixed(1) + ' km'
   text.append(range)
 }

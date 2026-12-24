@@ -1,6 +1,6 @@
 import * as T from 'three'
-import { ground, type Player } from './world'
-import { type Building } from './scenery'
+import { ground, inside, type Player } from './world'
+import { intersection, type Building } from './buildings'
 import { particles } from './effects'
 
 export function damage(scene: T.Scene, buildings: Building[], sun: T.DirectionalLight) {
@@ -15,29 +15,15 @@ export function damage(scene: T.Scene, buildings: Building[], sun: T.Directional
   const ray = new T.Ray(),
     hit = new T.Vector3(),
     contact = new T.Vector3()
-  const original = buildings.map((b) =>
-    b.pieces.map(([mesh, id]) => {
-      const m = new T.Matrix4()
-      mesh.getMatrixAt(id, m)
-      return m
-    }),
-  )
   const chunks = new T.InstancedMesh(new T.BoxGeometry(), new T.MeshLambertMaterial(), 384)
   chunks.frustumCulled = false
   chunks.count = 0
   scene.add(chunks)
   const pieces: { mesh: T.Object3D; v: T.Vector3; spin: number; sleep: boolean }[] = []
   let cursor = 0
-  function visible(i: number, on: boolean) {
-    buildings[i].pieces.forEach(([mesh, id], k) => {
-      mesh.setMatrixAt(id, on ? original[i][k] : new T.Matrix4().makeScale(0, 0, 0))
-      mesh.instanceMatrix.needsUpdate = true
-    })
-    sun.shadow.needsUpdate = true
-  }
   function collapse(i: number) {
     const b = buildings[i]
-    visible(i, false)
+    sun.shadow.needsUpdate = true
     for (let j = 0; j < 4; j++)
       for (let k = 0; k < 4; k++)
         for (let l = 0; l < 4; l++) {
@@ -68,20 +54,10 @@ export function damage(scene: T.Scene, buildings: Building[], sun: T.Directional
     fx.emit('concrete', x, y, z, 62, 25)
     fx.emit('spark', x, y, z, 48, 42)
     fx.emit('dust', x, y, z, 74, 11)
+    b.paint(b.hp)
     if (!b.hp) collapse(i)
-    else {
-      const [mesh, id] = b.pieces[0]
-      mesh.setColorAt(id, new T.Color(b.hp === 2 ? 0x86776c : 0x504944))
-      mesh.instanceColor!.needsUpdate = true
-    }
     return b.hp ? 'Structure • ' + Math.round((100 * b.hp) / 3) + '% intact' : 'Structure destroyed'
   }
-  const palette = buildings.map((b) => {
-    const [mesh, id] = b.pieces[0]
-    const c = new T.Color()
-    mesh.getColorAt(id, c)
-    return c
-  })
   return {
     splash: fx.splash,
     use(camera: T.Camera, tool: number) {
@@ -90,7 +66,12 @@ export function damage(scene: T.Scene, buildings: Building[], sun: T.Directional
       let nearest = 1800,
         index = -1
       for (let i = 0; i < boxes.length; i++) {
-        if (!buildings[i].hp || !ray.intersectBox(boxes[i], hit)) continue
+        if (
+          !buildings[i].hp ||
+          !ray.intersectBox(boxes[i], hit) ||
+          !intersection(buildings[i], ray, hit)
+        )
+          continue
         const d = ray.origin.distanceTo(hit)
         if (d < nearest) {
           nearest = d
@@ -106,7 +87,7 @@ export function damage(scene: T.Scene, buildings: Building[], sun: T.Directional
     collide(p: Player, previous: T.Vector3) {
       hit.set(p.x, p.y, p.z)
       for (let i = 0; i < boxes.length; i++) {
-        if (!buildings[i].hp || !boxes[i].containsPoint(hit)) continue
+        if (!buildings[i].hp || !boxes[i].containsPoint(hit) || !inside(buildings[i].ring, hit)) continue
         if (p.speed > 200) {
           contact.copy(hit)
           return impact(i, 3)
@@ -148,10 +129,8 @@ export function damage(scene: T.Scene, buildings: Building[], sun: T.Directional
       buildings.forEach((b, i) => {
         if (b.hp === 3) return
         b.hp = 3
-        visible(i, true)
-        const [mesh, id] = b.pieces[0]
-        mesh.setColorAt(id, palette[i])
-        mesh.instanceColor!.needsUpdate = true
+        b.paint(3)
+        sun.shadow.needsUpdate = true
       })
       fx.clear()
       pieces.length = cursor = 0

@@ -18,7 +18,7 @@ The original source is the [Geofabrik Washington extract](https://download.geofa
 
 ## Reproduction
 
-Use Python 3.12 in a fresh virtual environment and run the script from an empty working directory. It downloads two pinned GitHub archives, verifies SHA-256 for the source files and writes the source caches and JSON outputs in the working directory. Keep only the two JSON files for distribution.
+Use Python 3.12 in a fresh virtual environment and run the script from an empty working directory. It downloads two pinned GitHub archives, verifies SHA-256 for the source files and writes the source caches and JSON outputs in the working directory. Keep only the generated JSON files for distribution.
 
 ```sh
 python -m pip install pmtiles==3.8.2 mapbox-vector-tile==2.3.0 pyproj==3.8.0 shapely==2.2.0
@@ -29,3 +29,20 @@ python /path/to/extract.py
 | --- | --- |
 | streets.json | `c7bc186fb73f3adf04cf11ce4224f281baa4dd80caa39f9187d766eb6e7c4513` |
 | paths.json | `f11bb2bf792199bbd97990f0591d03997def455b42540b672df2d1fde38bdc6a` |
+
+## OpenStreetMap buildings and water
+
+**© [OpenMapTiles](https://www.openmaptiles.org/) and © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)**. Distribute the independently derived building and water databases under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Preserve both credits in the map UI. OpenMapTiles supplies the schema. No style or imagery from the upstream app is used.
+
+Source archive [michaelthoreau/pedestrian-sketchiness-map](https://github.com/michaelthoreau/pedestrian-sketchiness-map/tree/8733f95d715a8c79056c0d5af1d81e2a20120c74) contains `public/basemap-seattle.pmtiles`, a Planetiler OpenMapTiles build from a [BBBike Seattle extract](https://download.bbbike.org/osm/bbbike/Seattle/). Tile metadata records December 26, 2025 for OSM replication and December 30, 2025 for the build. The OSM layers are snapshots from different dates.
+
+- `buildings.json` contains 6,540 building outlines as `[renderHeightInMeters, points]`. Polygon exteriors are selected by centroid, merged by feature ID and height across neighboring tiles, and filtered for valid geometry and a minimum area of roughly ten square meters. Points are latitude-longitude pairs. Height comes from the tiles' render_height field and may be inferred. Values of five meters, the prevalent default, and nonpositive values become zero to request a visual fallback. 4,216 heights use this sentinel. Overlapping building parts, absent courtyards and incomplete heights limit accuracy.
+- `water.json` contains the two main water exteriors in bounds, Elliott Bay and Lake Union. The export merges tile outlines of lakes, rivers and ocean, clips to the coverage rectangle and omits small pools and interior rings. Treat boundary edges as clipping lines, not coastlines.
+- Both exports use zoom 14. Rings close implicitly by joining the final vertex to the first. Six-decimal output precision does not guarantee equivalent measurement accuracy.
+
+Keep `extract.py`, `footprints.py` and `water.py` in the same directory. In the same Python environment, run `python /path/to/footprints.py` and `python /path/to/water.py` from your working directory. They share a SHA-256-checked local cache, `base.pmtiles`. The pinned GitHub archive is over 180 MB and the source tile database is about 33 MB.
+
+| File | SHA-256 from the verified export |
+| --- | --- |
+| buildings.json | `b94bf2795d8fa38d60f027a4e2fa0f9f878d0149545e45f06567c61d5ba733af` |
+| water.json | `c01b5499b03c84dbf016376738bd0f6749a2fd94225eb5af2d2a5e7e9c9fd517` |

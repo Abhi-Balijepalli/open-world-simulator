@@ -10,8 +10,13 @@
   "dependencies": {
     "@fontsource/barlow-condensed": "^5.3.1",
     "@fontsource/space-grotesk": "^5.3.1",
+    "@mapbox/vector-tile": "^3.0.0",
+    "fflate": "^0.8.4",
     "lucide": "^1.96.0",
-    "three": "^0.180.0"
+    "pbf": "^5.2.1",
+    "proj4": "^2.23.0",
+    "three": "^0.180.0",
+    "wa-sqlite": "^1.0.0"
   },
   "devDependencies": {
     "@types/three": "^0.180.0",

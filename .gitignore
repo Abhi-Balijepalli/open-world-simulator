@@ -3,3 +3,9 @@ dist/
 .npm/
 .env*
 test-results/
+__pycache__/
+.venv/
+*.mbtiles
+*.pmtiles
+*.gpkg
+*.zip

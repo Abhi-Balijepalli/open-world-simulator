@@ -1,8 +1,11 @@
 import { streetNames, nearby } from './streets'
 import { followStreet, streetTarget } from './navigation'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
-import pathData from '../data/paths.json' with {type:'json'}
+import pathData from '../data/paths.json' with { type: 'json' }
 import './style.css'
+import { stored, localMenu } from './local'
+import buildingData from '../data/buildings.json' with { type: 'json' }
+import waterData from '../data/water.json' with { type: 'json' }
 import { visor } from './visor'
 import * as T from 'three'
 import {
@@ -50,6 +53,8 @@ if (!canvas.getContext('webgl2', { antialias: true, alpha: false })) {
   document.body.append('Emerald City needs WebGL 2. Enable hardware acceleration and reload.')
   throw Error('WebGL 2 unavailable')
 }
+const localLayer = await stored().catch(() => undefined)
+localMenu(localLayer)
 const renderer = new T.WebGLRenderer({ canvas, antialias: true })
 const scene = new T.Scene()
 const camera = new T.PerspectiveCamera(57, 1, 0.08, 65000)
@@ -69,12 +74,12 @@ scene.add(sun, new T.HemisphereLight(0xe1f2ff, 0xc1b5ad, 1.74))
 const fog = new T.FogExp2(0xffd5b6, 0.00026)
 scene.fog = fog
 const weather = environment(scene)
-const buildings = city(scene),
+const buildings = city(scene, localLayer?.buildings),
   lod = detailLevel(scene),
   physics = damage(scene, buildings, sun),
   suit = armor(camera)
 const flash = box(camera, new T.MeshBasicMaterial({ color: 0x8bffef }), 0, 0, -45, 0.08, 0.08, 89)
-let reflections:T.Texture|undefined
+let reflections: T.Texture | undefined
 const p = spawn(),
   keys = new Set<string>(),
   previous = new T.Vector3()
@@ -94,15 +99,15 @@ let sample = 0,
   frames = 0
 function resize() {
   const quality = pref.selectedIndex
-  if(quality>0&&!reflections){
-    const pmrem=new T.PMREMGenerator(renderer)
-    const studio=new RoomEnvironment()
-    reflections=pmrem.fromScene(studio,.055).texture
+  if (quality > 0 && !reflections) {
+    const pmrem = new T.PMREMGenerator(renderer)
+    const studio = new RoomEnvironment()
+    reflections = pmrem.fromScene(studio, 0.025).texture
     studio.dispose()
     pmrem.dispose()
   }
-  scene.environment=quality>0?reflections!:null
-  scene.environmentIntensity=.65
+  scene.environment = quality > 0 ? reflections! : null
+  scene.environmentIntensity = 0.65
   renderer.shadowMap.enabled = quality > 0
   sun.shadow.needsUpdate = true
   lod(quality === 0, camera.position)
@@ -204,7 +209,8 @@ function openPage(title: string) {
     help: 'Controls',
     prefs: 'Settings',
     atlas: 'City map',
-    credits:'Credits',
+    credits: 'Credits',
+    localMaps: 'Local maps',
   }))
     el(id).hidden = title !== page
   if (title === 'City map') chart(p, buildings, target, true)
@@ -232,37 +238,51 @@ sites.forEach((s, i) => {
   }
   el('locations').append(b)
 })
-const input=el('streetSearch') as HTMLInputElement
-for(const name of streetNames)el('streetNames').append(new Option(name,name))
-function clearStreet(){
-  followStreet('',p)
-  input.value=''
+const input = el('streetSearch') as HTMLInputElement
+for (const name of streetNames) el('streetNames').append(new Option(name, name))
+function clearStreet() {
+  followStreet('', p)
+  input.value = ''
   input.setCustomValidity('')
 }
-function findStreet(){
-  const name=input.value.trim().toUpperCase()
-  if(!followStreet(name,p)){
+function findStreet() {
+  const name = input.value.trim().toUpperCase()
+  if (!followStreet(name, p)) {
     input.setCustomValidity('Choose a street from the Seattle list.')
     input.reportValidity()
     return false
   }
   input.setCustomValidity('')
-  input.value=name
-  chart(p,buildings,target,true)
+  input.value = name
+  chart(p, buildings, target, true)
   return true
 }
-input.oninput=()=>input.setCustomValidity('')
-input.onchange=()=>{if(input.value)findStreet()}
-input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();findStreet()}}
-el('overview').onclick=()=>{clearStreet();chart(p,buildings,target,true)}
-el('streetGo').onclick=()=>{
-  if(!findStreet())return
-  panel.close()
-  say('Tracking '+streetTarget!.name)
+input.oninput = () => input.setCustomValidity('')
+input.onchange = () => {
+  if (input.value) findStreet()
 }
-const download=el('dataDownload') as HTMLAnchorElement
-download.onclick=()=>{
-  if(!download.hasAttribute('href'))download.href=URL.createObjectURL(new Blob([JSON.stringify(pathData)],{type:'application/json'}))
+input.onkeydown = (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault()
+    findStreet()
+  }
+}
+el('overview').onclick = () => {
+  clearStreet()
+  chart(p, buildings, target, true)
+}
+el('streetGo').onclick = () => {
+  if (!findStreet()) return
+  panel.close()
+  say('Tracking ' + streetTarget!.name)
+}
+for (const [id, data] of [
+  ['dataDownload', pathData],
+  ['buildingDownload', buildingData],
+  ['waterDownload', waterData],
+] as const) {
+  const download = el(id) as HTMLAnchorElement
+  download.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }))
 }
 el('return').onclick = home
 el('reset').onclick = () => {
@@ -313,7 +333,7 @@ const key = (s: string) => Number(keys.has(s))
 let last = performance.now(),
   lastChart = -1
 function tick(now: number) {
-  const dt = Math.min((now - last) / 1000, 0.1)
+  const dt = clamp((now - last) / 1000, 0, 0.1)
   last = now
   if (panel.open) {
     if (sample) {
@@ -364,6 +384,13 @@ function tick(now: number) {
   camera.updateMatrixWorld()
   suit(elapsed, first, boost && p.speed > 0, tool, shot / 0.21, charge)
   flash.visible = shot > 0.1
+  if (flash.visible) {
+    const origin = first ? new T.Vector3(0.44, -0.26, -1.1) : new T.Vector3(0.6, -1.9, -6.4)
+    const end = new T.Vector3(0, 0, -170)
+    flash.position.lerpVectors(origin, end, 0.5)
+    flash.scale.z = origin.distanceTo(end)
+    flash.quaternion.setFromUnitVectors(new T.Vector3(0, 0, 1), end.sub(origin).normalize())
+  }
   weather(elapsed, camera, pref.selectedIndex >= 2)
   charge = Math.min(100, charge + dt * 5)
   el('energy').textContent = Math.floor(charge) + '%'
@@ -372,7 +399,9 @@ function tick(now: number) {
   el('alt').textContent = Math.round(Math.abs(p.y)).toLocaleString()
   el('spd').textContent = String(Math.round(p.speed * 3.6))
   el('district').textContent = !land(p.x, p.z)
-    ? 'Elliott Bay'
+    ? p.x > 0
+      ? 'Lake Union'
+      : 'Elliott Bay'
     : p.z < 550
       ? 'Seattle Center'
       : p.z < 1250
@@ -382,7 +411,7 @@ function tick(now: number) {
   compass(p)
   track(camera, target)
   if (elapsed - lastChart > 0.1) {
-    el('nearStreet').textContent=land(p.x,p.z)?nearby(p.x,p.z).name:''
+    el('nearStreet').textContent = land(p.x, p.z) ? nearby(p.x, p.z).name : ''
     chart(p, buildings, target)
     lastChart = elapsed
   }

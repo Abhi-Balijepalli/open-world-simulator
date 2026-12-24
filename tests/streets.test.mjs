@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { fitBlock, nearby, paths, sheet, streetNames, streets } from '../src/streets.ts'
-import { blocks, grid, land } from '../src/world.ts'
+import { nearby, paths, sheet, streetNames, streets } from '../src/streets.ts'
+import { grid, inside } from '../src/world.ts'
 
 test('the street index preserves downtown names, directions and distinct roads', () => {
   assert.ok(streets.length >= 2000)
@@ -46,20 +46,28 @@ test('WGS84 street centerlines project into the correct local cells and resolve 
   assert.equal(nearby(-2200, 0).name, '')
 })
 
-test('fitting procedural blocks preserves clear lots and keeps footprints off roads and water', () => {
-  const original = blocks()
-  const fitted = original.flatMap(fitBlock)
-  assert.ok(fitted.length > 3000)
-  assert.ok(fitted.length < original.length)
-  for (const b of fitted) {
-    assert.ok(b.w > 0 && b.d > 0 && b.h > 0)
-    assert.ok(land(b.x - b.w / 2, b.z + b.d / 2))
-    const radius = Math.hypot(b.w, b.d) / 2
-    const { clearance } = nearby(b.x, b.z, radius + 2)
-    assert.ok(clearance >= radius + 2 - 1e-6, JSON.stringify(b))
+import footprints from '../data/buildings.json' with { type: 'json' }
+test('building footprints have valid heights, include Seattle towers and respect the coverage bounds', () => {
+  assert.equal(footprints.length, 6540)
+  assert.ok(footprints.some(([h]) => h === 259))
+  assert.ok(footprints.some(([h]) => h === 286))
+  for (const [height, points] of footprints) {
+    assert.ok(height >= 0 && height < 400)
+    assert.ok(points.length >= 3)
+    for (const [lat, lon] of points) {
+      assert.ok(lat > 47.58 && lat < 47.65 && lon > -122.4 && lon < -122.3)
+    }
   }
-  const clear = { x: 0, z: 0, w: 10, d: 10, h: 20 }
-  assert.deepEqual(fitBlock(clear), [clear])
-  const obstructed = { ...grid(47.611837, -122.3328005), w: 40, d: 40, h: 30 }
-  assert.deepEqual(fitBlock(obstructed), [])
+})
+test('concave courtyards are excluded from collision', () => {
+  const outline = [
+    { x: 0, z: 0 },
+    { x: 3, z: 0 },
+    { x: 3, z: 1 },
+    { x: 1, z: 1 },
+    { x: 1, z: 3 },
+    { x: 0, z: 3 },
+  ]
+  assert.ok(inside(outline, { x: 0.5, z: 2 }))
+  assert.ok(!inside(outline, { x: 2, z: 2 }))
 })

@@ -1,10 +1,14 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { spawn, move, grid, land, blocks, shore } from '../src/world.ts'
-test('Needle anchors the grid and buildings stay inland', () => {
+import { spawn, move, grid, land, inside, mainland, lake } from '../src/world.ts'
+test('Needle anchors the grid and water boundaries agree with imported polygons', () => {
   assert.deepEqual(grid(47.6205, -122.3493), { x: 0, z: 0 })
-  assert.ok(blocks().length > 3000)
-  for (const b of blocks()) assert.ok(land(b.x - b.w / 2, b.z + b.d / 2))
+  assert.ok(land(0, 0))
+  assert.ok(!land(-1600, 0))
+  assert.ok(!land(1600, -500))
+  for (let x = -1800; x < 1900; x += 65)
+    for (let z = -1450; z < 2800; z += 55)
+      assert.equal(land(x, z), inside(mainland, { x, z }) && !inside(lake, { x, z }))
 })
 test('high flight saturates at 18 km, dive stops on ground', () => {
   const p = spawn()
@@ -14,9 +18,9 @@ test('high flight saturates at 18 km, dive stops on ground', () => {
   assert.equal(p.y, 14)
 })
 test('submersion slows propulsion and a seawall stops a submerged suit', () => {
-  const p = { ...spawn(), x: shore(0) - 10, y: -2, z: 0 }
+  const p = { ...spawn(), x: -785, y: -2, z: 0 }
   move(p, 0, -1, 0, true, 1)
-  assert.equal(p.x, shore(0) - 10)
+  assert.equal(p.x, -785)
   assert.equal(p.speed, 0)
   move(p, 0, 0, 1, true, 1)
   assert.equal(p.speed, 40)
