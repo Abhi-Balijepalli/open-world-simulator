@@ -9,3 +9,6 @@ __pycache__/
 *.pmtiles
 *.gpkg
 *.zip
+.tools/
+*.blend
+*.blend[0-9]
