@@ -179,6 +179,7 @@ export class Fleet {
     if (!count) return
     const m = new T.InstancedMesh(this.kit.build(), material, count)
     m.name = this.name
+    if (this.name === 'Streetlights') m.userData.lampPoses = this.transforms
     m.frustumCulled = false
     m.castShadow = this.shadows
     m.receiveShadow = true

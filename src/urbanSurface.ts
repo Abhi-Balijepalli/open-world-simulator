@@ -2,7 +2,7 @@ import * as T from 'three'
 import { cos30, eastScale, southScale, grids } from './elevation'
 import { skyUniforms } from './climate'
 import { terrainHeight } from './world'
-import type { Road } from './urbanNetwork'
+import { parkingRows, lotEast, stallWidth, type Road } from './urbanNetwork'
 import asphalt from '../assets/infrastructure/roads/asphalt_02_diff_1k.jpg'
 import aggregate from '../assets/infrastructure/roads/asphalt_02_nor_gl_1k.jpg'
 import roughness from '../assets/infrastructure/roads/asphalt_02_arm_1k.jpg'
@@ -85,6 +85,11 @@ function surface(walk: boolean) {
           vec3 base=vec3(raw*.89,raw*.9,raw*.93)*strip;
           base*=.84+.49*texture2D(map,st*.047).r;
           base*=1.-.5*band(halfWidth-edge,.17);
+          if(indexRoad.w>0.5){
+             center=0.;
+             white=band(fract(st.x/${stallWidth}+.5)-.5,.016)*step(abs(st.y),2.55)*step(0.,st.x)*step(st.x,halfWidth);
+             base*=.75;
+          }
           base=mix(base,ivory,white*wear);
           diffuseColor.rgb=mix(base,amber,center*wear);
         `) +
@@ -129,13 +134,14 @@ function clip(input: Vertex[], d: (p: Vertex) => number) {
   return output
 }
 const grid = grids[0]
+type SurfaceTag = Pick<Road, 'width' | 'length' | 'begin' | 'end'> & { parking?: boolean }
 class Batch {
   xyz: number[] = []
   uv: number[] = []
   meta: number[] = []
   indices: number[] = []
   constructor(public walk: boolean) {}
-  emit(road: Road, poly: Vertex[]) {
+  emit(road: SurfaceTag, poly: Vertex[]) {
     if (poly.length < 3) return
     const base = this.xyz.length / 3
     for (const p of poly) {
@@ -149,12 +155,12 @@ class Batch {
         road.width * 0.5,
         road.begin.inset || -10,
         road.length - (road.end.inset || -10),
-        0,
+        road.parking ? 1 : 0,
       )
     }
     for (let j = 2; j < poly.length; j++) this.indices.push(base, base + j - 1, base + j)
   }
-  patch(road: Road, poly: Vertex[]) {
+  patch(road: SurfaceTag, poly: Vertex[]) {
     const v = poly.map((p) => p.v)
     for (let j = Math.floor(Math.min(...v)); j < Math.max(...v); j++) {
       const row = clip(
@@ -178,6 +184,40 @@ class Batch {
         )
       }
     }
+  }
+  parking() {
+    // Cover the drop-off drive and mark the stall divisions in one batch.
+    const add = (
+      center: number,
+      north: number,
+      south: number,
+      west: number,
+      east: number,
+      count: number,
+    ) => {
+      const inset = { name: '', inset: 0 }
+      const tag = {
+        width: 2 * count * stallWidth,
+        length: south - north,
+        begin: inset,
+        end: inset,
+        parking: true,
+      }
+      const at = (e: number, s: number) => ({
+        u: (e / eastScale - grid.x) / grid.step,
+        v: (s / southScale - grid.z) / grid.step,
+        side: lotEast - e,
+        along: s - center,
+        y: 0.032,
+      })
+      this.patch(tag, [at(east, north), at(west, north), at(west, south), at(east, south)])
+    }
+    for (const [i, row] of parkingRows.entries()) {
+      const north = i ? (parkingRows[i - 1].south + row.south) / 2 : row.south - 3.35
+      const south = i + 1 < parkingRows.length ? (parkingRows[i + 1].south + row.south) / 2 : 184.4
+      add(row.south, north, south, lotEast - stallWidth * row.count - 1.5, 25, row.count)
+    }
+    add(181.4, 184.4, 207.8, 5.15, 25, 0)
   }
   draw(road: Road) {
     const h = road.width / 2
@@ -247,7 +287,9 @@ class Batch {
               make(r, side, y1, sign),
               make(r, side, -0.04, sign),
             ]
-            // Clip the vertical faces separately for hard-edged curbs.
+            // Give curb faces vertical UV span as well as hard edges. A
+            // constant lateral UV here smears each aggregate grain into a stripe.
+            for (const v of wall) v.side += v.y - lift
             this.patch(road, wall)
           }
         }
@@ -271,6 +313,7 @@ export function pavement(scene: T.Scene, roads: Road[]) {
   for (const walk of [false, true]) {
     const batch = new Batch(walk)
     for (const r of roads) batch.draw(r)
+    if (!walk) batch.parking()
     scene.add(batch.mesh())
   }
 }

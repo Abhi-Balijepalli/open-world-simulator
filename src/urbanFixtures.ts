@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { random } from './world'
 import type { Road } from './urbanNetwork'
+import { phaseFor } from './urbanRoutes'
 import {
   advanceLights,
   Fleet,
@@ -272,7 +273,7 @@ export function furniture(scene: T.Scene, roads: Road[]) {
         const corner = pt(from + 4.9, 0.63)
         const major = Math.max(width, anchor.inset * 2 - 2.8) >= 13
         if (major) {
-          const phase = name.includes('AVE') ? 1 : 0
+          const phase = phaseFor(name)
           signals[phase].place(corner, sign)
         } else posts.place(corner, sign)
         names.add(anchor.name, corner, sign, 0, 3.07)

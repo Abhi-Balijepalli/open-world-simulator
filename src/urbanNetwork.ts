@@ -61,3 +61,15 @@ export function districtRoads() {
     .filter((r) => r.length > 1)
 }
 export type Road = ReturnType<typeof districtRoads>[number]
+
+// Four banks of perpendicular stalls visible in the bundled corridor image,
+// measured east and south from the Space Needle. North corners are clipped
+// back from Broad Street and the existing building south of the lot.
+export const parkingRows = [
+  { south: 139.4, count: 6 },
+  { south: 155.6, count: 9 },
+  { south: 168.5, count: 13 },
+  { south: 181.4, count: 13 },
+]
+export const stallWidth = 2.68,
+  lotEast = 18.7
