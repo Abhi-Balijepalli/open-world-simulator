@@ -59,6 +59,7 @@ function ambientMap(g: Region) {
 }
 function streetDetail(mat: T.MeshLambertMaterial, g: Region) {
   const ao = ambientMap(g)
+  mat.userData.terrainSurface = { grass, paving, contact: ao }
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, {
       ...streetUniforms,
