@@ -4,12 +4,115 @@ import { cos30, eastScale, southScale, grids } from './elevation'
 import { type Corner, rampHeight, walkWidth } from './curbLayout.ts'
 import { random, terrainHeight, type Point } from './world'
 import { skyUniforms } from './climate'
-import { pavementInputs, pavingProgram } from './pavementShader'
+import { fixtureSpan, pavementInputs, pavingProgram } from './pavementShader'
 import { parkingRows, lotEast, stallWidth, type Road } from './urbanNetwork'
 import { asphaltTexture, concreteTexture } from './streetTextures.ts'
 import aggregate from '../assets/infrastructure/roads/asphalt_02_nor_gl_1k.jpg'
 import roughness from '../assets/infrastructure/roads/asphalt_02_arm_1k.jpg'
 import grit from '../assets/infrastructure/roads/concrete_floor_02_nor_gl_1k.jpg'
+
+// Half widths of the fixture bases in urbanFixtures. A single radius models a
+// round plinth. A second dimension specifies a box along the local Z axis.
+const bases = new Map<string, [number, number?]>([
+  ['Streetlights', [0.155]],
+  ['Traffic and pedestrian signals', [0.205]],
+  ['Street name posts', [0.04]],
+  ['Campus walkway bollards', [0.085]],
+  ['Hydrants', [0.19]],
+  ['Parking kiosks', [0.18, 0.14]],
+  ['Utility cabinets', [0.356, 0.49]],
+  ['Litter baskets', [0.29]],
+  ['Wood slat benches', [0.22, 0.038]],
+  ['Transit shelters', [0.042, 0.042]],
+  ['Root shade', [0.5]],
+])
+
+// Rasterize nearby contacts into the paving material itself. Projecting on
+// the rendered surface keeps the shadows attached on sloped or stepped walks.
+// The window moves by whole texels, only after several meters of travel.
+function fixtureContacts() {
+  const n = 512,
+    scale = n / fixtureSpan,
+    step = fixtureSpan / 4
+  const bytes = new Uint8Array(n * n)
+  const map = new T.DataTexture(bytes, n, n, T.RedFormat)
+  map.magFilter = map.minFilter = T.LinearFilter
+  map.needsUpdate = true
+  const origin = new T.Vector2(1e5, 1e5)
+  const sources: T.InstancedMesh[] = []
+  const stamp = (
+    cx: number,
+    cz: number,
+    dx: number,
+    dz: number,
+    rx: number,
+    rz?: number,
+    strength = 0.89,
+  ) => {
+    const radius = Math.ceil((1 + rx + (rz ?? 0)) * scale)
+    const i0 = Math.max(0, Math.floor(cx) - radius),
+      i1 = Math.min(n, Math.ceil(cx) + radius)
+    const j0 = Math.max(0, Math.floor(cz) - radius),
+      j1 = Math.min(n, Math.ceil(cz) + radius)
+    for (let j = j0; j < j1; j++)
+      for (let i = i0; i < i1; i++) {
+        const u = (i + 0.5 - cx) / scale,
+          v = (j + 0.5 - cz) / scale
+        let d2
+        if (rz === undefined) d2 = Math.max(0, Math.sqrt(u * u + v * v) - rx) ** 2
+        else
+          d2 =
+            Math.max(0, Math.abs(dx * u + dz * v) - rx) ** 2 +
+            Math.max(0, Math.abs(dx * v - dz * u) - rz) ** 2
+        if (d2 >= 1) continue
+        const k = j * n + i
+        bytes[k] = Math.max(bytes[k], (255 * strength * (1 - d2) ** 2) / (1 + 16 * d2))
+      }
+  }
+  const update: T.Mesh['onBeforeRender'] = (_, scene, camera) => {
+    const { x, y, z } = camera.position
+    const east = Math.round(x / step) * step,
+      south = Math.round(z / step) * step
+    if ((origin.x === east && origin.y === south) || Math.abs(y - terrainHeight(x, z)) > 23) return
+    // The scene creates fixtures after paving. Read just their compact
+    // visible transforms, also shared by the native WebGPU renderer.
+    if (!sources.length)
+      scene.traverse((obj) => {
+        if (obj instanceof T.InstancedMesh && bases.has(obj.name)) sources.push(obj)
+      })
+    origin.set(east, south)
+    bytes.fill(0)
+    for (const mesh of sources) {
+      const a = mesh.instanceMatrix.array
+      const [rx, rz] = bases.get(mesh.name)!
+      for (let i = 0; i < mesh.count * 16; i += 16) {
+        const u = a[i + 12] - east,
+          v = a[i + 14] - south
+        if (Math.abs(u) > fixtureSpan / 2 + 3 || Math.abs(v) > fixtureSpan / 2 + 3) continue
+        const px = n / 2 + scale * u,
+          pz = n / 2 + scale * v,
+          dx = a[i],
+          dz = a[i + 2]
+        if (mesh.name === 'Root shade') {
+          // Vegetation supplies a broad shadow on the terrain. Only stamp
+          // the exposed roots where that terrain meets a raised walk.
+          stamp(px, pz, 1, 0, Math.min(0.43, dx * 0.085), undefined, 0.79)
+        } else if (mesh.name === 'Wood slat benches') {
+          stamp(px, pz, dx, dz, 0.26, 0.84, 0.34)
+          for (const s of [-0.65, 0.65])
+            stamp(px - s * dz * scale, pz + s * dx * scale, dx, dz, rx, rz)
+        } else if (mesh.name === 'Transit shelters') {
+          stamp(px, pz, dx, dz, 0.86, 1.91, 0.21)
+          for (const l of [-0.72, 0.72])
+            for (const s of [-1.83, 1.83])
+              stamp(px + (l * dx - s * dz) * scale, pz + (l * dz + s * dx) * scale, dx, dz, rx, rz)
+        } else stamp(px, pz, dx, dz, rx, rz)
+      }
+    }
+    map.needsUpdate = true
+  }
+  return { map, origin, update }
+}
 
 function surface(walk: boolean, field: T.DataTexture) {
   const loader = new T.TextureLoader()
@@ -32,9 +135,15 @@ function surface(walk: boolean, field: T.DataTexture) {
   // classification as the WebGL material.
   mat.userData.pavingField = field
   mat.userData.walk = walk
+  const contacts = walk ? fixtureContacts() : undefined
+  if (contacts) mat.userData.pavingOcclusion = contacts
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.pavingField = { value: field }
     shader.uniforms.pavingDetail = skyUniforms.highDetail
+    if (contacts) {
+      shader.uniforms.fixtureMap = { value: contacts.map }
+      shader.uniforms.fixtureOrigin = { value: contacts.origin }
+    }
     shader.vertexShader =
       'attribute vec4 road;' +
       pavementInputs +
@@ -331,6 +440,7 @@ class Batch {
     geo.setIndex(this.indices)
     geo.computeVertexNormals()
     const m = new T.Mesh(geo, surface(this.walk, field))
+    if (this.walk) m.onBeforeRender = m.material.userData.pavingOcclusion.update
     m.receiveShadow = true
     m.name = this.walk ? 'Campus concrete walks' : 'SDOT street grades'
     return m

@@ -1,5 +1,9 @@
 import { stallWidth } from './urbanNetwork.ts'
 
+// Contact fades before the nearest possible edge of the moving window.
+export const fixtureSpan = 48
+export const fixtureFade = [12, 17.5] as const
+
 // Coordinates in meters. Road space keeps the striping, drains and joints
 // aligned through bends. A second, world-locked frame breaks up repetition.
 export const pavementInputs = /* glsl */ `
@@ -50,6 +54,8 @@ const surface = /* glsl */ `
 `
 
 const walk = /* glsl */ `
+  vec2 fixtureUV=(city-fixtureOrigin)/${fixtureSpan}.+.5;
+  float fixtureShade=texture2D(fixtureMap,fixtureUV).r*(1.-smoothstep(${fixtureFade[0]}.,${fixtureFade[1]},length(vViewPosition)));
   float kerb=1.-smoothstep(.238,.242,edge);
   float line=repeatAt(st.y,1.85);
   float joint=stripe(line,.009,pixel.y);
@@ -185,6 +191,14 @@ const street = /* glsl */ `
 `
 
 export function pavingProgram(fragment: string, sidewalk: boolean) {
+  if (sidewalk) {
+    fragment =
+      'uniform sampler2D fixtureMap; uniform vec2 fixtureOrigin;\n' +
+      fragment.replace(
+        '#include <opaque_fragment>',
+        '#include <opaque_fragment>\n gl_FragColor.rgb*=1.-fixtureShade;',
+      )
+  }
   return (
     pavementInputs +
     functions +

@@ -41,7 +41,8 @@ test('the indexed supporting surface matches downward rays against real campus p
   // Only skip image loading. Use production geometry, including the real
   // clipped corners, triangulation and terrain in both batches.
   t.mock.method(T.TextureLoader.prototype, 'load', () => new T.Texture())
-  const { pavement, pavementHeight, pavementKind } = await vite.ssrLoadModule('/src/urbanSurface.ts')
+  const { pavement, pavementHeight, pavementKind } =
+    await vite.ssrLoadModule('/src/urbanSurface.ts')
   const scene = new T.Scene()
   const roads = districtRoads(),
     paths = campusWalks()
@@ -56,6 +57,41 @@ test('the indexed supporting surface matches downward rays against real campus p
   assert.equal(sidewalk.walk, true)
   assert.ok(street.pavingField.isDataTexture)
   assert.equal(street.pavingField, sidewalk.pavingField)
+  await t.test(
+    'nearby fixture contact stays attached across camera and altitude changes',
+    async () => {
+      const { fixtureSpan } = await vite.ssrLoadModule('/src/pavementShader.ts')
+      const { map, origin } = sidewalk.pavingOcclusion
+      const cam = new T.PerspectiveCamera()
+      const lamp = new T.InstancedMesh(new T.BoxGeometry(), new T.MeshBasicMaterial(), 1)
+      lamp.name = 'Streetlights'
+      lamp.setMatrixAt(0, new T.Matrix4().makeTranslation(sample.x, 0, sample.z))
+      scene.add(lamp)
+      const redraw = (x, h = 2) => {
+        cam.position.set(x, terrainHeight(x, sample.z) + h, sample.z)
+        scene.children[1].onBeforeRender(null, scene, cam)
+      }
+      const shade = (x) => {
+        const { data, width, height } = map.image
+        const u = Math.floor(width * (0.5 + (x - origin.x) / fixtureSpan))
+        const v = Math.floor(height * (0.5 + (sample.z - origin.y) / fixtureSpan))
+        return data[v * width + u]
+      }
+      redraw(sample.x)
+      const first = map.version
+      assert.ok(shade(sample.x) > 210)
+      const side = shade(sample.x + 0.38)
+      assert.ok(side > 20 && side < 180)
+      assert.equal(shade(sample.x + 2), 0)
+      redraw(sample.x)
+      redraw(sample.x + 12, 120)
+      assert.equal(map.version, first, 'avoid uploads at rest and at altitude')
+      redraw(sample.x + 12)
+      assert.equal(map.version, first + 1)
+      assert.equal(shade(sample.x + 0.38), side, 'world-locked texels')
+      scene.remove(lamp)
+    },
+  )
   scene.updateMatrixWorld(true)
   const ray = new T.Raycaster()
   function check({ x, z }, lift) {
