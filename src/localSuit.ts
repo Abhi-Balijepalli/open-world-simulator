@@ -1,3 +1,4 @@
+import { lightPilot } from './pilotLighting'
 import * as T from 'three'
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { flightMixer, type SuitFrame } from './suitMotion'
@@ -108,6 +109,7 @@ function character(camera: T.PerspectiveCamera, asset: GLTF) {
       m.receiveShadow = true
     }
   })
+  lightPilot(body, hands.group)
   const exhaust = jets()
   const boots = markers.slice(0, 2).map(() => {
     const origin = new T.Group()

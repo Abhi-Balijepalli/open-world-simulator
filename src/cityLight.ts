@@ -1,3 +1,4 @@
+import { nearestLights } from './pilotLighting'
 import { headlights, headlightDecl, illuminate } from './headlights'
 import * as T from 'three'
 import { skyUniforms } from './climate'
@@ -34,12 +35,25 @@ const diffuse = `
   vec3 streetP = cameraPosition+(vec4(-vViewPosition,0.)*viewMatrix).xyz;
   vec2 pavingUV=streetP.xz/2400.+.5;
   float warmth=texture2D(pools,vec2(pavingUV.x,1.-pavingUV.y)).r;
-  vec3 bulb = vec3(1.,.57,.246);
-  outgoingLight+=bulb*warmth*(diffuseColor.rgb*.72+.036);
-  vec3 pilot=streetP-pilotPosition;
-  float lift=max(0.,-pilot.y-1.);
+  vec3 bulb = vec3(1.,.55,.225);
+  outgoingLight+=bulb*warmth*(diffuseColor.rgb*1.43+.055);
+`
+const contact = `
+  vec3 pilot=cameraPosition+(vec4(-vViewPosition,0.)*viewMatrix).xyz-pilotPosition;
+  if(abs(pilot.y+1.)<3.15 && dot(pilot.xz,pilot.xz)<25. && pilot.y<-.78){
+  float lift=max(0.,-pilot.y-1.03);
   float softShadow=exp(-dot(pilot.xz,pilot.xz)/(0.195+lift*.49));
-  outgoingLight*=1.-.63*softShadow*(1.-smoothstep(.02,3.1,lift));
+  vec2 along=vec2(dot(pilot.xz,pilotAxis),dot(pilot.xz,vec2(-pilotAxis.y,pilotAxis.x)));
+  vec2 shoe=vec2(abs(along.x)-.163,along.y-.035);
+  float soles=exp(-dot(shoe*vec2(8.1,4.7),shoe*vec2(8.1,4.7)))*(1.-smoothstep(0.,.25,lift));
+  vec2 direction=pilotPosition.xz-closestLamp.xz;
+  float offset=clamp(dot(pilot.xz,direction)/(dot(direction,direction)+.01),0.,.31);
+  vec2 projected=pilot.xz-direction*offset;
+  float lampShadow=exp(-dot(projected,projected)/(.082+offset*.41))*(1.-smoothstep(.09,.35,offset));
+  float inBeam=(1.-smoothstep(8.,17.,length(direction)))*step(0.,closestLamp.y-pilotPosition.y);
+  float occlusion=max(softShadow*.65+soles*.42,inBeam*lampShadow*.66);
+  outgoingLight*=1.-min(.93,occlusion)*(1.-smoothstep(.02,2.95,lift));
+  }
 `
 function lampField(positions: T.Vector3[]) {
   const canvas = document.createElement('canvas')
@@ -79,15 +93,15 @@ function glow(scene: T.Scene, positions: T.Vector3[]) {
         // Shift toward the viewer just enough to clear the metal housing.
         v.xyz*=1.-.46/max(1.,d);
         gl_Position=projectionMatrix*v;
-        gl_PointSize=clamp(screen*3.3/max(1.,-v.z),4.,144.);
+        gl_PointSize=clamp(screen*4.55/max(1.,-v.z),4.,144.);
       }`,
     fragmentShader: `
       varying float strength;
       
       void main(){
         float d=length(gl_PointCoord-.5)*2.;
-        float bloom=exp(-6.*d*d)*.13+exp(-21.*d)*1.93;
-        gl_FragColor=vec4(1.,.69,.37,bloom*strength*.91);
+        float bloom=exp(-5.*d*d)*.185+exp(-20.*d)*2.75;
+        gl_FragColor=vec4(1.,.69,.37,bloom*strength);
       }`,
   })
   const lights = new T.Points(g, material)
@@ -97,7 +111,9 @@ function glow(scene: T.Scene, positions: T.Vector3[]) {
 }
 
 export function cityLight(scene: T.Scene) {
-  const pilotPosition = new T.Vector3()
+  const pilotPosition = new T.Vector3(),
+    pilotAxis = new T.Vector2(),
+    closestLamp = new T.Vector3()
   const traffic = headlights(scene)
   const m = scene.getObjectByName('Streetlights')
   const poses: T.Matrix4[] = m?.userData.lampPoses ?? []
@@ -123,7 +139,7 @@ export function cityLight(scene: T.Scene) {
     seaMist: skyUniforms.storm,
   }
   const patched = new Set<T.Material>()
-  function setup(mat: T.Material, ground: boolean, road: boolean) {
+  function setup(mat: T.Material, ground: boolean, road: boolean, roof: boolean) {
     if (
       patched.has(mat) ||
       !(mat instanceof T.MeshStandardMaterial || mat instanceof T.MeshLambertMaterial)
@@ -132,26 +148,36 @@ export function cityLight(scene: T.Scene) {
     patched.add(mat)
     const build = mat.onBeforeCompile
     const key = mat.customProgramCacheKey()
-    mat.customProgramCacheKey = () => key + '-haze-' + ground + '-' + road
+    mat.customProgramCacheKey = () => key + '-haze-' + ground + '-' + road + '-' + roof
     mat.onBeforeCompile = (s, r) => {
       build.call(mat, s, r)
       if (!s.fragmentShader.includes('#include <fog_fragment>')) return
       Object.assign(s.uniforms, uniforms)
       let decl =
         'uniform sampler2D hazeField; uniform float hazeTime,hazeQuality,seaMist; uniform vec3 lowSun;\n'
+      if (ground || roof) {
+        Object.assign(s.uniforms, {
+          pilotPosition: { value: pilotPosition },
+          pilotAxis: { value: pilotAxis },
+          closestLamp: { value: closestLamp },
+        })
+        decl += 'uniform vec3 pilotPosition,closestLamp;uniform vec2 pilotAxis;\n'
+      }
       if (ground) {
         Object.assign(s.uniforms, {
           pools: { value: pools },
-          pilotPosition: { value: pilotPosition },
         })
-        decl += 'uniform sampler2D pools;uniform vec3 pilotPosition;\n'
+        decl += 'uniform sampler2D pools;\n'
         if (road) {
           s.uniforms.trafficBeam = { value: traffic.poses }
           decl += headlightDecl
         }
+      }
+      if (ground || roof) {
+        const spill = ground ? diffuse + (road ? illuminate : '') : ''
         s.fragmentShader = s.fragmentShader.replace(
           '#include <opaque_fragment>',
-          diffuse + (road ? illuminate : '') + '\n#include <opaque_fragment>',
+          spill + contact + '\n#include <opaque_fragment>',
         )
       }
       s.fragmentShader = decl + s.fragmentShader.replace('#include <fog_fragment>', haze)
@@ -163,11 +189,18 @@ export function cityLight(scene: T.Scene) {
       if (!(o instanceof T.Mesh)) return
       const road = !!o.geometry.getAttribute('road')
       for (const mat of Array.isArray(o.material) ? o.material : [o.material])
-        setup(mat, road || !!o.userData.terrain, road)
+        setup(
+          mat,
+          road || !!o.userData.terrain,
+          road,
+          !!o.userData.district && (mat === o.material[4] || mat === o.material[5]),
+        )
     })
   }
-  return (t: number, eye: T.Vector3, pixels: number, pilot: T.Vector3Like) => {
+  return (t: number, eye: T.Vector3, pixels: number, pilot: T.Vector3Like & { yaw: number }) => {
     pilotPosition.copy(pilot)
+    pilotAxis.set(Math.cos(pilot.yaw), Math.sin(pilot.yaw))
+    closestLamp.copy(nearestLights(lamps, pilotPosition))
     traffic.update(eye, pixels)
     halos.uniforms.screen.value = pixels
     uniforms.hazeTime.value = t

@@ -6,19 +6,19 @@ import skyURL from '../assets/environment/belfast_sunset_puresky_2k.hdr?url'
 // and map share a single solar direction in the rotated Seattle grid.
 const sunset = {
   az: -2.55,
-  el: 0.092,
-  tint: 0xffac64,
-  sun: 3.45,
-  ambient: 1.04,
-  haze: 0x8395a8,
+  el: 0.052,
+  tint: 0xffab6b,
+  sun: 2.28,
+  ambient: 0.69,
+  haze: 0x647a91,
   density: 0.000184,
   cloud: 0,
-  night: 0.37,
+  night: 0.57,
 }
 
 export const conditions = [
   { ...sunset, name: 'Puget Sound sunset' },
-  { ...sunset, name: 'Marine mist', cloud: 0.39, sun: 1.65, haze: 0xafada8, density: 0.00089 },
+  { ...sunset, name: 'Marine mist', cloud: 0.39, sun: 1.12, haze: 0x89919e, density: 0.00089 },
 ]
 export const skyUniforms = {
   solar: { value: new T.Vector3() },
@@ -45,7 +45,7 @@ export function daylight(
   })
   scene.add(sun.target)
   renderer.toneMapping = T.ACESFilmicToneMapping
-  renderer.toneMappingExposure = 0.86
+  renderer.toneMappingExposure = 0.79
   const target = new T.Vector3(Infinity, Infinity, Infinity)
   let previous = -1,
     detail = -1
@@ -103,7 +103,7 @@ export function daylight(
     scene.environment = quality >= 1 ? u.skyMap.value : null
     scene.environmentIntensity =
       (quality === 1 ? 0.38 : quality === 2 ? 0.49 : 0.52) *
-      (1 - cfg.night * 1.76) *
+      (0.53 - cfg.night * 0.5) *
       (1 - cfg.cloud * 0.58)
     fog.color.set(wet ? 0x064957 : cfg.haze)
     const above = Math.max(0, eye.y - 320)

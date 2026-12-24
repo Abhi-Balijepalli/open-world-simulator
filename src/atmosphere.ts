@@ -103,6 +103,10 @@ function surface(sky: boolean, tex: T.Texture) {
       L*=mix(vec3(1.),vec3(.86,.57,.37),fiery*exp(-abs(h-.11)*5.));
       L=mix(L,vec3(.32,.36,.41)*(.62+.36*min(1.7,lum)),storm);
       L=mix(mix(horizon,vec3(.7,.116,.047),west*.87),L,smoothstep(-.018,.056,h));
+      L*=mix(vec3(.49,.60,.77),vec3(.87,.79,.66),fiery);
+      float shelf=smoothstep(.38,.67,.34*bend.y+.66*wool);
+      float band=smoothstep(.003,.042,h)*(1.-smoothstep(.054,.11,h));
+      L=mix(L,vec3(.022,.041,.082)+edge*.28*fiery,.72*band*shelf*(1.-.62*fiery));
       L+=vec3(1.,.50,.14)*(.28*pow(sun,23.)+.92*pow(sun,415.)+21.*smoothstep(.999946,.999979,sun))*(1.-storm);
       return mix(L,vec3(.009,.021,.067),alt*(.44+.54*smoothstep(.02,.45,h)));
     }
@@ -155,7 +159,7 @@ function surface(sky: boolean, tex: T.Texture) {
       float foam=(1.-smoothstep(1.,7.,abs(x-7.-.21*z)))*(1.-smoothstep(60.,290.,z));
       foam+=.6*(1.-smoothstep(4.,16.,x))*(1.-smoothstep(35.,150.,z));
       float churn=smoothstep(.19,.62,waves+.12*crosswave);
-      c=mix(c,vec3(.47,.53,.61),.51*churn*clamp(foam*smoothstep(-26.,11.,z),0.,1.));
+      c=mix(c,vec3(.47,.53,.61),mix(.52,.064,smoothstep(700.,2400.,path))*churn*clamp(foam*smoothstep(-26.,11.,z),0.,1.));
       `
       }
       if(cameraPosition.y<0.) c=mix(vec3(.018,.19,.22),vec3(.15,.65,.68),max(0.,d.y));

@@ -1,3 +1,4 @@
+import { lightPilot } from './pilotLighting'
 import { optics } from './optics'
 import { viewpoints, destinations as sites } from './viewpoints'
 import { cityLight } from './cityLight'
@@ -105,6 +106,7 @@ const reflections = shoreline(renderer, scene)
 const canopy = vegetation(scene, buildings)
 const streetscape = urban(scene)
 const mist = cityLight(scene)
+lightPilot(suit.model, helmetArms)
 const flash = box(camera, new T.MeshBasicMaterial({ color: 0x8bffef }), 0, 0, -45, 0.08, 0.08, 89)
 
 const p = spawn(),
@@ -126,6 +128,7 @@ const hints = el('showHints') as HTMLInputElement
 const check = el('check') as HTMLButtonElement
 let sample = 0,
   frames = 0
+let scenic = false
 function resize() {
   const quality = pref.selectedIndex
   lighting(elapsed, camera, quality, climate.selectedIndex, p.y < 0)
@@ -141,19 +144,19 @@ function resize() {
   renderer.shadowMap.enabled = quality > 0
   sun.shadow.needsUpdate = true
   lod(quality, camera.position)
-  renderer.setPixelRatio(
-    [0.7, 1, Math.min(1.35, devicePixelRatio), Math.min(2, Math.max(1.5, devicePixelRatio))][
-      quality
-    ],
-  )
+  // Let the scenic camera resolve fine wires and road markings on HiDPI
+  // screens. Keep the lower fill cost during regular Realistic flight.
+  const realistic = Math.min(scenic ? 2 : 1.35, devicePixelRatio)
+  const ultra = Math.min(2, Math.max(1.5, devicePixelRatio))
+  renderer.setPixelRatio([0.7, 1, realistic, ultra][quality])
   renderer.setSize(innerWidth, innerHeight, false)
   lens.resize(canvas.width, canvas.height, quality === 3)
   camera.aspect = innerWidth / innerHeight
   camera.updateProjectionMatrix()
   el('qualityInfo').textContent = [
     'Fast flight with a shorter view, reduced resolution and no sun shadows.',
-    'Native resolution with a 1K shadow map and sky reflections.',
-    'Detailed terrain, 2K shadows and skyline reflections. Up to 1.35× resolution.',
+    '1× resolution with a 1K shadow map and sky reflections.',
+    '2K shadows and skyline reflections. Up to 1.35× in flight and 2× in scenic view (Y).',
     '4K shadows, light bloom, fine waves and 1.5–2× supersampling.',
   ][quality]
   el('device').textContent =
@@ -209,7 +212,6 @@ function say(message: string) {
 }
 // Scenic flight keeps the same navigation, speeds and collision rules.
 // Change the projection to zoom without moving through an obstacle.
-let scenic = false
 let priorHud = false
 function sceneryCamera(on: boolean) {
   if (scenic === on) return
@@ -217,6 +219,7 @@ function sceneryCamera(on: boolean) {
   el('hud').hidden = on || priorHud
   controls.orbit = 0
   scenic = on
+  if (pref.selectedIndex === 2 && devicePixelRatio > 1.35) resize()
   camera.zoom = 1
   camera.visible = !on
   camera.updateProjectionMatrix()
