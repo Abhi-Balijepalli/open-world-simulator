@@ -1,3 +1,4 @@
+import { renderBackend } from './renderBackend'
 import { trafficCameraDistance } from './urbanTraffic'
 import { optics } from './optics'
 import { viewpoints, destinations as sites } from './viewpoints'
@@ -59,16 +60,12 @@ createIcons({
   },
 })
 const el = (id: string) => document.getElementById(id)!
-const canvas = el('world') as HTMLCanvasElement
-if (!canvas.getContext('webgl2', { antialias: true, alpha: false })) {
-  el('hud').remove()
-  document.body.append('Emerald City needs WebGL 2. Enable hardware acceleration and reload.')
-  throw Error('WebGL 2 unavailable')
-}
+const backend = await renderBackend(el('world') as HTMLCanvasElement)
+const { renderer } = backend
+const canvas = renderer.domElement
 const localLayer = await stored().catch(() => undefined)
 localMenu(localLayer)
-const renderer = new T.WebGLRenderer({ canvas, antialias: true, reversedDepthBuffer: true })
-const lens = optics(renderer)
+const lens = renderer instanceof T.WebGLRenderer ? optics(renderer) : undefined
 renderer.info.autoReset = false
 const scene = new T.Scene()
 const camera = new T.PerspectiveCamera(57, 1, 0.12, 250000)
@@ -96,12 +93,13 @@ const buildings = city(scene, localLayer?.buildings),
   lod = detailLevel(scene),
   physics = damage(scene, buildings, sun)
 const personal = localSuit(camera, scene)
-const reflections = shoreline(renderer, scene)
+const reflections = renderer instanceof T.WebGLRenderer ? shoreline(renderer, scene) : undefined
 const canopy = vegetation(scene, buildings)
 const streetscape = urban(scene)
 const mist = cityLight(scene)
 const flash = box(camera, new T.MeshBasicMaterial({ color: 0x8bffef }), 0, 0, -45, 0.08, 0.08, 89)
 
+const nativeFrame = backend.nativeScene?.(scene)
 const p = spawn(),
   keys = new Set<string>(),
   previous = new T.Vector3()
@@ -143,7 +141,7 @@ function resize() {
   const ultra = Math.min(2, Math.max(1.5, devicePixelRatio))
   renderer.setPixelRatio([0.7, 1, realistic, ultra][quality])
   renderer.setSize(innerWidth, innerHeight, false)
-  lens.resize(canvas.width, canvas.height, quality === 3)
+  lens?.resize(canvas.width, canvas.height, quality === 3)
   camera.aspect = innerWidth / innerHeight
   camera.updateProjectionMatrix()
   el('qualityInfo').textContent = [
@@ -153,7 +151,7 @@ function resize() {
     '4K shadows, light bloom, fine waves and 1.5–2× supersampling.',
   ][quality]
   el('device').textContent =
-    'WebGL 2 • ' +
+    backend.name + ' • ' +
     canvas.width +
     ' × ' +
     canvas.height +
@@ -487,14 +485,14 @@ function tick(now: number) {
   if (panel.open) {
     if (sample) {
       renderer.info.reset()
-      reflections(camera, pref.selectedIndex, elapsed + (now - sample) / 1000)
+      reflections?.(camera, pref.selectedIndex, elapsed + (now - sample) / 1000)
       renderer.render(scene, camera)
-      lens.draw()
+      lens?.draw()
       frames++
       if (now - sample > 3000) {
         const fps = Math.round((frames * 1000) / (now - sample))
         el('device').textContent =
-          `WebGL 2 • ${fps} FPS at ${canvas.width} × ${canvas.height}. ${'Suggested preset · ' + pref.options[clamp(pref.selectedIndex + (fps < 30 ? -1 : fps > 88 ? 1 : 0), 0, 3)].text}`
+          `${backend.name} • ${fps} FPS at ${canvas.width} × ${canvas.height}. ${'Suggested preset · ' + pref.options[clamp(pref.selectedIndex + (fps < 30 ? -1 : fps > 88 ? 1 : 0), 0, 3)].text}`
         sample = 0
         check.disabled = false
       }
@@ -621,10 +619,11 @@ function tick(now: number) {
     p.grounded ? actor?.feet : undefined,
     scenic || !actor,
   )
+  nativeFrame?.()
   renderer.info.reset()
-  reflections(camera, pref.selectedIndex, elapsed)
+  reflections?.(camera, pref.selectedIndex, elapsed)
   renderer.render(scene, camera)
-  lens.draw()
+  lens?.draw()
 }
 if (import.meta.env.DEV && new URLSearchParams(location.search).has('qa')) {
   Object.assign(window, {

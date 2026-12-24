@@ -7,6 +7,8 @@ import { defineConfig } from 'vite'
 const pack = fileURLToPath(new URL('./.tools/local-suits/DeltaPilot.glb', import.meta.url))
 const route = '/__local/DeltaPilot.glb'
 export default defineConfig({
+  // Share a single Three core across dynamically loaded renderer entry points.
+  optimizeDeps: { include: ['three', 'three/webgpu', 'three/tsl'] },
   server: {
     fs: { deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/.tools/local-suits/**'] },
   },

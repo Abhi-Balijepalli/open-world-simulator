@@ -30,7 +30,7 @@ export const skyUniforms = {
   highDetail: { value: 2 },
 }
 export function daylight(
-  renderer: T.WebGLRenderer,
+  renderer: Pick<T.WebGLRenderer, 'toneMapping' | 'toneMappingExposure'>,
   scene: T.Scene,
   sun: T.DirectionalLight,
   fill: T.HemisphereLight,
