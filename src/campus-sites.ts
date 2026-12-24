@@ -28,6 +28,8 @@ export type Site = (typeof campusSites)[number]
 
 export function landmarkFootprint(x: number, z: number) {
   if (Math.abs(x) > 600 || Math.abs(z) > 600) return false
+  // The spiral pavilion reaches 24.6 m from the axis on the east side.
+  if (x * x + z * z < 25 * 25) return true
   const east = x * Math.sqrt(0.75) + z * 0.5,
     south = z * Math.sqrt(0.75) - x * 0.5
   return campusSites.some(

@@ -5,7 +5,7 @@ import { Fabric, V, tau, polar, enamel, graphite, metal } from './campus-kit.ts'
 // the two beams and depth of the sections. See the King County slices
 // in docs/asset-library/campus.md. The upper fork sits in lidar shadow.
 const stations = [
-  [4, 15.62, 2.8, 1.25],
+  [0, 16.08, 2.85, 1.25],
   [60, 9.12, 2.15, 1.18],
   [88, 5.96, 1.84, 1.1],
   [94, 5.32, 1.77, 1.06],

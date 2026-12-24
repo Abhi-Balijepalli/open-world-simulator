@@ -1,88 +1,15 @@
 import * as T from 'three'
-import { Fabric, tau, V, polar, enamel, graphite, glass, metal, stone } from './campus-kit.ts'
+import { Fabric } from './campus-kit.ts'
 import { crown, deckGlass } from './needle-crown.ts'
 import { frame, lifts } from './needle-frame.ts'
+import { pavilion } from './needle-pavilion.ts'
 import { campus } from './campus-sites.ts'
 
 /** Needle on the local survey origin. Dimensions refer to the plaza datum. */
 export function needle(scene: T.Scene) {
   const g = new Fabric(scene, campus.needle)
-  // Ground pavilion and lobby. The triple buttresses pass through the roof.
-  g.ring(stone, 0.25, 19.2, 19.5, 2)
-  g.ring(glass, 3.65, 17.3, 17.3, 5.4, 'interior')
-  // Sills and shaded entrance head under the cantilevered pavilion.
-  g.ring(graphite, 1.27, 17.5, 17.53, 0.22, 'alloy')
-  g.ring(0x71777a, 4.86, 17.44, 17.44, 0.14, 'alloy')
-  g.ring(0x565956, 6.11, 18.92, 17.41, 0.32)
-  g.ring(enamel, 6.47, 18.4, 19.2, 0.42)
-  g.ring(metal, 6.8, 13.1, 18.5, 0.52, 'alloy')
-  for (let i = 0; i < 60; i++) {
-    const a = (tau * i) / 60
-    g.beam(enamel, polar(a, 17.36, 0.95), polar(a, 17.36, 6.42), 0.115)
-  }
-  for (const j of [-1, 1]) {
-    const m = V(j * 4.4, 0, 20.4)
-    g.beam(enamel, m, V(m.x, 5.8, 19), 0.23)
-  }
-  for (const side of [-1, 1]) {
-    for (let k = 0; k < 6; k++) {
-      const y = 1.25 - k * 0.173
-      g.box(
-        k % 2 === 0 ? 0xb3afa4 : 0xb8b5ae,
-        0,
-        y - 0.19,
-        side * (18.97 + k * 0.51),
-        10.8,
-        0.38,
-        0.55,
-      )
-    }
-    for (const edge of [-1, 1]) {
-      g.box(0xa2a099, edge * 5.48, 0.51, side * 20.4, 0.31, 1.12, 3.59)
-      g.beam(
-        metal,
-        V(edge * 5.48, 2.18, side * 19.18),
-        V(edge * 5.48, 1.29, side * 21.81),
-        0.083,
-        'alloy',
-      )
-      for (const k of [0, 1])
-        g.box(
-          0x555d5c,
-          edge * 5.48,
-          1.56 - k * 0.442,
-          side * (19.18 + 2.63 * k),
-          0.09,
-          1.22 - k * 0.85,
-          0.09,
-        )
-    }
-    for (let i = -3; i <= 3; i++)
-      g.box(metal, i * 1.46, 3.14, side * 17.44, 0.094, 3.76, 0.15, 'alloy')
-    g.box(0x313d40, 0, 4.77, side * 17.55, 9.91, 0.23, 0.28, 'alloy')
-    for (let i = -3; i < 3; i++) {
-      if (i % 3 === 0) continue
-      g.box(metal, i * 1.46 + 0.2, 2.44, side * 17.53, 0.053, 0.74, 0.16, 'alloy')
-    }
-    g.box(0x425866, 0, 3.16, side * 17.34, 9.82, 3.88, 0.12, 'interior')
-    g.box(0x676d6d, 0, 5.46, side * 18, 11.35, 0.3, 4.95, 'alloy')
-    g.box(0xd8d5cb, 0, 5.73, side * 18, 11.55, 0.26, 5.21)
-  }
-  // Thick glazing plinth with a shadow reveal around the plaza.
-  g.ring(0x686b68, 1.08, 19.29, 19.36, 0.12, 'alloy')
-  g.ring(0x80827d, 0.19, 19.55, 19.67, 0.39)
+  pavilion(g)
   frame(g)
-  // The lower event floor and its downturned perimeter lip.
-  g.ring(0xc5c4bd, 29, 13.9, 7.55, 4)
-  g.ring(0x676b6d, 30.8, 14.04, 13.15, 0.46, 'alloy')
-  g.ring(0x53626e, 31.2, 14.2, 14, 0.65)
-  g.ring(glass, 33.45, 14.87, 14, 4, 'interior')
-  g.ring(enamel, 35.8, 14.9, 16.05, 1.15)
-  g.ring(0xbebdb9, 36.9, 7, 14.9, 1.25)
-  for (let i = 0; i < 56; i++) {
-    const a = (tau * i) / 56
-    g.beam(enamel, polar(a, 14.05, 31.3), polar(a, 14.94, 35.8), 0.066)
-  }
   crown(g)
   const root = g.finish()
   needleFinishes(root)
@@ -125,12 +52,23 @@ function needleFinishes(root: T.Group) {
     float az=atan(p.z,p.x+1.e-6)/6.2831853;
     float bandCount=48.;
     float level=(h-151.84)/4.13;
-    if(h<8.){bandCount=60.;level=(h-.95)/5.4;}
-    else if(h<40.){bandCount=56.;level=(h-31.45)/4.;}
+    float radius=length(p.xz);
+    if(h<11.){
+      float top=4.35+5.7*fract(az+1./6.);
+      level=radius>18.2?(h-(top-4.07))/4.07:(h-.60)/4.45;
+      bandCount=60.;
+    }
+    else if(h<40.){bandCount=60.;level=(h-30.6)/3.55;}
     else if(h<140.){level=fract(h*.49);bandCount=12.;}
     else if(h>165.){level=(h-167.44)/1.64;bandCount=24.;}
     else if(h>157.){level=(h-157.61)/3.4;bandCount=48.;}
     float u=az*bandCount;
+    if(h>26. && h<40.){
+      // Align ten bays to each of the three flat Skyline window walls.
+      float sector=floor(az*3.+.25);
+      float along=radius*sin((az-(sector+.25)/3.)*6.2831853);
+      u=along/1.56+5.+20.*mod(sector,3.);
+    }
     vec2 edge=abs(fract(vec2(u,level))-.5);
     float pane=smoothstep(.0,.045,.5-edge.x)*smoothstep(.0,.073,.5-edge.y);
     float bay=fract(sin(floor(u+bandCount)*12.9898+bandCount)*14758.5453);
@@ -160,6 +98,7 @@ function needleFinishes(root: T.Group) {
 
     float oa=1.-smoothstep(90.,440.,length(vViewPosition));
     float spill=(.011+recessed+.74*light*smoothstep(.22,.41,bay))*indoor;
+    if(h<11. && radius<18.2) spill+=(.24*indoor+.2*desk)*pane;
     diffuseColor.rgb*=mix(.54,1.22,shade)*(.6+.4*wall);
     float loupe=step(150.,h)*step(h,157.);
     float gallery=step(157.,h)*step(h,161.2);
