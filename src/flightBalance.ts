@@ -58,8 +58,10 @@ export function flightBalance(body: T.Object3D) {
     s: i ? -1 : 1,
     arm: bone('UpperArm_' + side, 'Chest', 'Forearm_' + side),
     elbow: bone('Forearm_' + side, 'Chest', 'Hand_' + side),
-    thigh: bone('Thigh_' + side, 'Hips'),
-    knee: bone('Shin_' + side, 'Hips'),
+    wrist: bone('Hand_' + side, 'Chest'),
+    thigh: bone('Thigh_' + side, 'Hips', 'Shin_' + side),
+    knee: bone('Shin_' + side, 'Hips', 'Foot_' + side),
+    ankle: bone('Foot_' + side, 'Hips', 'Jet_' + side),
   }))
   let time = 0,
     lead = 0,
@@ -70,14 +72,15 @@ export function flightBalance(body: T.Object3D) {
     climb = 0,
     brake = 0,
     fall = 0,
-    aim = 0
+    aim = 0,
+    stance = 0
   function restore() {
     if (active) for (const { joint, rest } of links) joint.quaternion.copy(rest)
     active = false
   }
   function reset() {
     restore()
-    time = lead = bank = slip = drive = lift = climb = brake = fall = aim = 0
+    time = lead = bank = slip = drive = lift = climb = brake = fall = aim = stance = 0
   }
   function apply(p: Frame, dt: number, decay: number, m: Mix) {
     // Never move a planted sole, even for one frame on touchdown.
@@ -145,15 +148,30 @@ export function flightBalance(body: T.Object3D) {
     const pull = Math.max(0, lift)
     const rise = Math.max(0, climb)
     const descend = Math.max(0, -climb)
-    hips?.bend((0.052 * lift + 0.016 * settle) * free, 0, 0.024 * sway * free)
-    spine?.bend(0.062 * (drive - lift) * open, -0.054 * bank * open, (lead - 0.018 * sway) * open)
+    // In a slow powered hover keep one boot under the body while the other
+    // knee leads. Relax the hips before accelerating and settle more slowly
+    // on return. The raw clip, bracing, swimming and planted feet stay intact.
+    const poised = p.wet || m.falling ? 0 : (1 - smoothstep(p.speed, 1, 12)) * (1 - brake)
+    stance = damp(stance, poised, poised > stance ? 5 : 12, decay)
+    const rest = stance * free * hover * (1 - fall)
+    const reach = rest * (1 - aim)
+    hips?.bend(
+      (0.052 * lift + 0.016 * settle) * free,
+      -0.065 * rest,
+      0.024 * sway * free + 0.059 * rest,
+    )
+    spine?.bend(
+      0.062 * (drive - lift) * open + 0.043 * reach,
+      -0.054 * bank * open + 0.083 * reach,
+      (lead - 0.018 * sway) * open - 0.083 * reach,
+    )
     head?.bend(
       -lean * 0.75 - (0.17 * m.cruise + 0.13 * rise - 0.13 * descend) * open,
       -yawOffset - lead * open,
       -0.48 * tilt,
     )
     const stop = brake * (m.brake === undefined ? open : air * (1 - aim))
-    for (const { s, arm, elbow, thigh, knee } of limbs) {
+    for (const { s, arm, elbow, wrist, thigh, knee, ankle } of limbs) {
       const inside = Math.max(0, -s * bank)
       const outside = Math.max(0, s * bank)
       const sweep = 0.81 * fall + 0.32 * drag + 0.2 * descend + 0.22 * outside
@@ -167,6 +185,21 @@ export function flightBalance(body: T.Object3D) {
         s * (sweep + 0.087 * pull + 0.043 * s * sway) * open,
       )
       elbow?.bend(-(0.46 * fall + 0.21 * inside + 0.09 * drag) * open, 0, 0)
+      if (rest > 0.001) {
+        // Resolve each segment relative to the newly posed parent. A fixed
+        // local knee angle would amplify motion already in the Hover track.
+        const raised = s > 0
+        thigh?.point(
+          raised ? 0.045 : 0.018,
+          raised ? -0.415 + 0.055 * settle : -1,
+          raised ? 0.9 : 0.036,
+          rest * 0.94,
+        )
+        knee?.point(-0.025 * s, -1, raised ? -0.42 + 0.052 * sway : -0.14, rest * 0.94)
+        ankle?.point(0, -1, -0.19, rest * 0.86)
+        arm?.bend(0.016 * reach, 0, s * (0.1 + 0.022 * settle) * reach)
+        wrist?.bend(-0.08 * reach, 0, s * 0.61 * reach)
+      }
       // Both palms flare forward to brake, including during the authored
       // AirBrake clip. Keep the clip's shoulder twist and all finger tracks.
       if (stop > 0.001) {

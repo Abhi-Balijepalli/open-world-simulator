@@ -82,6 +82,25 @@ test('high speed turns bank more than stationary look and stay smooth across yaw
   assert.ok(Math.abs(fast - turn(170, 24)) < 0.001)
 })
 
+test('hover draws the left knee forward, shifts the hips and releases into cruise', (t) => {
+  const { frame, pos, mixer, checkRest } = pilot(t)
+  const stagger = () => pos('Foot_L').y - pos('Foot_R').y
+  for (let i = 0; i < 300; i++) {
+    frame({})
+    assert.ok(stagger() > 0.2 && stagger() < 0.41)
+    assert.ok(pos('Shin_L').z - pos('Shin_R').z > 0.31)
+    assert.ok(pos('Thigh_L').y > pos('Thigh_R').y)
+  }
+  frame({ vz: 60 }, 90)
+  assert.ok(Math.abs(stagger()) < 0.01)
+  frame({})
+  assert.ok(stagger() < 0.05)
+  frame({}, 80)
+  assert.ok(stagger() > 0.2)
+  mixer.reset()
+  checkRest()
+})
+
 test('ascending and descending hover shift the leading knee and helmet without banking', (t) => {
   const { frame, pos, body } = pilot(t)
   function height(vy) {

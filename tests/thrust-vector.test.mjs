@@ -39,6 +39,19 @@ test('hover supports both sides, then transfers thrust across the body through a
   }
 })
 
+test('the extended boot carries more hover thrust whichever knee lifts', () => {
+  const { drive, sockets, tick } = rig()
+  const [left, right] = drive.engines
+  tick()
+  const total = left.level + right.level
+  for (const sign of [1, -1]) {
+    sockets[0].y = sockets[1].y + sign * 0.26
+    for (let i = 0; i < 40; i++) tick()
+    assert.ok((right.level - left.level) * sign > 0.19)
+    assert.ok(Math.abs(left.level + right.level - total) < 0.001)
+  }
+})
+
 test('high-speed crossflow bends the plume aft, braking transfers thrust to the palms', () => {
   const { drive, p, sockets, knees, tick } = rig(true)
   Object.assign(p, { speed: 345, vz: 345, ax: 510 })

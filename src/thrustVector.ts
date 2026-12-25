@@ -113,6 +113,14 @@ export function thrustVector() {
       (preview || firing > 0 || brace > 0.01 || wet
         ? 0
         : 0.38 + 0.11 * steady + 0.37 * boost + 0.23 * effort + 0.78 * retro + 0.18 * lift)
+    // Shift a small share of hover trim onto the extended leg. Read the
+    // animated sockets so either leg can lead without hard-coding a side.
+    const trim =
+      wet || preview
+        ? 0
+        : clamp((origins[0].y - origins[1].y) * 0.45, -0.13, 0.13) *
+          (1 - smoothstep(p.speed, 1, 12)) *
+          (1 - cruise)
     for (let i = 0; i < 4; i++) {
       const e = engines[i],
         side = i % 2 === 0 ? 1 : -1,
@@ -140,7 +148,7 @@ export function thrustVector() {
       }
       const target = hand
         ? Math.min(1.25, palm * (1 + side * 0.22 * lateral))
-        : Math.min(2.4, boot * (1 - side * 0.17 * lateral))
+        : Math.min(2.4, boot * (1 - side * (0.17 * lateral + trim)))
       if (!target) e.level = 0
       else e.level = damp(e.level, target, target > e.level ? 30 : 17, h)
       levels[i] = e.level
