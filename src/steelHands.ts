@@ -272,17 +272,40 @@ export function steelHands(camera: T.PerspectiveCamera, model: T.Object3D) {
     throw new Error('The local suit lacks compatible skinned forearms')
   const screen = instrument(left.arm),
     ring = chargeRing(right.arm)
+  const arms = [left.arm, right.arm]
   camera.add(group)
   let last = 0,
-    aim = 0
-  function update(elapsed: number, tool: number, charge: number, shot: number, speed: number) {
+    aim = 0,
+    surge = 0,
+    sway = 0,
+    lift = 0
+  function reset() {
+    last = aim = surge = sway = lift = 0
+  }
+  function update(
+    elapsed: number,
+    tool: number,
+    charge: number,
+    shot: number,
+    speed: number,
+    motion?: { yaw: number; pitch: number; ax?: number; ay?: number; az?: number },
+    braking = 0,
+  ) {
     const dt = clamp(elapsed - last, 0, 0.1)
     last = elapsed
     const air = smoothstep(speed, 5, 105)
     const breath = 0.004 * Math.sin(elapsed * 2.18)
     const width = clamp(camera.aspect / 1.51, 0.55, 1)
     const fov = Math.tan((camera.fov * Math.PI) / 360) / Math.tan((57 * Math.PI) / 360)
-    aim = damp(aim, shot > 0 ? 1 : 0, shot > 0 ? 34 : 6, dt)
+    // Lag the arms behind the cockpit, and present open palms into the
+    // slipstream on deceleration. Do this before solving the muzzle points.
+    const { yaw, pitch, ax = 0, ay = 0, az = 0 } = motion ?? { yaw: 0, pitch: 0 }
+    const along = az * Math.cos(yaw) - ax * Math.sin(yaw)
+    const normal = ay * Math.cos(pitch) - along * Math.sin(pitch)
+    sway = damp(sway, Math.tanh((ax * Math.cos(yaw) + az * Math.sin(yaw)) / 105), 11, dt)
+    lift = damp(lift, Math.tanh(normal / 87), 10, dt)
+    surge = damp(surge, Math.tanh((along * Math.cos(pitch) + ay * Math.sin(pitch)) / 126), 13, dt)
+    aim = damp(aim, shot > 0 ? 1 : braking, shot > 0 ? 34 : braking > aim ? 26 : 8, dt)
     // Leave room around the reticle for the spread hands on narrow displays.
     const spread = 0.09 * (1 - width) * aim
     left.arm.position.set(
@@ -313,6 +336,13 @@ export function steelHands(camera: T.PerspectiveCamera, model: T.Object3D) {
       'YXZ',
     )
     right.wrist.rotation.set(0.006 + aim * 0.92 + 0.19 * shot, 0.059 + aim * 0.06, 0.038)
+    for (const arm of arms) {
+      arm.position.x += sway * 0.032 * width
+      arm.position.y += (-0.031 * lift - 0.017 * surge + 0.029 * braking) * fov
+      arm.position.z += 0.026 * surge
+      arm.rotation.z += sway * 0.088
+      arm.rotation.x += 0.054 * lift
+    }
     left.update(aim, air)
     right.update(aim, air)
     screen(tool, charge)
@@ -320,5 +350,5 @@ export function steelHands(camera: T.PerspectiveCamera, model: T.Object3D) {
   }
   update(0, 0, 100, 0, 0)
   const muzzles: [T.Vector3, T.Vector3] = [left.muzzle, right.muzzle]
-  return { group, update, muzzles }
+  return { group, update, muzzles, reset }
 }

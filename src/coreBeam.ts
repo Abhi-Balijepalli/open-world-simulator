@@ -75,10 +75,14 @@ export function coreBeam(
       // Apply a physical impulse after the swept movement step. A stationary
       // pilot can arrest it with the existing flight brake.
       if (!p.grounded) {
-        const impulse = 2 + 9 * state.power * state.power
+        // The powered hover controller catches a full shot after roughly
+        // 0.8 m. Keep taps light enough for repeated precision shots.
+        const impulse = 2 + 17 * state.power * state.power
         p.vx -= dir.x * impulse
         p.vy -= dir.y * impulse
         p.vz -= dir.z * impulse
+        p.speed = Math.hypot(p.vx, p.vy, p.vz)
+        p.ax = p.ay = p.az = 0
       }
     }
     fx.render(camera, source, end, state, first, impact, time, actor?.inlays.flare)

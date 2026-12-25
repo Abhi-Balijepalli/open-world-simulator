@@ -669,8 +669,8 @@ function tick(now: number) {
   const warning = physics.saveWarning()
   if (warning) say(warning)
   if (wet !== wasWet) say(wet ? 'Submerged • Seal engaged' : 'Surface reached')
-  physics.tick(dt, camera)
   const actor = personal.active()
+  physics.tick(dt, camera, !!actor)
   if (wet && reactor.state.charging) {
     reactor.cancel()
     say('Core beam disabled underwater')
@@ -714,7 +714,7 @@ function tick(now: number) {
   lighting(elapsed, camera, pref.selectedIndex, climate.selectedIndex, wet)
   weather(elapsed, camera, pref.selectedIndex === 3)
   streetscape(elapsed, camera, pref.selectedIndex)
-  particles.update(dt, camera, p, previousYSpeed, wasGrounded)
+  particles.update(dt, camera, p, previousYSpeed, wasGrounded, actor?.drive.engines)
   monitor.sample(p, trafficContacts)
   tickCampus(elapsed)
   tickWaterfront(elapsed)

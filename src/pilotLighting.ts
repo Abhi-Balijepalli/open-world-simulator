@@ -1,5 +1,9 @@
 import * as T from 'three'
 
+// Position of the luminous exhaust just outside each nozzle and its load.
+// Only the armor samples these. The district never incurs four extra lights.
+export const jetLights = Array.from({ length: 4 }, () => new T.Vector4(0, 0, 0, 0))
+
 export const pilotContact = {
   pilotPosition: new T.Vector3(0, -10000, 0),
   pilotAxis: new T.Vector2(),
@@ -65,6 +69,15 @@ const reflection = `
   #include <lights_fragment_maps>
   vec3 nw=inverseTransformDirection(geometryNormal,viewMatrix);
   vec3 rw=inverseTransformDirection(reflect(-geometryViewDir,geometryNormal),viewMatrix);
+  vec3 jets=vec3(0.);
+  for(int j=0;j<4;++j){
+    vec3 d=jetLights[j].xyz-pilotWorld;
+    float dist=dot(d,d)+.014;
+    vec3 dir=d*inversesqrt(dist);
+    float rim=pow(max(0.,dot(dir,rw)),14.);
+    float weight=.22*max(0.,dot(dir,nw))+1.6*rim;
+    jets+=vec3(.16,.62,1.)*weight*(.041*jetLights[j].w/dist);
+  }
   float skyView=smoothstep(-.14,.42,rw.y);
   vec3 dusk=mix(vec3(.066,.073,.089),vec3(.28,.39,.56),skyView);
   vec3 localLight=hasLocalSky?textureLod(localSky,rw,clamp(roughnessFactor*8.5,1.4,6.)).rgb:dusk;
@@ -76,11 +89,11 @@ const reflection = `
   vec3 reflectionLight=localLight*1.48 + dusk*.67 + skylight*.84;
   float facing=smoothstep(-.53,.91,dot(nw,openSky));
   reflectionLight+=vec3(.144,.173,.208)*facing;
-  radiance=radiance*.6 + reflectionLight;
+  radiance=radiance*.6 + reflectionLight + jets;
   #ifdef USE_CLEARCOAT
     vec3 coatDir=inverseTransformDirection(reflect(-geometryViewDir,geometryClearcoatNormal),viewMatrix);
     vec3 coatSky=hasLocalSky?textureLod(localSky,coatDir,max(1.1,material.clearcoatRoughness*7.5)).rgb:dusk;
-    clearcoatRadiance=clearcoatRadiance*.65+coatSky*2.15+skylight*2.45;
+    clearcoatRadiance=jets*1.6+clearcoatRadiance*.65+coatSky*2.15+skylight*2.45;
   #endif
   iblIrradiance+=PI*mix(vec3(.069,.07,.077),vec3(.218,.278,.405),nw.y*.5+.5);
 `
@@ -106,12 +119,13 @@ export function lightPilot(...objects: T.Object3D[]) {
         mat.customProgramCacheKey = () => key + '-pilot-local-sky'
         mat.onBeforeCompile = (program, renderer) => {
           build.call(mat, program, renderer)
+          program.uniforms.jetLights = { value: jetLights }
           program.uniforms.pilotLamp = { value: pilotLamps }
           program.uniforms.pilotSun = pilotSun
           program.uniforms.localSky = localSky
           program.uniforms.hasLocalSky = probeEnabled
           program.fragmentShader =
-            'uniform vec3 pilotLamp[2], pilotSun; uniform samplerCube localSky; uniform bool hasLocalSky;\n' +
+            'uniform vec4 jetLights[4]; uniform vec3 pilotLamp[2], pilotSun; uniform samplerCube localSky; uniform bool hasLocalSky;\n' +
             program.fragmentShader
               .replace('#include <lights_fragment_begin>', lighting)
               .replace('#include <lights_fragment_maps>', reflection)

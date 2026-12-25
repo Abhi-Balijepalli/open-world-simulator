@@ -154,10 +154,59 @@ def exercise(page):
     print("Ground cutoff, takeoff, heavy landing and return to hover passed", flush=True)
 
 
+def measure(page):
+    """Time live browser frames over the bay after warming both views."""
+    print("1280x720", page.locator("#quality").input_value(), flush=True)
+    for helmet in (False, True):
+        if helmet:
+            page.keyboard.press("v")
+        page.evaluate("Object.assign(sim.p,{x:-1200,y:250,z:-800,yaw:0,pitch:0})")
+        page.wait_for_timeout(750)
+        with held(page, "w"):
+            page.wait_for_function("sim.p.speed >= 61")
+            page.evaluate(
+                """() => {
+                const data = window.runData = {times: [], peak: 0, stop: false}
+                function frame(t) {
+                    data.times.push(t)
+                    data.peak = Math.max(data.peak, sim.p.speed)
+                    if (!data.stop) requestAnimationFrame(frame)
+                }
+                requestAnimationFrame(frame)
+            }"""
+            )
+            page.wait_for_timeout(750)
+            with held(page, "Shift"):
+                page.wait_for_timeout(1100)
+                with held(page, "ArrowRight"):
+                    page.wait_for_timeout(520)
+                with held(page, "b"):
+                    page.wait_for_function("sim.p.speed === 0")
+                    page.wait_for_timeout(520)
+                    data = page.evaluate(
+                        """() => {
+                        runData.stop = true
+                        const {times,peak} = runData
+                        const sorted = times.slice(1).map((v,i) => v-times[i]).sort((a,b)=>a-b)
+                        const n = sorted.length
+                        return {frames:n, fps:+(1000*n/(times.at(-1)-times[0])).toFixed(1),
+                            p95:+sorted[Math.floor(.95*n)].toFixed(1),
+                            slowest:+sorted.at(-1).toFixed(1), peak:+peak.toFixed(1)}
+                    }"""
+                    )
+        print("Helmet" if helmet else "Chase", data, flush=True)
+        assert data["peak"] > 345
+        page.keyboard.press("r")
+        page.wait_for_function("sim.p.speed === 0 && sim.p.y === 185")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("url", nargs="?", default="http://127.0.0.1:5173/")
     parser.add_argument("--webgpu", action="store_true")
+    parser.add_argument(
+        "--measure", action="store_true", help="Time a Realistic flight in both views"
+    )
     args = parser.parse_args()
     url = urlsplit(args.url)
     if url.hostname not in ("127.0.0.1", "localhost", "::1") or url.scheme != "http":
@@ -167,8 +216,10 @@ def main():
     with sync_playwright() as pw:
         browser = chromium(pw, False)
         try:
-            page = browser.new_page(viewport={"width": 1024, "height": 640})
-            page.add_init_script("localStorage.setItem('emerald.settings','[1,5,true]')")
+            width, height = (1280, 720) if args.measure else (1024, 640)
+            page = browser.new_page(viewport={"width": width, "height": height})
+            if not args.measure:
+                page.add_init_script("localStorage.setItem('emerald.settings','[1,5,true]')")
             page.on("pageerror", lambda e: errors.append(str(e)))
             page.on(
                 "console",
@@ -181,6 +232,8 @@ def main():
             assert page.evaluate("!!sim.renderer.backend?.isWebGPUBackend") == args.webgpu
             print("Chromium", browser.version, api, flush=True)
             exercise(page)
+            if args.measure:
+                measure(page)
         finally:
             browser.close()
     assert not errors, errors[:5]

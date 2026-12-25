@@ -425,9 +425,9 @@ export function damage(scene: T.Scene, buildings: Building[], sun: T.Directional
       }
       return distance
     },
-    tick(dt: number, camera: T.Camera) {
+    tick(dt: number, camera: T.Camera, hasEngines = false) {
       settle(dt)
-      fx.tick(dt, camera, debrisContact, player)
+      fx.tick(dt, camera, debrisContact, player, hasEngines)
       for (const [index, event] of secondary) impact(index, event)
       secondary.clear()
     },

@@ -1,6 +1,8 @@
+import { jetWake } from './jetWake'
+import { thrustVector } from './thrustVector'
 import { palmAim } from './palmAim'
 import { overdrivePose } from './overdrivePose'
-import { lightPilot } from './pilotLighting'
+import { jetLights, lightPilot } from './pilotLighting'
 import * as T from 'three'
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { flightMixer, type SuitFrame } from './suitMotion'
@@ -86,14 +88,31 @@ function character(camera: T.PerspectiveCamera, asset: GLTF) {
   })
   lightPilot(body, hands.group)
   const exhaust = jets((x, z) => (land(x, z) ? pavementHeight(x, z) : NaN))
-  const boots = markers.slice(0, 2).map(() => {
+  const drive = thrustVector()
+  const wake = jetWake(rig)
+  const nozzles = markers.map((_, i) => {
     const origin = new T.Group()
     rig.add(origin)
-    exhaust.nozzle(origin)
+    exhaust.nozzle(origin, i < 2 ? 'boot' : 'palm')
     return origin
   })
-  const feet = [new T.Vector3(), new T.Vector3()]
-  const palms = [new T.Vector3(), new T.Vector3()]
+  const knees = ['Shin_L', 'Shin_R'].map((name) => body.getObjectByName(name))
+  const joints = [new T.Vector3(), new T.Vector3()]
+  const sources = markers.map(() => new T.Vector3())
+  const feet = sources.slice(0, 2),
+    palms = sources.slice(2)
+  const down = new T.Vector3(0, -1, 0),
+    axis = new T.Vector3()
+  // Helmet gauntlets use a separate projection, with precisely the same
+  // palm sockets the player sees when firing. Vent forward on braking.
+  const counter = jets(() => NaN)
+  const vents = hands.muzzles.map((_, i) => {
+    const vent = new T.Group()
+    hands.group.add(vent)
+    counter.nozzle(vent, 'palm')
+    return vent
+  })
+  const counterLevels = [0, 0]
   let left = false
   const localMatrix = new T.Matrix4()
   function animate(
@@ -111,34 +130,55 @@ function character(camera: T.PerspectiveCamera, asset: GLTF) {
     aim.prepare()
     const pose = mixer.tick(dt, p, brace)
     rig.position.set(p.x, p.y, p.z)
-    rig.rotation.set(pose.pitch, -p.yaw, pose.roll, 'YXZ')
+    rig.rotation.set(pose.pitch, -p.yaw + pose.yawOffset, pose.roll, 'YXZ')
     aim.tick(dt)
     core.pose(p)
     rig.updateMatrixWorld(true)
     core.locate()
+    for (let i = 0; i < 4; i++) sources[i].setFromMatrixPosition(markers[i].matrixWorld)
     for (let i = 0; i < 2; i++) {
-      feet[i].setFromMatrixPosition(markers[i].matrixWorld)
-      palms[i].setFromMatrixPosition(markers[2 + i].matrixWorld)
+      const knee = knees[i]
+      if (knee) joints[i].setFromMatrixPosition(knee.matrixWorld)
+      else joints[i].copy(feet[i])
     }
+    drive.update(dt, p, pose, sources, joints, core.stabilizer, shot, mixer.previewing)
+    wake.update(dt, time, camera, p, drive.engines)
     if (first) {
-      hands.update(time, tool, charge, Math.max(shot, brace * 0.52), p.speed)
+      jetLights[0].w = jetLights[1].w = 0
+      const braking = drive.retro * Number(drive.levels[2] > 0 && !p.wet)
+      hands.update(time, tool, charge, Math.max(shot, brace * 0.52), p.speed, p, braking)
+      for (let i = 0; i < 2; i++) {
+        const vent = vents[i]
+        vent.position.copy(hands.muzzles[i])
+        vent.quaternion.setFromUnitVectors(
+          down,
+          axis.set(i === 0 ? -0.55 : 0.55, 0.18, -1).normalize(),
+        )
+        counterLevels[i] = drive.levels[i + 2] * braking
+        const light = jetLights[i + 2]
+        axis.multiplyScalar(0.084).add(vent.position).applyMatrix4(camera.matrixWorld)
+        light.set(axis.x, axis.y, axis.z, counterLevels[i])
+      }
+      counter.burn(time, pose, p, counterLevels)
       return
     }
     localMatrix.copy(rig.matrixWorld).invert()
-    const stabilization = p.grounded || p.wet ? 0 : core.stabilizer
-    boots.forEach((holder, i) => {
-      holder.position.copy(feet[i]).applyMatrix4(localMatrix)
-      holder.rotation.set(
-        pose.cruise * Math.PI * 0.5 + stabilization * 0.27,
-        0,
-        stabilization * (i ? -0.25 : 0.25),
+    for (let i = 0; i < 4; i++) {
+      const engine = drive.engines[i],
+        holder = nozzles[i]
+      axis.copy(engine.position).addScaledVector(engine.axis, i < 2 ? 0.115 : 0.072)
+      jetLights[i].set(axis.x, axis.y, axis.z, engine.level)
+      holder.position.copy(engine.position).applyMatrix4(localMatrix)
+      holder.quaternion.setFromUnitVectors(
+        down,
+        axis.copy(engine.axis).transformDirection(localMatrix),
       )
-    })
-    pose.airPower *= 1 + 0.46 * stabilization
-    exhaust.burn(time, pose, p)
+    }
+    exhaust.burn(time, pose, p, drive.levels)
   }
   return {
     model: rig,
+    drive,
     overdrive: core.overdrive,
     emitter: core.emitter,
     inlays: core.inlays,
@@ -160,11 +200,17 @@ function character(camera: T.PerspectiveCamera, asset: GLTF) {
       return mixer.state
     },
     reset() {
+      wake.reset()
+      drive.reset()
+      hands.reset()
       core.reset()
       aim.reset()
       mixer.reset()
     },
     play(name: string) {
+      wake.reset()
+      drive.reset()
+      hands.reset()
       core.reset()
       aim.reset()
       mixer.play(name)

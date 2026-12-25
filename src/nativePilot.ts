@@ -18,7 +18,7 @@ import {
 } from 'three/tsl'
 import { exhaustLight } from './thrusters'
 import { skyUniforms } from './climate'
-import { pilotLamps, pilotContact } from './pilotLighting'
+import { jetLights, pilotLamps, pilotContact } from './pilotLighting'
 
 // WebGPU does not run WebGL's onBeforeCompile hook. Keep the artist's
 // embedded PBR maps, clearcoat and emissive inlays. Add the same easterly
@@ -58,6 +58,16 @@ function finish(source: T.MeshStandardMaterial) {
     const highlight = dir.dot(r).max(0).pow(45)
     const strength = normalWorld.dot(dir).max(0).mul(0.11).add(highlight.mul(0.65))
     light = light.add(vec3(1, 0.555, 0.236).mul(watts.mul(strength)))
+  }
+  for (const source of jetLights) {
+    const jet = uniform(source)
+    const d = jet.xyz.sub(positionWorld)
+    const dist = d.dot(d).add(0.014)
+    const dir = d.div(dist.sqrt())
+    const rim = dir.dot(r).max(0).pow(14)
+    const weight = dir.dot(normalWorld).max(0).mul(0.22).add(rim.mul(1.6))
+    const contribution = weight.mul(jet.w.mul(0.041).div(dist))
+    light = light.add(vec3(0.16, 0.62, 1).mul(contribution))
   }
   const reflected = light.mul(paint.mul(0.77).add(0.035))
   m.outputNode = vec4(output.rgb.add(reflected), output.a)

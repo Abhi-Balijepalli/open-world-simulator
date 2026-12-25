@@ -100,7 +100,7 @@ export function particles(scene: T.Scene) {
   let remainder = 0,
     wake = 0,
     supersonic = false
-  function propulsion(dt: number, p: Player) {
+  function propulsion(dt: number, p: Player, hasEngines: boolean) {
     const mach = p.speed / (343 - 48 * clamp(p.y / 11000, 0, 1))
     if (!supersonic && mach >= 1) {
       pressure(p.x, p.y, p.z, 24, 0.65, new T.Vector3(p.vx, p.vy, p.vz).normalize())
@@ -113,6 +113,9 @@ export function particles(scene: T.Scene) {
     if (p.grounded) return
     if (p.y < 0) {
       if (p.speed > 1) emit('bubble', p.x, p.y - 0.72, p.z, 6, 3)
+    } else if (hasEngines) {
+      // Street particles already resolve the individual nozzle contacts.
+      return
     } else if (!land(p.x, p.z)) {
       if (p.y < 3) emit('spray', p.x, 0.1, p.z, 4, 3 - p.y * 0.5)
     } else {
@@ -120,8 +123,14 @@ export function particles(scene: T.Scene) {
       if (p.y - floor < 3.1 && Math.abs(p.vy) > 1) emit('dust', p.x, floor + 0.4, p.z, 1, 3)
     }
   }
-  function tick(dt: number, camera: T.Camera, contact?: SecondaryContact, player?: Player) {
-    if (player) propulsion(dt, player)
+  function tick(
+    dt: number,
+    camera: T.Camera,
+    contact?: SecondaryContact,
+    player?: Player,
+    hasEngines = false,
+  ) {
+    if (player) propulsion(dt, player, hasEngines)
     if (ring.visible) {
       wave = Math.max(0, wave - dt)
       ring.scale.setScalar(maxRadius * (1 - (wave / duration) ** 2))

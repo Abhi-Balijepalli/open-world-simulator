@@ -8,7 +8,15 @@ export function chase(camera: T.PerspectiveCamera) {
   let distance = 4.6,
     roll = 0,
     streetHeight = 0,
-    lastYaw = 0
+    lastYaw = 0,
+    side = 0,
+    pull = 0,
+    dip = 0,
+    priorVertical = 0,
+    priorGround = false,
+    landing = 0,
+    sinceContact = 0
+  const last = new T.Vector3(Infinity, Infinity, Infinity)
   return (
     p: Player,
     dt: number,
@@ -22,9 +30,36 @@ export function chase(camera: T.PerspectiveCamera) {
     shoulder = 0,
   ) => {
     const high = T.MathUtils.smoothstep(p.speed, 40, 360)
-    const turn = Math.sin(p.yaw - lastYaw) / Math.max(dt, 0.001)
+    pivot.set(p.x, p.y, p.z)
+    // Clear the camera springs on fast travel, including returning home
+    // during a turn. Keep the view axis fixed on the pilot's aim.
+    const jump = last.distanceTo(pivot) > Math.max(9, 490 * dt)
+    // Model suspension travel as a damped compression and rebound. The
+    // physical eye and boot colliders stay fixed on the contact surface.
+    if (jump || !shake || orbit) landing = 0
+    else if (p.grounded && !priorGround) {
+      landing = T.MathUtils.smoothstep(-priorVertical, 3, 31)
+      sinceContact = 0
+    }
+    sinceContact += dt
+    const compression = landing * Math.sin(sinceContact * 21) * Math.exp(-sinceContact * 9.5)
+    priorGround = p.grounded
+    priorVertical = p.vy
+    last.copy(pivot)
+    const turn = jump ? 0 : Math.sin(p.yaw - lastYaw) / Math.max(dt, 0.001)
     lastYaw = p.yaw
-    roll = T.MathUtils.damp(roll, shake ? clamp(-turn * 0.025, -0.06, 0.06) * high : 0, 6, dt)
+    const bank = Math.tanh(-(p.ax * Math.cos(p.yaw) + p.az * Math.sin(p.yaw)) / 105)
+    const along = p.az * Math.cos(p.yaw) - p.ax * Math.sin(p.yaw)
+    const normal = Math.tanh((p.ay * Math.cos(p.pitch) - along * Math.sin(p.pitch)) / 180)
+    const surge = Math.tanh((along * Math.cos(p.pitch) + p.ay * Math.sin(p.pitch)) / 210)
+    const active = shake && !jump && !orbit && !p.grounded && p.y > 0
+    const inertia = active ? T.MathUtils.smoothstep(p.speed, 4, 40) * (1 - shoulder) : 0
+    const decay = jump || !shake ? 1 : dt
+    const lean = clamp(-turn * 0.026 - bank * 0.09, -0.135, 0.135)
+    roll = T.MathUtils.damp(roll, lean * inertia * (first ? 0.46 : 1), 7, decay)
+    side = T.MathUtils.damp(side, -bank * inertia * 0.47, 6.2, decay)
+    pull = T.MathUtils.damp(pull, surge * inertia * 0.72, 8, decay)
+    dip = T.MathUtils.damp(dip, -normal * inertia * 0.28, 7, decay)
     const vibration = shake ? Math.sin(performance.now() * 0.077) * high * 0.00085 : 0
     const pitch = p.pitch + tilt
     camera.rotation.set(pitch + vibration, Math.PI - p.yaw + orbit, roll, 'YXZ')
@@ -33,20 +68,20 @@ export function chase(camera: T.PerspectiveCamera) {
       camera.fov = fov
       camera.updateProjectionMatrix()
     }
-    pivot.set(p.x, p.y, p.z)
     camera.position.copy(pivot)
     streetHeight = T.MathUtils.damp(streetHeight, p.grounded ? 1 : 0, 12, dt)
     if (first) {
       // The water shader and the instruments must agree during shallow dives.
-      camera.position.y = p.y < 0 ? Math.min(-0.1, p.y + 0.64) : p.y + 0.64
+      camera.position.y = p.y < 0 ? Math.min(-0.1, p.y + 0.64) : p.y + 0.64 - compression * 0.26
       return true
     }
     // A short ground camera needs room for both the helmet and the boots.
-    const height = center - 0.15 * high - Math.max(0, center - 0.33) * streetHeight
-    const length = follow + 0.55 * high - 0.63 * shoulder
+    const height =
+      center + 0.22 * high + dip - compression * 0.44 - Math.max(0, center - 0.33) * streetHeight
+    const length = follow + 0.35 * high + pull - 0.63 * shoulder
     const probe = () => {
       offset
-        .set(1.16 * shoulder, height - 0.21 * shoulder, length)
+        .set(1.16 * shoulder + side, height - 0.21 * shoulder, length)
         .applyQuaternion(camera.quaternion)
       end.copy(pivot).add(offset)
       return clearance(pivot, end)
@@ -70,7 +105,7 @@ export function chase(camera: T.PerspectiveCamera) {
       }
       camera.rotation.y = best
       offset
-        .set(1.16 * shoulder, height - 0.21 * shoulder, length)
+        .set(1.16 * shoulder + side, height - 0.21 * shoulder, length)
         .applyQuaternion(camera.quaternion)
     }
     distance = Math.min(limit, T.MathUtils.damp(distance, limit, 9, dt))
