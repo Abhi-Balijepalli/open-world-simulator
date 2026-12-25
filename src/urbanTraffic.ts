@@ -35,6 +35,7 @@ import {
 } from './urbanVehicles'
 import { companion, dress, profile, wardrobe, denim } from './urbanWalkers'
 import { passingOffset } from './urbanPassing'
+import { reactions, braceFoot } from './pedestrianReaction'
 
 const tire = 0x17191d
 // Tapered cloth profiles keep cuffs, hems and backpack straps distinct
@@ -287,6 +288,26 @@ export function pedestrianCoverage() {
   return { ...coverage }
 }
 
+let crowd = reactions([], pavementHeight)
+
+/** Visible targets in the last traffic frame, in world metres at pavement level. */
+export function pedestrianTargets() {
+  return crowd.targets
+}
+
+export function strikePedestrian(
+  target: ReturnType<typeof pedestrianTargets>[number],
+  dx: number,
+  dz: number,
+  power: number,
+) {
+  return crowd.strike(target, dx, dz, power)
+}
+
+export function resetPedestrians() {
+  crowd.reset()
+}
+
 export function cityTraffic(
   scene: T.Scene,
   roads: Road[],
@@ -294,6 +315,8 @@ export function cityTraffic(
   emit?: StreetEmitter,
   buildings?: Building[],
 ) {
+  const reactionsHere = reactions(buildings ?? [], pavementHeight)
+  crowd = reactionsHere
   const routes = circuits(roads),
     rand = random(82323)
   const palette = [0xdedfdc, 0x202529, 0xcd6828, 0x853329, 0x264360, 0x4780a7]
@@ -447,7 +470,7 @@ export function cityTraffic(
   for (const m of scene.children.slice(first))
     if (m instanceof T.InstancedMesh) m.setColorAt(0, original)
   for (const group of legs.flat()) group.mount(scene, walkingCapacity * 2)
-  const shadow = occlusion(scene, capacity + 2 * walkingCapacity + stationary.length)
+  const shadow = occlusion(scene, capacity + 3 * walkingCapacity + stationary.length)
   const dir = new T.Vector3(),
     pedestrianScale = new T.Vector3()
   const rel = new T.Matrix4(),
@@ -575,6 +598,7 @@ export function cityTraffic(
     // First-person and scenic views bypass the chase probe.
     const eye = probeTime === t ? chaseEye : camera.position
     coverage.active = coverage.near70 = 0
+    reactionsHere.update(t)
     const nearby = neighborhoods?.stream(camera.position, t, quality)
     const count = walkers.length + (nearby?.length ?? 0)
     for (let i = 0; i < count; i++) {
@@ -592,7 +616,8 @@ export function cityTraffic(
       const [thighs, calves, shoes] = legs[index % legs.length]
       const { fit } = wardrobe[index]
       let py = pavementHeight(frame.x, frame.z)
-      person.offset = passingOffset(frame, py, eye, camera.position, person.offset, dt)
+      if (!reactionsHere.live.has(person))
+        person.offset = passingOffset(frame, py, eye, camera.position, person.offset, dt)
       // A side step must still fit between poles, walls and tree wells.
       if ('dye' in person) person.offset = T.MathUtils.clamp(person.offset, -0.225, 0.225)
       if (person.offset) {
@@ -602,6 +627,16 @@ export function cityTraffic(
       }
       const phase = distance / (stride * height) + (index % 2) * 0.33
       const previousPhase = (delay + speed * previous) / (stride * height) + (index % 2) * 0.33
+      const style = wardrobe[index].style
+      const gaitHeight = walkCycle(phase).hip
+      const reaction = reactionsHere.pose(
+        person,
+        frame,
+        gaitHeight,
+        style === 'cap' || style === 'bob',
+      )
+      if (reaction) py = reaction.y
+      reactionsHere.show(person, frame.x, py, frame.z)
       const { yaw, dx, dz } = frame
       const width = height * fit
       const d2 = (frame.x - x) ** 2 + (py - y) ** 2 + (frame.z - z) ** 2
@@ -617,6 +652,7 @@ export function cityTraffic(
           person.offset + s * 0.097 * width,
           pavementHeight,
         )
+        if (reaction) braceFoot(foot, frame, reaction, s, height, width, pavementHeight)
         const x = foot.x - frame.x,
           z = foot.z - frame.z
         const forward = (x * dx + z * dz) / height
@@ -628,7 +664,7 @@ export function cityTraffic(
       })
       // Lower the pelvis slightly on steep grades so neither leg stretches
       // beyond the sum of its bones during double support.
-      const hip = Math.min(walkCycle(phase).hip, contacts[0].reach, contacts[1].reach)
+      const hip = Math.min(reaction?.hip ?? gaitHeight, contacts[0].reach, contacts[1].reach)
       feet
         .makeRotationY(yaw)
         .scale(pedestrianScale.set(width, height, height))
@@ -637,6 +673,32 @@ export function cityTraffic(
       rel
         .makeRotationFromEuler(rotation.set(-0.053, twist, 0.011 * Math.sin(phase * 2 * Math.PI)))
         .setPosition(0.014 * Math.sin(phase * 2 * Math.PI), hip - 0.885, 0.044)
+      if (reaction) {
+        const { weight, pitch, roll, seated } = reaction
+        rel.makeRotationFromEuler(
+          rotation.set(-0.053 * (1 - weight) + pitch, twist * (1 - weight), roll),
+        )
+        // Rotate around the pelvis, not the point beneath the shoes.
+        const m = rel.elements
+        rel.setPosition(-0.885 * m[4], hip - 0.885 * m[5], -0.885 * m[6] + 0.044 * (1 - weight))
+        if (seated > 0.01) {
+          const sx = frame.x - 0.27 * dx,
+            sz = frame.z - 0.27 * dz
+          const grade = (u: number, v: number) =>
+            Math.atan2(
+              pavementHeight(sx + 0.28 * u, sz + 0.28 * v) -
+                pavementHeight(sx - 0.28 * u, sz - 0.28 * v),
+              0.56,
+            )
+          pose
+            .makeRotationFromEuler(rotation.set(grade(dx, dz), yaw, grade(-dz, dx)))
+            .setPosition(sx, pavementHeight(sx, sz) + 0.012, sz)
+          shadow.setMatrixAt(
+            shadow.count++,
+            pose.scale(soleShadow.set(width * 0.94 * seated, 1, height * 1.51 * seated)),
+          )
+        }
+      }
       torso.move(shoulders.multiplyMatrices(feet, rel), undefined, dye)
       for (const { s, step, foot, forward, across, level } of contacts) {
         const lean = Math.atan2(across, hip - level)
@@ -677,7 +739,7 @@ export function cityTraffic(
           shadow.count++,
           pose.scale(soleShadow.set(width * 0.47 * weight, 1, height * 0.72 * weight)),
         )
-        if (close && contact && heelStrike(step, previousPhase + (s < 0 ? 0.5 : 0))) {
+        if (!reaction && close && contact && heelStrike(step, previousPhase + (s < 0 ? 0.5 : 0))) {
           contact(
             'foot',
             foot.heelX,
@@ -691,6 +753,20 @@ export function cityTraffic(
         rel
           .makeRotationFromEuler(rotation.set(-0.107 - 0.79 * forward, 0, s * 0.082))
           .setPosition(0.203 * s, 1.329, 0)
+        if (reaction) {
+          const { weight, fallen, guard, armRest } = reaction
+          const pitch = (-0.107 - 0.79 * forward) * (1 - weight) + guard - armRest * fallen
+          const spread = s * (0.082 + 0.29 * weight + 0.36 * fallen)
+          rel.makeRotationFromEuler(rotation.set(pitch, 0, spread)).setPosition(0.203 * s, 1.329, 0)
+          // Limit the backswing where the hand would dip below a sloped sidewalk.
+          pose.multiplyMatrices(shoulders, rel)
+          bottom.set(0, -0.611, -0.109).applyMatrix4(pose)
+          const gap = bottom.y - pavementHeight(bottom.x, bottom.z) - 0.065 * height
+          if (gap < 0)
+            rel
+              .makeRotationFromEuler(rotation.set(pitch + Math.min(0.85, -gap * 2.9), 0, spread))
+              .setPosition(0.203 * s, 1.329, 0)
+        }
         arms.move(pose.multiplyMatrices(shoulders, rel), undefined, dye)
       }
     }
