@@ -6,9 +6,19 @@ Open **M → Start from** to fly along Ballard Avenue, NW Market Street at 22nd 
 
 The [district builder](../../src/buildings.ts) uses the existing geographic outlines and height selection. It fits whole window bays between corners and whole storeys below each eave. A narrow return receives a solid strip. A continuous plinth fills the gap below the local ground reference on steep streets. Building parts that use the same directed edge get separate render surfaces, recessed 9 mm per duplicate up to 72 mm. The outline used by collision and the damage journal stays in place. Near-coincident partial edges can still intersect.
 
-Curtain wall, residential siding, office stone and masonry have separate layouts. One mask distinguishes glass, solid wall and metal or concrete trim. The renderer samples mortar relief and roughness on exposed masonry. The original 1024 × 1024 maps for [Red Brick 03](https://polyhaven.com/a/red_brick_03) by Rob Tuytel are [CC0](https://polyhaven.com/license). Albedo, OpenGL tangent normal and packed occlusion, roughness and metalness together add 1,812,664 source bytes. The other walls share the existing Concrete Floor 02 albedo. See the [manifest](manifest.json) for hashes.
+Curtain wall, residential siding, office stone and masonry have separate layouts. One mask distinguishes glass, solid wall and metal or concrete trim. The renderer samples mortar relief and roughness on exposed masonry. The original 1024 × 1024 maps for [Red Brick 03](https://polyhaven.com/a/red_brick_03) by Rob Tuytel are [CC0](https://polyhaven.com/license). Albedo, OpenGL tangent normal and packed occlusion, roughness and metalness together add 1,812,664 source bytes. See the [manifest](manifest.json) for hashes.
 
-[Roof geometry](roofscape.md) adds pitched roofs, fascia, occasional chimneys and stepped parapets. The default geographic data yielded 22,147 pitched roofs and 316 stepped parapets in this pass. They are estimated architectural forms. The shops, business names, lighting patterns, paint and interior furnishings are fictional. The model does not identify real businesses or map individual apartments.
+[Roof geometry](roofscape.md) adds pitched roofs, fascia, occasional chimneys and stepped parapets. The architectural forms are estimates. Shops, business names, lighting patterns and interiors are fictional. The model does not identify real businesses or map individual apartments.
+
+## Building finishes
+
+Choose **M → Start from** and press **Y** for the scenic camera. **Bellevue Avenue** faces a [brick building](https://www.openstreetmap.org/way/295930174) tagged `#9b3636`. **Westlake Avenue** shows plaster tagged `#708090`. **Ballard rooftops** looks across NW 61st Street. The renderer converts mapped colors to linear light and adjusts them for the underlying material. Shadows, reflections, surface grain and exposure affect the displayed color.
+
+The [three source tables](../../data/SOURCES.md#building-finishes) follow the original outline order. After landmark exclusions, the bundled map contains 41,272 rendered building records. Of those, 682 have OpenStreetMap wall information, including 205 with a color tag. Another 479 use city masonry inventory records as structural hints. Aerial samples supply roof colors on 14,894 buildings. The two sets overlap. Replacing the central outlines locally leaves the northern records in place.
+
+On Ballard Avenue, one outline covers about 92 m of frontage. The [wall layout](../../src/buildingFinishes.ts) splits it at six groups of window bays. City records describe [painted gray brick at 5419–5421](https://web.seattle.gov/DPD/HistoricalSite/QueryResult.aspx?ID=2147015914), [stucco on the Vik Apartments](https://web.seattle.gov/DPD/HistoricalSite/QueryResult.aspx?ID=2147015916) and [brick at the Hopkins Block](https://web.seattle.gov/DPD/HistoricalSite/QueryResult.aspx?ID=2147015917). Section boundaries and exact shades are estimates. The whole block still shares a collision outline and damage record.
+
+The photographed surfaces are representative samples. [Weathered Plank Siding](https://polyhaven.com/a/weathered_plank_siding) by Dimitrios Savva, [Concrete Wall 001](https://polyhaven.com/a/concrete_wall_001) by Dimitrios Savva and Rico Cilliers, and [Grey Roof 01](https://polyhaven.com/a/grey_roof_01) by Rob Tuytel add 1,067,036 source bytes under [CC0](https://polyhaven.com/license). The renderer shares these textures across districts. The window mask separates paint from glazing and trim on opaque walls. A fracture preserves the surviving wall tints, including the split street face. Repair restores the original geometry.
 
 ## Glass and light
 
@@ -24,10 +34,10 @@ The [realism test](../../tests/realism.py) records the renderer, 13 views and ti
 
 The following measurements are short browser frame samples from Chromium 145 on the Apple M5 Pro. They use Realistic quality at 1440 × 900 without the private character and exclude initial load and frame capture.
 
-| Start | WebGPU FPS | p95 frame interval | Display panels within 36 m |
-| --- | ---: | ---: | ---: |
-| Ballard Avenue | 120.0 | 10.2 ms | 28 |
-| Fifth Avenue | 79.1 | 16.9 ms | 57 |
-| Market Street | 119.8 | 10.4 ms | 39 |
+| Start | WebGPU FPS | WebGPU p95 | WebGL 2 FPS | WebGL 2 p95 | Display panels within 36 m |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Ballard Avenue | 120.1 | 9.7 ms | 120.0 | 9.5 ms | 28 |
+| Fifth Avenue | 90.4 | 21.6 ms | 57.7 | 19.6 ms | 57 |
+| Market Street | 120.0 | 9.8 ms | 120.6 | 9.1 ms | 39 |
 
 For regression checks, run `npm test` and the [browser inspection commands](../realism.md#repeat-the-checks). Review the frames at full size for reflections, corner alignment, visible contact and light spill. The numerical checks cover selected locations and cannot establish a photographic match for the whole city.

@@ -2,7 +2,7 @@
 
 [Envelope details](../../src/envelope.ts) call the [roof generator](../../src/roofscape.ts) for eligible houses across the map, generic flat roofs within 1,700 m of the Space Needle, designated commercial streets, and buildings at least 48 m tall farther afield. Bespoke landmark, Belltown and tower models retain their own roof treatment. The ground plan and the roof elevation come from the building layer [described in the map sources](../../data/SOURCES.md). Rooftop layouts and materials are artistic estimates. They do not identify actual mechanical systems on specific properties.
 
-The longest wall defines a local frame. A seeded palette varies the membrane tint, seam pitch and orientation. Each roof can carry at most four equipment pads. A center containment test and segment intersections keep the pads inside concave footprints with 0.76 m clearance. A 0.61 m band of darkened membrane gives the equipment a contact shadow. Adjacent pads keep 1.25 m separation. Individual roof fixtures share the district's damage and repair buffers. The flat roof remains a base collision surface. Roof housings, skylights and planter beds have additional contact volumes. Fine trim and antennas are decorative.
+The longest wall defines a local frame. Aerial [roof color estimates](../../data/SOURCES.md#building-finishes) set the membrane or shingle tint where available. A seeded palette supplies missing tints. The seed also controls seam pitch and orientation. Each roof can carry at most four equipment pads. A center containment test and segment intersections keep the pads inside concave footprints with 0.76 m clearance. A 0.61 m band of darkened membrane gives the equipment a contact shadow. Adjacent pads keep 1.25 m separation. Individual roof fixtures share the district's damage and repair buffers. The flat roof remains a base collision surface. Roof housings, skylights and planter beds have additional contact volumes. Fine trim and antennas are decorative.
 
 | Original asset | Details | Triangle budget |
 | --- | --- | --- |
@@ -11,7 +11,7 @@ The longest wall defines a local frame. A seeded palette varies the membrane tin
 | Roof monitor | Sloping glass, aluminium mullions and ridge cap | 64 or fewer including curb shading |
 | Amenity deck | Planted beds, raised seating and decking joints | 136 or fewer including curb shading |
 
-The Emerald City team authored these generators under [Apache 2.0](../../LICENSE). They add no binary downloads, scene nodes or materials. They reuse the 768 × 768 membrane texture and vertex colors. Within 740 m, the fans use 12 sides and carry hubs and grilles, the louvers gain crossbars, and the deck gains joints. Other roofs use eight-sided fans and simpler trim.
+The Emerald City team authored these generators under [Apache 2.0](../../LICENSE). The equipment uses the existing district groups and vertex colors. Level roofs retain the 768 × 768 membrane texture. Slopes use a 1024 × 1024 [Grey Roof 01](https://polyhaven.com/a/grey_roof_01) color map with an 8 m repeat along the eaves. Both share the same roof draw group. Within 740 m, the fans use 12 sides and carry hubs and grilles, the louvers gain crossbars, and the deck gains joints. Other roofs use eight-sided fans and simpler trim.
 
 ## Houses and brick storefronts
 

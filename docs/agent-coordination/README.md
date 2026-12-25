@@ -27,6 +27,12 @@ The four slots below cover successive passes. TypeScript module names refer to t
 
 The skyline pass (`street_lod`) packed district meshes and checked damage and restoration. The street pass (`road_detail`) reused shoreline classifications and compacted sidewalk reservations. The rendering pass (`lens_qa`) restricted terrain and material draws to the camera frustum while retaining off-camera shadow casters. The integration lead batched ground shadow paths, built the title and shader preparation sequence, and compared the integrated game with `8c0d3f1` on both renderers. See [startup and the first frame](../performance/README.md#startup-and-the-first-frame).
 
+### Seattle building finishes
+
+The geography pass (`road_detail`) matched OpenStreetMap wall tags to source outlines. The roof pass (`street_lod`) sampled aerial color inside those outlines. The material pass (`lens_qa`) added siding, panel and masonry detail to the existing window layouts. The integration lead added Seattle masonry matches, the Ballard street sections, three photographed surfaces and the shared WebGPU and WebGL tint logic. See the [street inspection and coverage](../asset-library/architecture.md#building-finishes).
+
+Both renderers passed the 13-view inspection. On Ballard Avenue a projectile disabled the display lights and repair restored them. The [local map check](../../tests/local_maps.py) also verifies that replacement central outlines cannot pick up unrelated finishes from the bundled index.
+
 ## District checks and limitations
 
 | Area | Evidence and follow-up |

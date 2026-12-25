@@ -162,6 +162,10 @@ export const viewpoints = [
     0.18,
     'Ballard',
   ),
+  // Hover above the sidewalk traffic, level with the second storey.
+  pose('Bellevue Avenue', 1060.106, 89.35, 1545.595, 2.92232, 0.013, 'Rainier Square'),
+  pose('Westlake Avenue', 554.321, 27.58, 690.263, -0.20938, 0.09),
+  pose('Ballard rooftops', 716, 50, -6380, -1.52084, -0.28, 'Ballard'),
 ]
 
 export function startingView(name: string | null) {
