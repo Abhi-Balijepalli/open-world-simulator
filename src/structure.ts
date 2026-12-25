@@ -11,7 +11,7 @@ type Outline = Block & {
   fixtures?: RoofFixture[]
 }
 type Contact = { t: number; nx: number; ny: number; nz: number; index: number }
-export type Strike = Position & { joules: number }
+export type Strike = Position & { joules: number; charge?: number }
 export const footHeight = sole
 export const radius = 0.34
 
@@ -140,7 +140,13 @@ export function collisionGrid(buildings: Outline[]) {
       cells.get(id)!.push(i)
     }),
   )
-  return (from: Position, to: Position, r = radius, feet = footHeight, ignore = -1) => {
+  return (
+    from: Position,
+    to: Position,
+    r = radius,
+    feet = footHeight,
+    ignore: number | Set<number> = -1,
+  ) => {
     const hit: Contact = { t: 1, nx: 0, ny: 0, nz: 0, index: -1 }
     query++
     visit(
@@ -152,7 +158,12 @@ export function collisionGrid(buildings: Outline[]) {
         const cell = cells.get(id)
         if (!cell) return
         for (const i of cell) {
-          if (i === ignore || seen[i] === query || !buildings[i].hp) continue
+          if (
+            seen[i] === query ||
+            !buildings[i].hp ||
+            (typeof ignore === 'number' ? i === ignore : ignore.has(i))
+          )
+            continue
           seen[i] = query
           const building = buildings[i]
           const bottom = building.foundationBottom ?? building.base - 5
@@ -219,7 +230,10 @@ export function integrity(b: Outline, hits: Strike[]) {
     }
     const center = Math.round((arc * count) / (perimeter || 1))
     // Fracture work in the load path. Lower floors carry more vertical load.
-    const severity = (p.joules / 800000) * (1 - 0.3 * clamp((p.y - b.base) / b.h, 0, 1))
+    // A short beam spends most of its energy cutting the curtain wall.
+    // Sustaining it through the last charge interval severs the supports.
+    const work = p.charge === undefined || p.charge >= 0.93 ? p.joules : 320000 + 390000 * p.charge
+    const severity = (work / 800000) * (1 - 0.3 * clamp((p.y - b.base) / b.h, 0, 1))
     for (let i = 0; i < count; i++) {
       const gap = Math.abs(i - center)
       capacity[i] -= severity / (1 + 2 * Math.min(gap, count - gap) ** 2)
@@ -326,7 +340,9 @@ export function damageJournal(open: () => Pick<Storage, 'getItem' | 'setItem'>) 
               Number.isFinite(h.y) &&
               Number.isFinite(h.z) &&
               Number.isFinite(h.joules) &&
-              h.joules > 0,
+              h.joules > 0 &&
+              (h.charge === undefined ||
+                (Number.isFinite(h.charge) && h.charge >= 0 && h.charge <= 1)),
           )
         )
           throw Error()

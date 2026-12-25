@@ -40,13 +40,13 @@ function building(z) {
     paint() {},
   }
 }
-function fixture(t, buildings = [], shield = false) {
+function fixture(t, buildings = [], shield = false, snapshot = null) {
   const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
   const saves = []
   Object.defineProperty(globalThis, 'localStorage', {
     configurable: true,
     value: {
-      getItem: () => null,
+      getItem: () => snapshot,
       setItem: (_, value) => saves.push(JSON.parse(value)),
     },
   })
@@ -232,4 +232,88 @@ test('aim respects terrain and water, including an uphill crossing with two clea
   camera.rotation.x = Math.PI / 2
   assert.ok(physics.aim(camera).distanceTo(v(-1330, 256, 840)) < 1e-5)
   assert.equal(saves.length, 0)
+})
+
+test('beam ends at the first hit, opens a cooling breach, then collapses it on full charge', (t) => {
+  const near = building(30),
+    far = building(80)
+  const { physics, scene, camera, saves } = fixture(t, [far, near])
+  const end = v(0, 0, 0)
+  const strike = (power) => physics.breach(camera.position, v(0, 0, 8), power, end)
+  assert.match(strike(0.64), /intact/)
+  assert.ok(end.distanceTo(v(0, 53, 20)) < 1e-6)
+  assert.equal(far.hp, 3)
+  assert.ok(near.hp > 0 && near.hp < 3)
+  const shell = scene.getObjectByName('Fractured exterior')
+  const geometry = shell.geometry
+  const vertices = geometry.getAttribute('position')
+  const original = vertices.array.slice()
+  assert.ok(shell.material[3].color.r > 1)
+  physics.tick(0.75, camera)
+  assert.ok(shell.material[3].color.r < 2)
+  assert.ok(vertices.array.every(Number.isFinite))
+  assert.ok(vertices.array.some((p, i) => i % 3 === 1 && p < original[i] - 0.09))
+  geometry.computeBoundingBox()
+  assert.equal(geometry.boundingBox.max.y, near.base + near.h)
+  assert.equal(saves[0][0][1][0].charge, 0.64)
+  const cast = new T.Raycaster(camera.position, v(0, 0, 1)).intersectObject(shell, false)[0]
+  assert.ok(cast.distance > 20.3)
+  assert.match(strike(1), /Collapse/)
+  assert.ok(end.distanceTo(cast.point) < 1e-6)
+  assert.equal(near.hp, 0)
+  assert.equal(far.hp, 3)
+  const stack = scene.getObjectByName('Fractured exterior')
+  physics.tick(0.5, camera)
+  stack.geometry.computeBoundingBox()
+  assert.ok(stack.geometry.boundingBox.max.y < near.base + near.h)
+  physics.tick(4, camera)
+  stack.geometry.computeBoundingBox()
+  assert.ok(stack.geometry.boundingBox.max.y < near.base + 7)
+  physics.reset()
+  assert.equal(near.hp, 3)
+  assert.equal(scene.getObjectByName('Fractured exterior'), undefined)
+  assert.deepEqual(saves.at(-1), [])
+})
+
+test('beam respects protected surfaces, passage soffits, terrain, water and the maximum range', (t) => {
+  const block = building(30)
+  const { physics, saves, camera } = fixture(t, [block], true)
+  const end = v(0, 0, 0)
+  assert.match(physics.breach(camera.position, v(0, 0, 1), 1, end), /Protected/)
+  assert.equal(end.z, 8)
+  assert.equal(block.hp, 3)
+  physics.breach(v(-1330, 30, 840), v(0, -1, 0), 1, end)
+  assert.ok(Math.abs(end.y) < 1e-5)
+  physics.breach(v(0, 90, 0), v(0, -1, 0), 1, end)
+  assert.ok(Math.abs(end.y - terrainHeight(0, 0)) < 1e-5)
+  physics.breach(camera.position, v(0, 2, 0), 1, end)
+  assert.equal(end.y, camera.position.y + 1800)
+  assert.equal(saves.length, 0)
+  const open = fixture(t, [overpass()])
+  open.physics.breach(v(0, 53, 30), v(0, 1, 0), 0.4, end)
+  assert.equal(end.y, 65)
+  assert.equal(open.physics.cameraDistance(v(0, 53, 0), v(0, 53, 48)), 48)
+})
+
+test('saved partial breaches restore cold and stable without replaying the blast', (t) => {
+  const start = fixture(t, [building(30)])
+  const wall = building(30)
+  const end = v(0, 0, 0)
+  start.physics.breach(start.camera.position, v(0, 0, 1), 0.7, end)
+  start.physics.tick(3, start.camera)
+  const saved = JSON.stringify(start.saves.at(-1))
+  const restored = fixture(t, [wall], false, saved)
+  const shell = restored.scene.getObjectByName('Fractured exterior')
+  assert.deepEqual(
+    shell.geometry.attributes.position.array,
+    start.scene.getObjectByName('Fractured exterior').geometry.attributes.position.array,
+  )
+  assert.ok(shell.material[3].color.r < 0.1)
+  assert.ok(wall.hp > 0 && wall.hp < 3)
+  assert.match(restored.physics.breach(restored.camera.position, v(0, 0, 1), 1, end), /Collapse/)
+  const rubble = building(30)
+  const replay = fixture(t, [rubble], false, JSON.stringify(restored.saves.at(-1)))
+  assert.equal(rubble.hp, 0)
+  replay.physics.reset()
+  assert.equal(rubble.hp, 3)
 })

@@ -1,7 +1,7 @@
 import { landmarkCollision } from './landmarkCollision'
 import { reflectionLayer } from './reflections'
 import * as T from 'three'
-import { inside, land, random, terrainHeight, type Player } from './world'
+import { inside, land, clamp, terrainHeight, type Player } from './world'
 import { intersection, type Building } from './buildings'
 import { pavementHeight } from './urbanSurface'
 import { nearby } from './streets'
@@ -17,7 +17,15 @@ import {
   structureKey,
   type Strike,
 } from './structure'
-import { crush, fractureRadius, shellGeometry, rubbleHeight, rubbleGeometry } from './fracture'
+import {
+  crush,
+  buckle,
+  fractureRadius,
+  impactNormal,
+  shellGeometry,
+  rubbleHeight,
+  rubbleGeometry,
+} from './fracture'
 import type { SecondaryContact } from './particles'
 
 export function damage(scene: T.Scene, buildings: Building[], sun: T.DirectionalLight) {
@@ -43,8 +51,12 @@ export function damage(scene: T.Scene, buildings: Building[], sun: T.Directional
     side: T.DoubleSide,
   })
   const shells = new Map<number, T.Mesh>()
+  const local = new Map<
+    number,
+    { age: number; hot?: T.MeshBasicMaterial; drop?: ReturnType<typeof buckle> }
+  >()
+  const district = scene.children.find((m) => m.userData.district) as T.Mesh | undefined
   const falling = new Map<number, { age: number; band: number; deform: ReturnType<typeof crush> }>()
-  const rand = random(917)
   const keys = buildings.map(structureKey)
   let player: Player | undefined
 
@@ -93,6 +105,8 @@ export function damage(scene: T.Scene, buildings: Building[], sun: T.Directional
   function removeShell(i: number) {
     const old = shells.get(i)
     if (!old) return
+    local.delete(i)
+    if (Array.isArray(old.material)) old.material[3]?.dispose()
     scene.remove(old)
     old.geometry.dispose()
     shells.delete(i)
@@ -108,7 +122,24 @@ export function damage(scene: T.Scene, buildings: Building[], sun: T.Directional
     colliders[i].fixtures = undefined
     const settled = restore && !b.hp
     const g = settled ? rubbleGeometry(b) : shellGeometry(colliders[i], hits)
-    const mesh = new T.Mesh(g, settled ? interior : [b.wall, b.roof, interior])
+    const hot = g.groups.some((p) => p.materialIndex === 3)
+      ? new T.MeshBasicMaterial({ side: T.DoubleSide, toneMapped: false })
+      : undefined
+    hot?.color.setRGB(restore ? 0.065 : 5.4, restore ? 0.022 : 1.35, restore ? 0.012 : 0.19)
+    // Native rendering swaps the district material array at startup.
+    // Reuse its actual room and mineral shader on surviving facade faces.
+    const wall = Array.isArray(district?.material)
+      ? (district.material[b.wall.userData.facade?.style] ?? b.wall)
+      : b.wall
+    const materials = [wall, b.roof, interior]
+    if (hot) materials.push(hot)
+    if (!settled) {
+      for (const event of hits.slice(0, -1)) buckle(b, g, event)(Infinity)
+      const drop = b.hp ? buckle(b, g, hits.at(-1)!) : undefined
+      if (restore) drop?.(Infinity)
+      else if (drop || hot) local.set(i, { age: 0, hot, drop })
+    }
+    const mesh = new T.Mesh(g, settled ? interior : materials)
     mesh.name = 'Fractured exterior'
     mesh.layers.enable(reflectionLayer)
     mesh.castShadow = mesh.receiveShadow = true
@@ -118,7 +149,7 @@ export function damage(scene: T.Scene, buildings: Building[], sun: T.Directional
       if (restore) colliders[i].h = rubbleHeight(b)
       else {
         if (player) clearCollapse(b, player)
-        falling.set(i, { age: 0, band: 0, deform: crush(b, g) })
+        falling.set(i, { age: 0, band: 0, deform: crush(b, g, hits.at(-1)) })
       }
     }
     sun.shadow.needsUpdate = true
@@ -136,17 +167,7 @@ export function damage(scene: T.Scene, buildings: Building[], sun: T.Directional
     journal.events.set(keys[i], hits)
     journal.flush()
     fracture(i, hits)
-    const { x, y, z, joules } = h
-    const size = fractureRadius(joules)
-    const count = Math.ceil(size * 15)
-    // Reserve 42% of impact work for ejected material, the rest for fracture,
-    // deformation and heat. The emitter scales actual fragment speeds to fit.
-    fx.emit('glass', x, y, z, count * 2, 38, joules * 0.09, i)
-    fx.emit('concrete', x, y, z, count, 28, joules * 0.24, i)
-    fx.emit('steel', x, y, z, Math.ceil(size), 20, joules * 0.07, i)
-    fx.emit('spark', x, y, z, count, 48, joules * 0.01, i)
-    fx.emit('dust', x, y, z, count, 13, joules * 0.005, i)
-    fx.emit('smoke', x, y, z, Math.ceil(size * 2), 6, joules * 0.005, i)
+    fx.breach(i, h, fractureRadius(h.joules, h.charge), impactNormal(b, h), b)
     return b.hp
       ? 'Structure • ' + Math.round((100 * b.hp) / 3) + '% intact'
       : 'Support failure • Collapse'
@@ -176,6 +197,16 @@ export function damage(scene: T.Scene, buildings: Building[], sun: T.Directional
   }
 
   function settle(dt: number) {
+    for (const [i, s] of local) {
+      s.age += dt
+      if (s.drop?.(s.age)) s.drop = undefined
+      if (s.hot) {
+        const q = Math.max(0, Math.exp(-s.age * 1.58) - 0.012)
+        s.hot.color.setRGB(0.065 + 5.4 * q, 0.022 + 1.35 * q * q, 0.012 + 0.19 * q * q)
+        if (!q) s.hot = undefined
+      }
+      if (!s.hot && !s.drop) local.delete(i)
+    }
     for (const [i, state] of falling) {
       const b = buildings[i],
         c = colliders[i]
@@ -195,25 +226,14 @@ export function damage(scene: T.Scene, buildings: Building[], sun: T.Directional
       if (band > state.band || settled) {
         state.band = band
         sun.shadow.needsUpdate = true
-        const count = settled ? 14 : 5
-        for (let j = 0; j < count; j++) {
-          const n = Math.floor(rand() * b.ring.length),
-            p = b.ring[n],
-            q = b.ring[(n + 1) % b.ring.length]
-          const w = rand(),
-            x = p.x + (q.x - p.x) * w,
-            z = p.z + (q.z - p.z) * w
-          const y = Math.max(terrainHeight(x, z), b.base) + Math.min(6, (b.h - height) * 0.19) + 1
-          const work = 0.5 * 3500 * (9.81 * state.age) ** 2
-          fx.emit('dust', x, y, z, 6, 11, work * 0.01, i)
-          fx.emit('concrete', x, y, z, 3, 12, work * 0.08, i)
-          if (!settled) fx.emit('glass', x, b.base + height, z, 5, 16, work * 0.02, i)
-        }
+        fx.collapse(i, b, height, state.age, settled)
       }
       if (settled) {
         const shell = shells.get(i)!
         shell.geometry.dispose()
         shell.geometry = rubbleGeometry(b)
+        local.delete(i)
+        if (Array.isArray(shell.material)) shell.material[3]?.dispose()
         shell.material = interior
         falling.delete(i)
       }
@@ -288,6 +308,55 @@ export function damage(scene: T.Scene, buildings: Building[], sun: T.Directional
     aim(camera: T.Camera) {
       const target = sight(camera, true)
       return ray.at(target?.distance ?? 220, new T.Vector3())
+    },
+    breach(origin: T.Vector3, direction: T.Vector3, strength: number, endpoint: T.Vector3) {
+      const miss = 'No structure in range'
+      if (
+        !direction.lengthSq() ||
+        !Number.isFinite(origin.lengthSq() + direction.lengthSq() + strength)
+      ) {
+        endpoint.copy(origin)
+        return miss
+      }
+      ray.origin.copy(origin)
+      ray.direction.copy(direction).normalize()
+      const range = 1800
+      ray.at(range, end)
+      let distance = range,
+        index = -1
+      const checked = new Set<number>()
+      // A repeat beam can graze an already missing corner, or pass a
+      // broken facade and reach a second wall before the recessed core.
+      while (true) {
+        const hit = sweep(ray.origin, end, 0, 0, checked)
+        if (hit.index < 0 || hit.t * range > distance) break
+        const shell = shells.get(hit.index)
+        if (!shell) {
+          distance = hit.t * range
+          index = hit.index
+          break
+        }
+        const detail = new T.Raycaster(ray.origin, ray.direction, 0, distance).intersectObject(
+          shell,
+          false,
+        )[0]
+        if (detail) {
+          distance = detail.distance
+          index = hit.index
+        }
+        checked.add(hit.index)
+      }
+      const target = trace(index, distance, true)
+      ray.at(target?.distance ?? range, endpoint)
+      if (!target) return miss
+      if (target.name) return target.name + ' • Protected'
+      if (target.index < 0) {
+        if (!land(endpoint.x, endpoint.z)) fx.emit('spray', endpoint.x, 0.08, endpoint.z, 65, 19)
+        return miss
+      }
+      const charge = clamp(strength, 0, 1)
+      const { x, y, z } = endpoint
+      return impact(target.index, { x, y, z, charge, joules: 700000 + 5600000 * charge ** 2 })
     },
     projectile(origin: T.Vector3, direction: T.Vector3, distance: number) {
       if (
