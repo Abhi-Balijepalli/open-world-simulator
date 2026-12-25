@@ -72,3 +72,11 @@ The north layer adds a 901 × 1,181 elevation grid plus a 2,200 × 2,884 NAIP or
 On 2026-12-24, 107 LAZ nodes through depth seven provided 2,118,845 in-bounds returns. SHA-256 of concatenated source nodes in lexical key order is `2a7617a69192fcd0a64fab9dca840ffa008442237ec7bc20f9bd8a0248e6b11c`. Use the DEM cache from the previous section with `python tools/geography/lidar.py /path/to/cache`, also installing laspy 2.7.0, lazrs 0.9.0, shapely 2.2.0 and pyproj 3.7.2.
 
 The estimator samples interior unclassified returns relative to bare earth. It rejects sparse, low or highly variable samples, then takes the 68th percentile. Of 4,216 missing source heights, 2,113 receive estimates, with 2,103 still using procedural fallbacks. Tree cover, newer construction, overlapping parts and multi-level roofs limit accuracy. No nonzero original value is replaced. Regenerate the supplement whenever the underlying footprints change.
+
+## Grade corrections and street fixtures
+
+`passages.json` is a derived geometry layer from the bundled building and street records described above and in [northern geography](../docs/north-geography.md). The original records stay intact. Each row refers to a zero-based building index within its original layer, an anchor coordinate and one or more section indices in the concatenated Seattle and northern street lists. An imported replacement layer bypasses the core corrections.
+
+To regenerate the file, run `python3 tools/geography/passages.py` with Shapely 2 installed. The script cuts street corridors through 21 overlapping upper building parts and clips 16 peripheral outlines where the road passes the corner. Coordinates are local grid meters. Wall positions, service openings and the 5.75 m design clearance over the highest sampled road point are estimates for gameplay. No field survey of overhead heights was used. The Seattle street data and OpenStreetMap building credits and source terms apply to the derived data. The geometry layer does not include the user's local map files.
+
+Street blades use the names on intersecting centerlines. Lamp, bin and hydrant positions are inferred from the curb profile, nearby mapped trees and building outlines. The city survey report includes the projected Seattle centerlines and carries the same street attribution.

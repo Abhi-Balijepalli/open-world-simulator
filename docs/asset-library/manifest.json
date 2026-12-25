@@ -387,6 +387,23 @@
       "status": "Bundled"
     },
     {
+      "file": "data/passages.json",
+      "name": "Street passage supports, clearance probes and corrected corners",
+      "category": "Building footprints",
+      "source": "Derived from the bundled building outlines and Seattle Streets. See data/SOURCES.md.",
+      "creator": "OpenStreetMap contributors, City of Seattle and Emerald City contributors",
+      "license": "ODbL-1.0 for derived building geometry. See Seattle Open Data terms for the street layer.",
+      "originalUrl": "https://github.com/michaelthoreau/pedestrian-sketchiness-map/tree/8733f95d715a8c79056c0d5af1d81e2a20120c74",
+      "requiredAttribution": "© OpenStreetMap contributors, © OpenMapTiles.org. Keep ODbL 1.0 and downloadable derived data. Retain City of Seattle and street source credits.",
+      "fileSizeBytes": 18976,
+      "sha256": "f66cc7bd877c39a7c17a63e5bfc74d699481f62370ca5f56d052b46960bf59de",
+      "polygonCount": null,
+      "textureResolution": null,
+      "collision": "Street clearance under elevated parts, support rings and fitted corners",
+      "lod": "District batches",
+      "status": "Bundled. Review intermediate street source terms before publication."
+    },
+    {
       "file": "data/roof-heights.json",
       "name": "LiDAR roof estimates",
       "category": "Building heights",

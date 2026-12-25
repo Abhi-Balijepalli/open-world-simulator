@@ -350,9 +350,9 @@ export function towerDetails(
     } else {
       skin(loop, floor, h, tint, 0)
       roof(loop, h, steel)
-      fins(loop, 2, h, [0.36, 0.31, 0.27], 6.5, 0.31)
+      fins(loop, Math.max(2, floor), h, [0.36, 0.31, 0.27], 6.5, 0.31)
       if (h !== 226) {
-        for (let y = 10; y < h; y += 4.05) rim(loop, y, 1.88, enamel, 1.04)
+        for (let y = 10; y < h; y += 4.05) if (y - 1.88 > floor) rim(loop, y, 1.88, enamel, 1.04)
       } else {
         for (let y = 18; y < h; y += 16.2) rim(loop, y, 0.29, steel)
         // A short cylindrical bay hangs off the flat west facade.

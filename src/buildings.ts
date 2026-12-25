@@ -1,3 +1,4 @@
+import { passageWalls, streetEnvelope, type Passage } from './passages'
 import { bayCounts, floorPitch, WallPlanes, wallWidth } from './wallLayout'
 import { displayWindows } from './frontageLight'
 import type { RoofFixture } from './roofscape'
@@ -18,7 +19,7 @@ import { facade, roofMaterial } from './facades'
 
 type Point = { x: number; z: number }
 export type Building = Block & {
-  passage?: { underside: number; supports: Point[][] }
+  passage?: Passage
   foundationBottom?: number
   base: number
   wall: T.Material
@@ -38,21 +39,31 @@ export function intersection(b: Building, ray: T.Ray, out: T.Vector3) {
     const t = (b.base + b.h - o.y) / d.y
     if (t >= 0 && inside(b.ring, ray.at(t, out))) limit = t
   }
-  for (let i = 0; i < b.ring.length; i++) {
-    const a = b.ring[i],
-      q = b.ring[(i + 1) % b.ring.length]
-    const dx = q.x - a.x,
-      dz = q.z - a.z
-    const det = d.x * dz - d.z * dx
-    if (Math.abs(det) < 1e-8) continue
-    const x = a.x - o.x,
-      z = a.z - o.z
-    const t = (x * dz - z * dx) / det,
-      u = (x * d.z - z * d.x) / det
-    if (t < 0 || t >= limit || u < 0 || u > 1) continue
-    const y = o.y + t * d.y
-    if (y >= (b.foundationBottom ?? b.base - 5) && y <= b.base + b.h) limit = t
+  const foot = b.foundationBottom ?? b.base - 5
+  const opening = b.passage
+  if (opening && d.y > 0) {
+    const t = (opening.underside - o.y) / d.y
+    if (t >= 0 && inside(b.ring, ray.at(t, out))) limit = t
   }
+  function walls(ring: Point[], lo: number, hi: number) {
+    for (let i = 0; i < ring.length; i++) {
+      const a = ring[i],
+        q = ring[(i + 1) % ring.length]
+      const dx = q.x - a.x,
+        dz = q.z - a.z
+      const det = d.x * dz - d.z * dx
+      if (Math.abs(det) < 1e-8) continue
+      const x = a.x - o.x,
+        z = a.z - o.z
+      const t = (x * dz - z * dx) / det,
+        u = (x * d.z - z * d.x) / det
+      if (t < 0 || t >= limit || u < 0 || u > 1) continue
+      const y = o.y + t * d.y
+      if (y >= lo && y <= hi) limit = t
+    }
+  }
+  walls(b.ring, opening?.underside ?? foot, b.base + b.h)
+  if (opening) for (const ring of opening.supports) walls(ring, foot, opening.underside)
   if (!Number.isFinite(limit)) return false
   ray.at(limit, out)
   return true
@@ -109,6 +120,8 @@ class Batch {
     north: boolean,
     retail: boolean,
     planes: WallPlanes,
+    opening?: Passage,
+    probes?: number[][],
   ) {
     const begin = this.positions.length / 3
     const firstWindow = this.faces[7].length
@@ -122,7 +135,7 @@ class Batch {
     if (
       !plazaDetails(this, ring, x, z, base, h, bottom) &&
       !belltownDetails(this, ring, x, z, base, h, bottom) &&
-      !towerDetails(this, ring, x, z, base, h, bottom)
+      !towerDetails(this, ring, x, z, base, h, opening?.underside ?? bottom)
     ) {
       const points = ring.map((p) => new T.Vector2(p.x, p.z))
       if (!T.ShapeUtils.isClockWise(points)) points.reverse()
@@ -131,15 +144,17 @@ class Batch {
         this.uv.push(pt.x, pt.y)
         this.colors.push(roof, roof, roof * 1.045)
       }
-      for (const [a, b, c] of T.ShapeUtils.triangulateShape(points, [])) {
+      const triangles = T.ShapeUtils.triangulateShape(points, [])
+      for (const [a, b, c] of triangles) {
         this.faces[4].push(begin + a, begin + c, begin + b)
       }
       // Keep the surveyed roof, but fit whole floors beneath each eave.
       // Otherwise windows are often cut in half on a one-storey building.
       const floor = floorPitch(style)
-      const vTop = Math.max(1, Math.round(h / floor)) * floor
+      const sill = opening?.underside ?? bottom
+      const vTop = Math.max(1, Math.round((opening ? top - sill : h) / floor)) * floor
       const bay = 16 / bayCounts[style]
-      const vBase = ((bottom - base) * vTop) / h
+      const vBase = opening ? 0 : ((bottom - base) * vTop) / h
       for (let i = 0; i < points.length; i++) {
         const a = points[i],
           b = points[(i + 1) % points.length],
@@ -153,7 +168,7 @@ class Batch {
           az = a.y + dz,
           bx = b.x + dx,
           bz = b.y + dz
-        this.positions.push(ax, bottom, az, bx, bottom, bz, bx, top, bz, ax, top, az)
+        this.positions.push(ax, sill, az, bx, sill, bz, bx, top, bz, ax, top, az)
         // Align jambs with corners. Narrow returns use the unglazed
         // strip beside a window instead of a compressed sliver of glass.
         const u = ((Math.abs(seed) + i * 7) % 37) * bay
@@ -163,7 +178,19 @@ class Batch {
           this.colors.push(wall[0] * shade, wall[1] * shade, wall[2] * shade)
         this.faces[style].push(j, j + 1, j + 2, j, j + 2, j + 3)
       }
-      details(this, ring, x, z, base, h, style, seed, begin, fixtures, retail)
+      if (!opening) details(this, ring, x, z, base, h, style, seed, begin, fixtures, retail)
+    }
+    if (opening) {
+      const points = ring.map((p) => new T.Vector2(p.x, p.z))
+      if (!T.ShapeUtils.isClockWise(points)) points.reverse()
+      passageWalls(
+        this,
+        opening,
+        points,
+        T.ShapeUtils.triangulateShape(points, []),
+        bottom,
+        probes!,
+      )
     }
     const end = this.positions.length / 3
     const windows = displayWindows(this.faces[7], firstWindow, this.positions, this.uv)
@@ -225,7 +252,10 @@ export function skyline(scene: T.Scene, local?: import('./local').Outlines) {
   const core = local ?? footprints
   const outlines = core.concat(northFootprints)
   for (const [i, [height, polygon]] of outlines.entries()) {
-    const ring = polygon.map(([lat, lon]) => grid(lat, lon))
+    const north = i >= core.length
+    const correction =
+      local && !north ? undefined : streetEnvelope(north ? i - core.length : i, north, polygon[0])
+    const ring = correction?.ring ?? polygon.map(([lat, lon]) => grid(lat, lon))
     const xs = ring.map((p) => p.x),
       zs = ring.map((p) => p.z)
     const w = Math.max(...xs) - Math.min(...xs),
@@ -239,7 +269,6 @@ export function skyline(scene: T.Scene, local?: import('./local').Outlines) {
       (Math.abs(x) < 600 && Math.abs(z) < 600 && campusSites.some((s) => inside(ring, s)))
     )
       continue
-    const north = i >= core.length
     const house = north && w * d < 350 && height < 11
     // Reserve detailed entries and parapets for the commercial streets of
     // Ballard and the 15th Avenue West corridor through Interbay.
@@ -281,11 +310,28 @@ export function skyline(scene: T.Scene, local?: import('./local').Outlines) {
               : 2)
     const key = [Math.floor(x / 740), Math.floor(z / 740)].join()
     if (!batches.has(key)) batches.set(key, new Batch())
-    const { base, bottom } = foundation(ring, x, z, h)
+    const { base: grade, bottom } = foundation(ring, x, z, h)
+    const passage = correction?.passage
+    // A missing-height footbridge needs both road clearance and a whole storey.
+    const base = passage ? Math.max(grade, passage.underside + 3.15 - h) : grade
     const fixtures: RoofFixture[] = []
     const { paint, windows } = batches
       .get(key)!
-      .add(ring, h, style, base, bottom, x, z, fixtures, north, retail, planes)
+      .add(
+        ring,
+        h,
+        style,
+        base,
+        bottom,
+        x,
+        z,
+        fixtures,
+        north,
+        retail,
+        planes,
+        passage,
+        correction?.probes,
+      )
     buildings.push({
       x,
       z,
@@ -293,6 +339,7 @@ export function skyline(scene: T.Scene, local?: import('./local').Outlines) {
       h,
       d,
       base,
+      passage,
       foundationBottom: bottom < base - 5 ? bottom : undefined,
       wall: materials[style],
       roof: materials[4],
