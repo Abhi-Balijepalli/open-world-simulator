@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { MeshBasicNodeMaterial, MeshPhysicalNodeMaterial } from 'three/webgpu'
 import {
-  cameraProjectionMatrix,
+  frontFacing,
   uint,
   materialColor,
   mix,
@@ -12,7 +12,6 @@ import {
   positionWorld,
   reflectVector,
   uniform,
-  uv,
   vec3,
   vec4,
   wgslFn,
@@ -65,11 +64,17 @@ function finish(source: T.MeshStandardMaterial) {
   return m
 }
 
-// The scalar declarations and vector constructors are the only syntax
-// differences in the shared exhaust model.
+// Translate the shared radiance model once. All locals are immutable
+// except the accumulated light and the integration counter.
 const jetColor = wgslFn(`
-fn nozzleRadiance(st:vec2f, drive:vec4f)->vec3f {
-  ${exhaustLight.replaceAll('float ', 'let ').replaceAll('vec3(', 'vec3f(')}
+fn nozzleRadiance(point:vec3f, eye:vec3f, aspect:f32, drive:vec4f, front:bool)->vec3f {
+  ${exhaustLight
+    .replace('vec3 glow =', 'var glow =')
+    .replace('int i=', 'var i=')
+    .replaceAll(/\b(float|vec[23]|bool) /g, 'let ')
+    .replaceAll('float(', 'f32(')
+    .replaceAll('vec2(', 'vec2f(')
+    .replaceAll('vec3(', 'vec3f(')}
 }
 `)
 
@@ -84,15 +89,13 @@ function plume(source: T.ShaderMaterial) {
     fog: false,
   })
   const drive = uniform(source.uniforms.drive.value as T.Vector4)
-  const center = modelViewMatrix.element(uint(3)).xyz
-  const axis = modelViewMatrix.element(uint(1)).xyz
-  const across = axis.cross(center.negate())
-  const side = across.div(across.length().max(0.0001))
-  const radius = modelViewMatrix.element(uint(0)).xyz.length()
-  const ribbon = axis.mul(positionLocal.y).add(side.mul(positionLocal.x).mul(radius))
-  const disc = vec3(positionLocal.xy.mul(radius), 0.019)
-  m.vertexNode = cameraProjectionMatrix.mul(vec4(center.add(mix(ribbon, disc, positionLocal.z)), 1))
-  m.colorNode = jetColor({ st: uv(), drive })
+  const x = modelViewMatrix.element(uint(0)).xyz
+  const y = modelViewMatrix.element(uint(1)).xyz
+  const z = modelViewMatrix.element(uint(2)).xyz
+  const c = modelViewMatrix.element(uint(3)).xyz.negate()
+  const eye = vec3(c.dot(x).div(x.dot(x)), c.dot(y).div(y.dot(y)), c.dot(z).div(z.dot(z)))
+  const aspect = y.length().div(x.length())
+  m.colorNode = jetColor({ point: positionLocal, eye, aspect, drive, front: frontFacing })
   m.opacityNode = drive.y
   return m
 }

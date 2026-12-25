@@ -91,3 +91,106 @@ test('no stale spill during horizontal flight, landing, freefall or submersion',
   burn({ airPower: 0.47 }, { wet: true })
   assert.ok(left.visible && !spot.visible)
 })
+
+function poweredRig(t) {
+  const fx = jets(() => 0)
+  const root = new T.Group()
+  const engines = []
+  for (const kind of ['boot', 'boot', 'palm', 'palm']) {
+    const joint = new T.Group()
+    root.add(joint)
+    joint.position.y = 1
+    fx.nozzle(joint, kind)
+    engines.push(joint.getObjectByName(kind === 'boot' ? 'Boot exhaust' : 'Palm exhaust'))
+  }
+  t.after(() =>
+    root.traverse((m) => {
+      if (!m.isMesh) return
+      m.geometry.dispose()
+      m.material.dispose()
+    }),
+  )
+  function burn(levels, time = 0, motion = {}) {
+    fx.burn(
+      time,
+      { airPower: 0, cruise: 0, sprint: 0 },
+      { y: 1, speed: 0, vy: 0, wet: false, braking: false, ...motion },
+      levels,
+    )
+  }
+  return { root, engines, burn }
+}
+
+test('four independent actuators follow thrust even when coasting or braking', (t) => {
+  const { root, engines, burn } = poweredRig(t)
+  const spills = root.getObjectsByProperty('name', 'Exhaust spill')
+  assert.equal(spills.length, 2)
+  const drive = engines.map((m) => m.material.uniforms.drive.value)
+  assert.equal(new Set(drive).size, 4)
+  const levels = Object.freeze([1, 0, 0.4, 1.25])
+  burn(levels)
+  assert.deepEqual(
+    engines.map((m) => m.visible),
+    [true, false, true, true],
+  )
+  assert.deepEqual(
+    spills.map((m) => m.visible),
+    [true, false],
+  )
+  assert.equal(drive[1].y, 0)
+  assert.ok(drive[2].y > 0 && drive[2].y < drive[3].y)
+  assert.ok(engines[2].scale.y < engines[3].scale.y)
+  const stationary = engines.map((m) => m.scale.clone())
+  burn(levels, 0, { speed: 320, vy: 91, braking: true })
+  assert.deepEqual(
+    engines.map((m) => m.scale),
+    stationary,
+  )
+  burn([0, 0, 0, 0], 1, { speed: 370 })
+  assert.ok([...engines, ...spills].every((m) => !m.visible))
+})
+
+test('boot jets preserve useful length throughout the pulse cycle and turn off wet spill', (t) => {
+  const { root, engines, burn } = poweredRig(t)
+  for (let n = 0; n < 120; n++) {
+    const time = n / 120
+    let light = 0
+    for (const [level, min] of [
+      [0.47, 0.3],
+      [1, 0.7],
+      [1.55, 1.2],
+      [2.4, 2],
+    ]) {
+      burn([level, level], time, { wet: level < 1 })
+      assert.ok(engines.slice(0, 2).every((m) => m.scale.y > min))
+      assert.equal(root.getObjectByName('Exhaust spill').visible, level >= 1)
+      const watts = engines[0].material.uniforms.drive.value.y
+      assert.ok(watts > light)
+      light = watts
+    }
+  }
+})
+
+test('the gas volume has entry and exit faces along axial, oblique and side rays', (t) => {
+  const { root, engines, burn } = poweredRig(t)
+  burn([1, 2.4, 0.38, 1.25])
+  root.updateMatrixWorld(true)
+  for (const jet of engines) {
+    assert.equal(jet.scale.x, jet.scale.z)
+    assert.equal(jet.material.depthWrite, false)
+    // Miss shared cap vertices by a millimeter so each boundary is sampled once.
+    const center = jet.localToWorld(new T.Vector3(0.003, -0.4, 0.005))
+    for (const direction of [
+      [0, 1, 0],
+      [0.01, 1, 0],
+      [0, -1, 0],
+      [1, 0, 0],
+      [0.4, 1, 0.3],
+    ]) {
+      const ray = new T.Vector3(...direction).normalize()
+      const from = center.clone().addScaledVector(ray, -4)
+      const hits = new T.Raycaster(from, ray).intersectObject(jet, false)
+      assert.ok(hits[0].distance < 4 && hits.at(-1).distance > 4)
+    }
+  }
+})

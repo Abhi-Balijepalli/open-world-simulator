@@ -5,73 +5,81 @@ import { groundSpill, type Receiver } from './thrusterSpill.ts'
 type Drive = { airPower: number; cruise: number; sprint: number }
 type Motion = Pick<SuitFrame, 'y' | 'speed' | 'vy' | 'braking' | 'wet'>
 
-// Both renderers evaluate this in nozzle space. The first quad stretches down
-// the thrust axis. The second is the luminous throat, visible even when the
-// camera looks straight up the exhaust. Drive = seconds, power, load, boost.
+// Both renderers trace the same short ray through a closed, nozzle-local
+// volume. The gas flows along -Y. Drive = seconds, light, load, boost.
 export const exhaustLight = /* glsl */ `
+  // A camera can enter the jet when a wall pushes the chase view forward.
+  // Only integrate the entrance face, or the exit face when already inside.
+  bool within = dot(eye.xz,eye.xz)<.83 && eye.y> -1. && eye.y<.22;
+  if (front == within) { return vec3(0.); }
+  vec3 p = point * vec3(1.,-1.,1.);
+  vec3 ray = normalize((point-eye) * vec3(1.,-1.,1.));
   float clock = drive.x;
   float load = drive.z;
   float boost = drive.w;
-  float u = st.x;
-  if (st.y > 1.5) {
-    float b = st.y - 3.;
-    float rr = u*u + b*b;
-    float flare = exp(-rr*6.) * (.13 + .11*load) + exp(-rr*38.) * .46;
-    float star = exp(-b*b*1600.-u*u*9.) * (.14 + .32*boost);
-    float throat = exp(-rr*126.) * (2.2 + load);
-    return vec3(1.,.94,.81)*throat + vec3(.085,.46,1.)*flare + vec3(.44,.82,1.)*star;
-  }
-  float v = st.y;
-  // The compression cells stay near the nozzle while the hot gas moves
-  // through them. Increase cell spacing and soften their edges downstream.
-  float transit = v*(24.+load*12.) - clock*26.;
-  float eddy = sin(transit + .8*sin(transit*.57)) + .54*sin(transit*2.4 + u*16.);
-  float sheet = sin(transit*2.1 + u*35.) * sin(transit*1.36 - u*24.);
-  float r = abs(u + v*v*.041*eddy + .017*v*sheet);
-  float cell = fract(v*(3.6+2.8*load)*(1.-.19*v) + .021*sin(clock*18.));
-  float diamond = 1. - abs(cell*2.-1.);
-  float pinch = 1. - diamond;
-  float width = (.088+.009*load)*(1.-v*.55)*(.78+.24*diamond+.09*eddy*v);
-  float d = r/width;
-  float fade = 1. - smoothstep(.24+.14*load,1.,v+.071*eddy*v);
-  float wave = exp(-d*d*1.7) * (.17+pinch*pinch*1.7);
-  float hot = exp(-d*d*.9) * max(0.,1.02-v+.17*eddy*v) + wave*(.13+.35*load);
-  float shock = (d-.78*diamond);
-  float rim = exp(-shock*shock*33.) * load * (.11+.09*boost);
-  float shear = r / (.139+.082*v+.039*eddy*v);
-  float gas = exp(-shear*shear*1.7) * (.58+.25*sheet+.17*eddy*v);
-  float halo = exp(-r*r*8.) * (.13+.065*load);
-  // Hot flecks travel at slightly different velocities along diverging rays.
-  float lane = u*4./(.135+.46*v);
-  float seed = fract(sin(floor(lane)*33.23+1.56)*63.32);
-  float x = (fract(lane)-.5)*15.;
-  float trail = (v-fract(clock*(1.7+seed*2.3)+seed))*(68.-boost*21.);
-  float streak = exp(-x*x-trail*trail) * smoothstep(.16,.33,v) * (.12+.45*boost);
-  float veil = smoothstep(0.,.038,v) * (1.-smoothstep(.73,1.,abs(u))) * (1.-smoothstep(.83,1.,v));
-  return veil * (vec3(1.,.66,.34)*streak + fade * (
-    vec3(.88,.95,1.)*hot + vec3(.47,.82,1.)*rim +
-    vec3(.038,.41,1.)*gas + vec3(.043,.23,.77)*halo));
-`
 
-// Pack the axial ribbon and round nozzle into one draw per boot. The third
-// position coordinate selects the camera-facing disc in both vertex shaders.
-function geometry() {
-  const shape = new T.BufferGeometry()
-  shape.setAttribute(
-    'position',
-    new T.Float32BufferAttribute(
-      [-1, 0, 0, 1, 0, 0, 1, -1, 0, -1, -1, 0, -1, -1, 1, 1, -1, 1, 1, 1, 1, -1, 1, 1],
-      3,
-    ),
-  )
-  shape.setAttribute(
-    'uv',
-    new T.Float32BufferAttribute([-1, 0, 1, 0, 1, 1, -1, 1, -1, 2, 1, 2, 1, 4, -1, 4], 2),
-  )
-  shape.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7])
-  shape.computeVertexNormals()
-  return shape
-}
+  // Isotropic distance to the throat, independent of jet length. The core
+  // and the annular lip stay round when looking straight up the nozzle.
+  vec3 metric = vec3(1.,aspect,1.);
+  vec3 view = normalize(ray*metric);
+  vec3 h = p*metric;
+  float dist = length(h-view*dot(view,h));
+  float lip = (dist-.139)*61.;
+  float ring = exp(-lip*lip)*smoothstep(.27,.97,-view.y);
+  float throat = exp(-dist*dist*270.)*(1.64+.58*load) + ring*(.37+.23*load);
+  float bloom = exp(-dist*dist*27.)*.21 + exp(-dist*dist*7.8)*(.037+.017*boost);
+  vec3 nozzle = vec3(1.,.88,.67)*throat*(1.-smoothstep(.08,.98,view.y)) + vec3(.058,.42,1.)*bloom;
+
+  // Intersect the supporting cylinder with the near and far caps. Clamp
+  // both denominators so exact side and axial views have finite limits.
+  float r2 = max(.000001,dot(ray.xz,ray.xz));
+  float closest = -dot(p.xz,ray.xz)/r2;
+  vec2 radial = p.xz+ray.xz*closest;
+  float reach = sqrt(max(0.,.29-dot(radial,radial))/r2);
+  float slope = mix(min(ray.y,-.00001),max(ray.y,.00001),step(0.,ray.y));
+  float cap0 = -p.y/slope;
+  float cap1 = (1.-p.y)/slope;
+  float enter = max(-length(point-eye),max(closest-reach,min(cap0,cap1)));
+  float leave = min(closest+reach,max(cap0,cap1));
+  if (enter>=leave) { return nozzle; }
+  float stride = (leave-enter)/12.;
+  float frequency = 3.1+load*3.8;
+  float shimmer = .024*sin(clock*18.);
+  vec3 glow = vec3(0.);
+  for (int i=0; i<12; i++) {
+    vec3 q = p+ray*(enter+(float(i)+.5)*stride);
+    float v = q.y;
+    // Pressure cells stay nearly stationary. The turbulent mixing layer
+    // streams through them and starts breaking into filaments downstream.
+    float travel = v*(23.+18.*load)-clock*(38.+17.*boost);
+    float curl = sin(.81*travel+q.z*6.)+.45*sin(1.76*travel+4.*q.x);
+    float roll = cos(.97*travel+q.x*9.)+.35*cos(2.21*travel-7.*q.z);
+    vec2 offset = q.xz+v*v*.062*vec2(curl,roll);
+    float r = length(offset);
+    float fold = sin(31.*offset.x+18.*offset.y-.61*travel)
+                *cos(24.*offset.y-16.*offset.x+.85*travel);
+    float cell = fract(v*frequency*(1.-.20*v)+shimmer);
+    float diamond = 1.-abs(2.*cell-1.);
+    float pinch = (1.-diamond)*(1.-diamond);
+    float width = (.112+.016*load)*(1.-.51*v);
+    float d = r/width;
+    float core = d/(.72+.30*diamond);
+    float hot = exp(-core*core*1.53)*(.49+.063*load+.54*pinch);
+    float edge = (d-.98*diamond-.072*fold)*4.3;
+    float shock = exp(-edge*edge)*(.165+.126*load+.025*boost);
+    float sheath = r/(.148+.137*v+.028*curl*v);
+    float ripples = sin(65.*r-2.6*travel+fold)*sin(55.*(q.z+q.x)+travel);
+    float veil = exp(-sheath*sheath*1.37)*max(0.,.43+.22*fold+.13*roll+.21*ripples);
+    float strand = (sheath-.94-.27*fold)*4.3;
+    float wisp = exp(-strand*strand)*(.067+.044*curl)*smoothstep(.07,.66,v)*smoothstep(-.25,.83,ripples+.41*roll);
+    float endFade = 1.-smoothstep(.64,1.,v);
+    float cloud = 1.-smoothstep(.33+.15*load,1.,v+.13*curl*v);
+    float fade = (1.-smoothstep(.18+.19*load,.93,v+.17*fold*v))*(1.-.47*v);
+    glow += endFade*(vec3(.58,.82,1.)*hot*fade +
+      vec3(1.,.62,.26)*shock*fade + vec3(.013,.28,1.)*(veil+wisp)*cloud);
+  }
+  return nozzle+glow*(stride*5.17/sqrt(1.+3.6*ray.y*ray.y));
+`
 
 function material(drive: T.Vector4) {
   return new T.ShaderMaterial({
@@ -82,66 +90,91 @@ function material(drive: T.Vector4) {
     forceSinglePass: true,
     side: T.DoubleSide,
     uniforms: { drive: { value: drive } },
-    vertexShader: `varying vec2 st;
+    vertexShader: `varying vec3 point;
+      varying vec3 eye;
+      varying float aspect;
       void main(){
-        st=uv;
-        vec3 axis=modelViewMatrix[1].xyz;
-        vec3 center=modelViewMatrix[3].xyz;
-        vec3 side=cross(axis,-center);
-        float radius=length(modelViewMatrix[0].xyz);
-        vec3 ribbon=axis*position.y + side/max(length(side),.0001)*position.x*radius;
-        vec3 disc=vec3(position.xy*radius,.019);
-        gl_Position=projectionMatrix*vec4(center+mix(ribbon,disc,position.z),1.);
+        point=position;
+        vec3 x=modelViewMatrix[0].xyz;
+        vec3 y=modelViewMatrix[1].xyz;
+        vec3 z=modelViewMatrix[2].xyz;
+        vec3 c=-modelViewMatrix[3].xyz;
+        eye=vec3(dot(c,x)/dot(x,x),dot(c,y)/dot(y,y),dot(c,z)/dot(z,z));
+        aspect=length(y)/length(x);
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
       }`,
-    fragmentShader: `varying vec2 st;
+    fragmentShader: `varying vec3 point;
+      varying vec3 eye;
+      varying float aspect;
       uniform vec4 drive;
-      vec3 lightAtNozzle() { ${exhaustLight} }
-      void main(){ gl_FragColor=vec4(lightAtNozzle(),drive.y); }`,
+      vec3 lightAtNozzle(bool front) { ${exhaustLight} }
+      void main(){
+        gl_FragColor=vec4(lightAtNozzle(gl_FrontFacing),drive.y);
+        #include <colorspace_fragment>
+      }`,
   })
 }
 
 export function jets(floor: Receiver) {
-  const shape = geometry()
+  const shape = new T.CylinderGeometry(0.92, 0.92, 1.22, 20).translate(0, -0.39, 0)
   const outputs: {
     jet: T.Mesh
     drive: T.Vector4
     phase: number
-    spill: ReturnType<typeof groundSpill>
+    palm: boolean
+    spill?: ReturnType<typeof groundSpill>
   }[] = []
   return {
-    nozzle(joint: T.Object3D) {
+    nozzle(joint: T.Object3D, kind: 'boot' | 'palm' = 'boot') {
       const drive = new T.Vector4()
       const jet = new T.Mesh(shape, material(drive))
-      jet.name = 'Boot exhaust'
+      const palm = kind === 'palm'
+      jet.name = palm ? 'Palm exhaust' : 'Boot exhaust'
       jet.userData.fx = true
       jet.frustumCulled = false
       jet.visible = false
       joint.add(jet)
-      outputs.push({ jet, drive, phase: outputs.length * 0.613, spill: groundSpill(joint, floor) })
+      outputs.push({
+        jet,
+        drive,
+        phase: outputs.length * 0.613,
+        palm,
+        spill: palm ? undefined : groundSpill(joint, floor),
+      })
     },
-    burn(time: number, { airPower, cruise, sprint }: Drive, p: Motion) {
-      const { smoothstep } = T.MathUtils
+    burn(time: number, { airPower, cruise, sprint }: Drive, p: Motion, levels?: readonly number[]) {
+      const { smoothstep, clamp } = T.MathUtils
+      // Older callers provide one pose for both boots. Explicit per-engine
+      // thrust is independent of pilot speed, including braking and coasting.
       const moving = smoothstep(p.speed, 1, 46)
       const climb = smoothstep(p.vy, 0, 41)
-      const boost = p.wet ? 0 : sprint * Math.max(moving, cruise)
-      const load = Math.max(
+      const legacyBoost = p.wet ? 0 : sprint * Math.max(moving, cruise)
+      const legacyLoad = Math.max(
         cruise * 0.58,
         moving * 0.35,
         climb * 0.73,
-        boost,
+        legacyBoost,
         p.braking ? moving * 0.75 : 0,
       )
-      // Use the same atmospheric scale height as the flight integrator.
       const thin = 1 - Math.exp(-Math.max(0, p.y) / 8500)
-      const width = (0.36 + 0.055 * load) * (1 + 0.32 * thin)
-      const length = (0.89 + 0.99 * load + boost * 0.85) * (1 + 0.16 * thin)
-      for (const { jet, drive, phase, spill } of outputs) {
-        jet.visible = airPower > 0.015
+      for (let i = 0; i < outputs.length; i++) {
+        const { jet, drive, phase, spill, palm } = outputs[i]
+        const level = levels ? clamp(levels[i] || 0, 0, palm ? 1.25 : 2.4) : palm ? 0 : airPower
+        const load = levels ? level / (palm ? 1.25 : 2.4) : legacyLoad
+        const boost = levels ? (p.wet ? 0 : smoothstep(level, 1.35, 2.4)) : legacyBoost
+        const width =
+          (levels ? (0.29 + 0.145 * load) * (palm ? 0.62 : 1) : 0.36 + 0.055 * load) *
+          (1 + 0.32 * thin)
+        const length = levels
+          ? (0.77 + 0.14 * level) * (palm ? 0.68 : 1)
+          : 0.89 + 0.99 * load + boost * 0.85
+        jet.visible = level > 0.015
         const t = time + phase
         const pulse = 1 + 0.045 * Math.sin(37 * t) + 0.023 * Math.sin(61 * t)
-        drive.set(t, airPower * pulse, load, boost)
-        spill(jet.visible && !p.wet ? drive.y * (1 + load * 0.55) : 0)
-        jet.scale.set(width, Math.max(0.001, airPower * length * pulse), 1)
+        const light = levels ? 0.97 * (1 - Math.exp(-1.53 * level)) : level
+        drive.set(t, light * pulse, load, boost)
+        spill?.(jet.visible && !p.wet ? drive.y * (1 + load * 0.55) : 0)
+        jet.scale.set(width, Math.max(0.001, level * length * pulse * (1 + 0.16 * thin)), width)
       }
     },
   }
