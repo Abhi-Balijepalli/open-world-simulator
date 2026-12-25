@@ -1,7 +1,7 @@
 """Check the real Play gesture, inbound film, sound, replay, skip and mute.
 
 Run python3 tests/opening.py http://127.0.0.1:5173/ --webgpu
-Use --linked with a local greeting or full intro. No recordings are saved.
+Use --linked with the hosted pack or a local greeting or intro. No recordings are saved.
 """
 
 import argparse
@@ -70,9 +70,15 @@ def play(page, args):
     page.goto(url)
     expect(page.locator("#gameTitle")).to_have_text("Iron Man Open World Simulator")
     assert page.evaluate("!window.output") and not media, media
-    scene = args.linked and bool(page.locator('meta[name="local-intro"]').count())
-    scored = scene and bool(page.locator('meta[name="local-score"]').count())
-    pilot_film = args.linked and bool(page.locator('meta[name="local-flight"]').count())
+
+    def linked(name):
+        return args.linked and bool(
+            page.locator(f'meta[name="local-{name}"], meta[name="release-{name}"]').count()
+        )
+
+    scene = linked("intro")
+    scored = scene and linked("score")
+    pilot_film = linked("flight")
     page.click("#play")
     expect(page.locator("#arrival")).to_have_count(0, timeout=90000)
     expect(page.locator("#cinema")).to_be_visible()

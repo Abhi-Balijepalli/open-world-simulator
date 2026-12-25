@@ -27,6 +27,13 @@
             Play
             <span aria-hidden="true">Enter <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 3v7H2m4-4-4 4 4 4"/></svg></span>
           </button>
+          <button id="watchTrailer" type="button" aria-haspopup="dialog" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6">
+              <rect x="2" y="4" width="20" height="16" rx="3"/>
+              <path d="M10 9v6l5-3Z" fill="currentColor" stroke-linejoin="round"/>
+            </svg>
+            Watch trailer <span>0:26</span>
+          </button>
           <div id="launchProgress" hidden>
             <div class="stepLabel">
               <span id="arrivalStatus" role="status" aria-live="polite"></span>
@@ -39,6 +46,16 @@
           </div>
         </div>
       </div>
+      <dialog id="trailer" aria-label="Seattle flight trailer">
+        <div>
+          <strong>Seattle at dusk</strong>
+          <button id="closeTrailer" type="button" autofocus>Close
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 5 19 19M19 5 5 19"/></svg>
+          </button>
+        </div>
+        <video playsinline controls preload="none" aria-label="Seattle flight trailer"></video>
+        <p role="alert" hidden>Trailer unavailable. Close this window to play the game.</p>
+      </dialog>
       <div class="launchFooter">
         <div id="apiChoice" role="group" aria-label="Graphics API">
           <button type="button" aria-pressed="true" id="useGL">WebGL 2</button>

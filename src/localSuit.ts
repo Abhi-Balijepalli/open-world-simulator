@@ -1,4 +1,5 @@
 import { jetWake } from './jetWake'
+import { fetchPilot, linkedMedia, releaseMedia } from './releaseMedia'
 import { thrustVector } from './thrustVector'
 import { palmAim } from './palmAim'
 import { overdrivePose } from './overdrivePose'
@@ -255,7 +256,7 @@ export function localSuit(camera: T.PerspectiveCamera, scene: T.Scene, native = 
   const motions = document.querySelector<HTMLSelectElement>('#clips')!
   const reload = document.querySelector<HTMLButtonElement>('#reloadSuit')!
   let suit: ReturnType<typeof character> | undefined
-  async function install(bytes: Promise<ArrayBuffer>, name: string) {
+  async function install(bytes: Promise<ArrayBuffer>, name: string, included = false) {
     status.textContent = 'Loading ' + name + '…'
     file.disabled = reload.disabled = true
     let asset: GLTF | undefined
@@ -274,8 +275,13 @@ export function localSuit(camera: T.PerspectiveCamera, scene: T.Scene, native = 
       )
       const rights = asset.asset.copyright
       label.textContent = typeof rights === 'string' ? rights : 'Local file • no license metadata'
-      credit.hidden = false
-      status.textContent = name + ' • ' + asset.animations.length + ' motions • local only'
+      credit.hidden = included
+      status.textContent =
+        name +
+        ' • ' +
+        asset.animations.length +
+        ' motions • ' +
+        (included ? 'included suit' : 'local only')
       preview.hidden = false
       motions.selectedIndex = 0
       if (previousClip && asset.animations.some((c) => c.name === previousClip)) {
@@ -294,24 +300,16 @@ export function localSuit(camera: T.PerspectiveCamera, scene: T.Scene, native = 
     const f = file.files?.[0]
     if (f) void install(f.arrayBuffer(), f.name)
   }
-  // Only the local Vite server can offer an automatic pack. A static build
-  // accepts a user-selected file for the current session without uploading it.
   let ready = Promise.resolve()
-  const local = document.querySelector<HTMLMetaElement>('meta[name=local-suit]')?.content
-  if (
-    local &&
-    ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname) &&
-    !(import.meta.env.DEV && new URLSearchParams(location.search).has('manual'))
-  ) {
+  const linked = linkedMedia('suit')
+  if (linked) {
+    const included = !!releaseMedia('suit')
     reload.hidden = false
-    const loadPack = () =>
-      install(
-        fetch(local, { cache: 'no-store' }).then((r) => {
-          if (!r.ok) throw new Error('Choose your local GLB or retry the link')
-          return r.arrayBuffer()
-        }),
-        'DeltaPilot.glb',
-      )
+    if (included) {
+      reload.textContent = 'Restore DeltaPilot'
+      file.closest('details')!.querySelector('summary')!.textContent = 'Change suit'
+    }
+    const loadPack = () => install(fetchPilot(linked), 'DeltaPilot.glb', included)
     reload.onclick = () => void loadPack()
     ready = loadPack()
   } else {

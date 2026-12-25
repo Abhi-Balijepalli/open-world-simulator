@@ -2,6 +2,7 @@ import { prepare } from './startup'
 import { pauseSound, startOpeningClip, stopOpeningClip, unlockSound } from './audioSession'
 import { shouldOpen } from './openingPolicy'
 import { hideFilm, showFilm } from './approachFilm'
+import { preloadPilot, releaseMedia } from './releaseMedia'
 
 const cover = document.getElementById('arrival')!
 const play = document.querySelector<HTMLButtonElement>('#play')!
@@ -17,6 +18,32 @@ const auto =
   query.has('section') ||
   (import.meta.env.DEV && query.has('qa'))
 let starting = false
+
+const watch = document.querySelector<HTMLButtonElement>('#watchTrailer')!
+const trailer = document.querySelector<HTMLDialogElement>('#trailer')!
+const trailerUrl = releaseMedia('trailer')
+if (trailerUrl) {
+  const film = trailer.querySelector('video')!
+  const message = trailer.querySelector('p')!
+  watch.hidden = false
+  watch.onclick = () => {
+    message.hidden = true
+    trailer.showModal()
+    film.src = trailerUrl
+    void film.play().catch(() => {
+      // Leave native controls available if the browser requires another tap.
+      if (film.error) message.hidden = false
+    })
+  }
+  film.onerror = () => (message.hidden = false)
+  trailer.querySelector('button')!.onclick = () => trailer.close()
+  trailer.onclose = () => {
+    film.pause()
+    film.removeAttribute('src')
+    film.load()
+    watch.focus()
+  }
+}
 
 function showApproach() {
   let motion = true
@@ -73,6 +100,7 @@ function failed() {
 }
 
 function keys(event: KeyboardEvent) {
+  if (trailer.open || event.target === watch) return
   if (starting) {
     if (event.key === 'Escape' && !skip.hidden) skip.click()
     event.stopImmediatePropagation()
@@ -90,6 +118,8 @@ function keys(event: KeyboardEvent) {
 async function start() {
   if (starting) return
   starting = true
+  watch.hidden = true
+  preloadPilot()
   if (!auto) unlockSound()
   // Autoplay, QA and direct links can arrive without a user gesture.
   // Retry on input if an embedded browser has suspended the device.

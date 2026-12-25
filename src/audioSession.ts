@@ -3,14 +3,11 @@
 import latchUrl from '../assets/audio/servo.mp3'
 import voiceUrl from '../assets/audio/welcome.mp3'
 import weaponsUrl from '../assets/audio/weapons.mp3'
+import { linkedMedia as localMedia } from './releaseMedia'
+export { localMedia }
 
 const slider = document.querySelector<HTMLInputElement>('#volume')!
 const volumeKey = 'emerald.volume'
-const manual = new URLSearchParams(location.search).has('manual')
-export function localMedia(name: 'greeting' | 'flight' | 'intro' | 'score') {
-  if (import.meta.env.DEV && !manual)
-    return document.querySelector<HTMLMetaElement>(`meta[name="local-${name}"]`)?.content
-}
 try {
   slider.value = localStorage.getItem(volumeKey) ?? slider.value
 } catch {}
