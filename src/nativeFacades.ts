@@ -1,3 +1,4 @@
+import { roomFurniture } from './roomFurniture'
 import { apertures, roomWGSL, planSize, windowPlan } from './windowRooms'
 import { bayCounts, floorPitch } from './wallLayout'
 import type { ShaderNodeObject } from 'three/src/nodes/tsl/TSLCore.js'
@@ -242,7 +243,10 @@ function frontage(source: T.Material): T.Material {
   const span = vec2(width / bayCounts[style], floorPitch(style))
   const planUV = uv().div(span).floor().add(lot).add(0.5).div(planSize)
   const opening = apertures[style]
+  const interiors = texture(roomFurniture())
   const room = rooms({
+    interiors,
+    interiorSampler: sampler(interiors),
     st: uv(),
     span,
     apertureSize: vec4(opening[0], opening[1], opening[2], opening[3]),

@@ -1,3 +1,4 @@
+import { tilePixels } from './roomFurniture.ts'
 import * as T from 'three'
 import { random } from './world.ts'
 
@@ -58,7 +59,6 @@ const body = /* glsl */ `
   // size differs considerably across a tilted wall or a wide field of view.
   vec2 footprint = fwidth(st);
   if (glass<.005) { return vec4(1.,0.,0.,0.); }
-  vec2 pane = fract(st/span);
   float home = step(2.4,span.x);
   float ground = step(0.,st.y)*(1.-step(span.y,st.y));
   float activity = plan.r + .077*home + .10*ground;
@@ -66,15 +66,17 @@ const body = /* glsl */ `
   float cool = smoothstep(.32,.68,plan.g-.16*home);
   float privacy = plan.b;
   float bright = plan.a;
-  float decor = fract(7.77*bright+plan.g*2.27);
-  float furnishing = fract(privacy*6.19+plan.r*7.21);
   float distanceM = length(view);
-  float fade = smoothstep(74.,285.,distanceM*mix(1.55,1.,step(1.5,quality)));
+  float detailM = distanceM*mix(1.55,1.,step(1.5,quality));
+  float fade = smoothstep(74.,285.,detailM);
   float distant = smoothstep(320.,1900.,distanceM);
   float screened = 0.;
   float intensity = .56;
   float ambient = .74+.42*bright;
   if (fade<1. && quality>.5) {
+    vec2 pane = fract(st/span);
+    float decor = fract(7.77*bright+plan.g*2.27);
+    float furnishing = fract(privacy*6.19+plan.r*7.21);
     vec3 direction = normalize(view);
     vec3 along = vec3(face.z,0.,-face.x);
     vec3 ray = vec3(dot(direction,along),direction.y,max(.05,-dot(direction,face)));
@@ -105,32 +107,25 @@ const body = /* glsl */ `
     surface *= 1.-picture*(1.-artwork);
     float cabinet = (1.-step(.18+.11*decor,hit.y))*step(.19,hit.z)*wall*step(.36,bright);
     surface *= 1.-.79*cabinet;
-    // Furniture on a second plane casts a silhouette against the back wall.
-    // Use a separate seed so the lamp choice isn't tied to the curtains.
-    float deskDepth = .16+.19*decor;
-    if (hit.z>deskDepth) {
-      vec2 desk = pane + local.xy*deskDepth/local.z;
-      float top = .22+.06*bright;
-      float reach = abs(desk.x-.36-.28*furnishing);
-      float table = step(desk.y,top)*step(reach,.32)*step(.19,furnishing);
-      surface *= 1.-.81*table;
-      if (home>.5) {
-        if (furnishing>.70) {
-          float pendant = step(.90,furnishing);
-          vec2 bulb = vec2(desk.x-.27-.45*bright,desk.y-.41-.13*privacy-.18*pendant);
-          float shadeW = .049+(1.-pendant)*(.012-bulb.y*.45);
-          float lampshade = (1.-smoothstep(shadeW-.004,shadeW+.004,abs(bulb.x)))*
-            (1.-smoothstep(.036,.044,abs(bulb.y)));
-          float support = mix(step(top,desk.y)*step(bulb.y,0.),step(0.,bulb.y),pendant);
-          surface += .54*(1.-smoothstep(.04,.21,length(bulb)));
-          surface *= 1.-.86*support*(1.-smoothstep(.003,.007,abs(bulb.x)));
-          surface = mix(surface,1.21+.53*bright-6.*abs(bulb.x),lampshade);
-        }
-      } else if (furnishing>.41) {
-        float screen = step(.037,desk.y-top)*step(desk.y-top,.137)*step(reach,.126);
-        float stand = step(0.,desk.y-top)*step(desk.y-top,.037)*step(reach,.012);
-        surface = mix(surface,.045+.16*decor,max(screen,stand));
-      }
+    // Project a second, shallower plane through the opening. Clip it to
+    // the room box before sampling so side walls can hide the furniture.
+    float deskDepth = .102+.132*decor;
+    float accent = 0.;
+    if (detailM<102. && hit.z>deskDepth) {
+      vec2 desk = pane + local.xy*(deskDepth/local.z);
+      // Canvas rows from the top are desks, lobbies, living rooms, studies.
+      float row = 2.*home+step(.73-.43*ground,decor);
+      vec2 tile = vec2(floor(4.*furnishing),3.-row);
+      vec2 pixels = footprint/span*${tilePixels}.;
+      float texels = clamp(max(pixels.x,pixels.y),1.,8.);
+      // Explicit LOD is valid in non-uniform control flow. Keep both
+      // trilinear taps inside this tile, including at grazing angles.
+      float pad = texels/${tilePixels}.;
+      vec2 uv = (tile+clamp(desk,vec2(pad),vec2(1.-pad)))*.25;
+      vec4 prop = textureLod(interiors,uv,log2(texels));
+      float opacity = prop.a*(1.-smoothstep(48.,102.,detailM));
+      surface = mix(surface,2.*prop.r,opacity);
+      accent = (prop.g-.502)*1.53*opacity;
     }
     // Work in the true clear opening. The recess is shallow enough that a
     // gathered drape only shifts a few centimetres with the observer.
@@ -163,14 +158,30 @@ const body = /* glsl */ `
       shade *= .62+.38*smoothstep(.0,.019,abs(drapeX-max(.0,curtainEdge)));
       shade += .16*(1.-smoothstep(.0,.017,vertical));
     } else {
+      // Some offices have louvres drawn from one side. Otherwise the
+      // shade descends from a top cassette with a stiff weighted rail.
+      float sideways = (1.-home)*step(.61,decor);
+      float run = mix(vertical,horizontal,sideways);
+      float extent = mix(aperture.y,aperture.x,sideways);
+      float pixel = mix(footprint.y,footprint.x,sideways);
       float hem = clamp(1.23-privacy*1.35,-.05,1.1);
-      screened = smoothstep(hem-.006,hem+.006,vertical);
-      float slats = cos((vertical-hem)*aperture.y*123.);
-      float slatDetail = 1.-smoothstep(.012,.027,footprint.y);
-      shade = (.47+.19*bright)*(.83+.17*vertical);
-      shade *= 1.+slats*slatDetail*.265*step(.28,decor);
-      shade *= .48+.52*smoothstep(.0,.024,abs(vertical-hem));
+      float depth = (run-hem)*extent;
+      float aa = max(.005,pixel*.56);
+      screened = smoothstep(-aa,aa,depth);
+      shade = (.38+.29*bright)*(.73+.27*vertical);
+      float pitchM = mix(.069,.119,sideways);
+      if (pixel<pitchM*.55 && decor>.22) {
+        float phase = depth/pitchM;
+        float slat = fract(phase);
+        float edge = min(slat,1.-slat);
+        float gap = 1.-smoothstep(.0,.112+aa/pitchM*.45,edge);
+        float detail = 1.-smoothstep(.16,.55,pixel/pitchM);
+        shade *= 1.+(.19-.29*slat-.66*gap)*detail;
+        screened *= 1.-gap*.55*detail;
+      }
+      shade *= .4+.6*smoothstep(.0,.042+aa,abs(depth));
     }
+    cool = clamp(cool+accent*(1.-screened),0.,1.);
     float reveal = min(min(horizontal,1.-horizontal),min(vertical,1.-vertical));
     surface = mix(surface,shade,screened)*(.61+.39*smoothstep(.0,.073,reveal));
     intensity = mix(surface,.56,fade);
@@ -184,17 +195,21 @@ const body = /* glsl */ `
 `
 
 // This arithmetic uses only built-ins shared by both shader languages.
-// Adapt the two syntactic differences in local declarations and vector
+// Adapt the sampling call, local declarations and vector
 // constructors, so a lighting or parallax edit always reaches both backends.
 export const roomGLSL = /* glsl */ `
 vec4 windowRoom(vec2 st, vec2 span, vec4 apertureSize, vec4 plan, float glass,
-                vec3 view, vec3 face, float quality) {
+                vec3 view, vec3 face, float quality, sampler2D interiors) {
   ${body}
 }
 `
 export const roomWGSL = /* wgsl */ `
 fn windowRoom(st:vec2f,span:vec2f,apertureSize:vec4f,plan:vec4f,glass:f32,
-              view:vec3f,face:vec3f,quality:f32)->vec4f {
-  ${body.replace(/\b(float|vec[234]) (\w+) =/g, 'var $2 =').replace(/\bvec([234])\(/g, 'vec$1f(')}
+              view:vec3f,face:vec3f,quality:f32,interiors:texture_2d<f32>,
+              interiorSampler:sampler)->vec4f {
+  ${body
+    .replace('textureLod(interiors,', 'textureSampleLevel(interiors,interiorSampler,')
+    .replace(/\b(float|vec[234]) (\w+) =/g, 'var $2 =')
+    .replace(/\bvec([234])\(/g, 'vec$1f(')}
 }
 `

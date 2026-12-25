@@ -1,3 +1,4 @@
+import { roomFurniture } from './roomFurniture'
 import { apertures, roomGLSL, planSize, windowPlan } from './windowRooms'
 import { bayCounts, floorPitch } from './wallLayout'
 import { skyUniforms } from './climate'
@@ -74,6 +75,7 @@ function tile(width: number, seed: number) {
       Object.assign(shader.uniforms, {
         glassMask: { value: glass },
         roomMap: { value: windowPlan() },
+        furnitureMap: { value: roomFurniture() },
         mineralMap: { value: mineral },
         ...(brick ? { brickFinish: { value: brick.finish } } : {}),
         nightLight: skyUniforms.darkness,
@@ -88,7 +90,7 @@ function tile(width: number, seed: number) {
         )
       shader.fragmentShader =
         `
-        uniform sampler2D glassMask, mineralMap, roomMap;
+        uniform sampler2D glassMask, mineralMap, roomMap, furnitureMap;
         ${brick ? 'uniform sampler2D brickFinish;' : ''}
         uniform float nightLight,detailTier;
         flat in vec2 roomLot;
@@ -127,7 +129,7 @@ function tile(width: number, seed: number) {
         vec4 state=texture2D(roomMap,roomUV);
         vec3 viewRay=(vec4(-vViewPosition,0.)*viewMatrix).xyz;
         vec3 roomFace=inverseTransformDirection(normalize(vNormal),viewMatrix);
-        vec4 room=windowRoom(metres,span,vec4(${apertures[style].join(',')}),state,glazing,viewRay,roomFace,detailTier);
+        vec4 room=windowRoom(metres,span,vec4(${apertures[style].join(',')}),state,glazing,viewRay,roomFace,detailTier,furnitureMap);
         vec3 windowTint=mix(vec3(1.,.535,.215),vec3(.61,.806,1.),room.z);
         totalEmissiveRadiance+=windowTint*room.y*glazing*nightLight;
         diffuseColor.rgb*=mix(1.,room.x,glazing);
