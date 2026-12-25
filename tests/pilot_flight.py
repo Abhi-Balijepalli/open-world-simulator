@@ -135,6 +135,42 @@ def exercise(page):
     wait("sim.scene.getObjectByName('Street signs').visible")
     print("Waterline, submerged controls, surfacing and 18 km ceiling passed", flush=True)
 
+    visit("Broad Street sidewalk")
+    wait("sim.p.grounded && sim.suit.model.visible")
+    with held(page, "ArrowUp"):
+        wait("sim.p.pitch > 1.17")
+    wait(
+        "sim.suit.hands.visible && document.querySelector('#view span').textContent === 'Auto helmet'"
+    )
+    assert ev("Math.abs(sim.camera.position.y - sim.p.y - .64) < .001")
+    assert ev("document.querySelector('#hud').classList.contains('first')")
+    with held(page, "ArrowDown"):
+        wait("sim.p.pitch < .15")
+    wait(
+        "sim.suit.model.visible && document.querySelector('#view span').textContent === 'Third person'"
+    )
+
+    # Dragging without pointer lock permission must still turn the pilot.
+    # Releasing the mouse must not trigger a shot or try to lock the cursor.
+    yaw, pitch = ev("[sim.p.yaw,sim.p.pitch]")
+    page.mouse.move(350, 220)
+    page.mouse.down()
+    page.mouse.move(460, 260, steps=8)
+    page.mouse.up()
+    page.mouse.move(280, 220)
+    assert abs(ev("sim.p.yaw") - yaw - 0.22) < 0.001
+    assert abs(ev("sim.p.pitch") - pitch + 0.08) < 0.001
+    assert ev("!document.pointerLockElement && !sim.launchers.cooldown")
+    assert ev("!document.querySelector('#notice').textContent.includes('Drag or use arrows')")
+    key("y")
+    key("]")
+    wait("sim.camera.zoom > 1 && document.querySelector('#hud').hidden")
+    key("r")
+    wait(
+        "sim.camera.zoom === 1 && sim.suit.model.visible && !document.querySelector('#hud').hidden"
+    )
+    print("Camera clearance, drag aiming and recovery from photo mode passed", flush=True)
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)

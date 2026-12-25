@@ -21,7 +21,7 @@ npm ci
 npm run dev
 ```
 
-Open the URL printed by Vite. Start in a hover at Seattle Center. Click the landscape to lock the pointer. Aim with the mouse or arrow keys and press Escape to release the pointer.
+Open the URL printed by Vite. Start in a hover at Seattle Center. Click the landscape to lock the pointer. Aim with the mouse or arrow keys and press Escape to release the pointer. With the pointer free, drag the landscape to aim and press Enter to fire.
 
 Try **M → Start from → Needle flyby → Go there** or add `?renderer=webgpu&start=needle-flyby`. Hold **Shift + W** without turning. When the Needle passes on your left, hold **B**, release the movement keys, then release **B** once you stop. At 350 m/s the suit needs about 64 m to brake. Try **V** for the helmet view. **Bay hover** starts you just above the water, where a [linked pilot](docs/vertical-slice.md#use-the-latest-artist-export) kicks up spray.
 
@@ -46,7 +46,7 @@ For a static browser build, run `npm run build` followed by `npm run preview`. S
 | Shift | Boost |
 | V | Helmet or third-person camera |
 | 1 / 2 / 3 | Pulse cannon, impact wave, survey scanner |
-| Enter / click while captured | Use the equipped tool |
+| Enter / click with the pointer captured | Use the equipped tool |
 | Hold X, then release | Charge and fire the chest beam |
 | J | Deploy shoulder jets |
 | I / N / Shift + N | Inspect the suit / next clip / previous clip |

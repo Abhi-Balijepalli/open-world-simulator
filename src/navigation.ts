@@ -256,6 +256,8 @@ export function track(camera: T.Camera, i: number) {
   label.hidden = v.z > 1 || v.z < 0 || Math.abs(v.x) > 0.85 || v.y > 0.65 || v.y < -0.69
   label.style.left = (v.x + 1) * 50 + '%'
   label.style.top = (1 - v.y) * 50 + '%'
+  // Keep the diamond on the landmark and move its text clear of the header.
+  label.classList.toggle('below', (1 - v.y) * innerHeight * 0.5 < 136)
   const text = label.querySelector('span')!
   text.textContent = s.name
   const range = document.createElement('em')

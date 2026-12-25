@@ -32,6 +32,7 @@ canvas {
 }
 #world {
   cursor: crosshair;
+  touch-action: none;
 }
 #hud {
   pointer-events: none;
@@ -199,6 +200,10 @@ kbd {
   flex-direction: column-reverse;
   transform: translate(-50%, -100%);
   gap: 10px;
+}
+#poi.below {
+  flex-direction: column;
+  transform: translate(-50%, -15px);
 }
 #poi span,
 #notice {
@@ -489,10 +494,12 @@ input {
     display: none;
   }
 }
-@media (max-width: 760px), (max-height: 560px) {
+@media (max-width: 620px) {
   #heading {
     top: 54px;
   }
+}
+@media (max-width: 760px), (max-height: 560px) {
   #hints,
   #toolName,
   .location kbd,
@@ -569,6 +576,19 @@ input {
 }
 .first #map {
   width: clamp(124px, 16vh, 180px);
+}
+@media (max-width: 900px), (max-height: 600px) {
+  /* On a compact helmet display leave the wrist readout uncovered. */
+  .first #radar {
+    justify-items: start;
+    gap: 4px;
+  }
+  .first #map {
+    width: clamp(60px, 9vw, 84px);
+  }
+  .first #nearStreet {
+    font-size: 9px;
+  }
 }
 .first .visor {
   border-radius: 15% 15% 23% 23% / 10% 10% 12% 12%;

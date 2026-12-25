@@ -336,6 +336,7 @@ function resetPilot() {
   controls.orbit = 0
 }
 function home() {
+  sceneryCamera(false)
   resetPilot()
   Object.assign(p, spawn())
   charge = 100
@@ -346,6 +347,7 @@ function home() {
 }
 function openPage(title: string) {
   reactor.cancel()
+  drag = undefined
   document.exitPointerLock?.()
   keys.clear()
   panel.querySelector('h2')!.textContent = title
@@ -550,6 +552,7 @@ window.onkeyup = (e) => {
 }
 window.onblur = () => {
   keys.clear()
+  drag = undefined
   reactor.cancel()
 }
 document.onvisibilitychange = () => {
@@ -563,8 +566,36 @@ canvas.onmousedown = (e) => {
 }
 window.addEventListener('mouseup', () => keys.delete('Primary'))
 document.addEventListener('pointerlockchange', () => keys.delete('Primary'))
+// A click requests continuous look. Dragging works even when the browser
+// denies pointer lock and must never double as a click on a shoulder pod.
+let drag: { id: number; x: number; y: number } | undefined
+let dragged = false
+function look(dx: number, dy: number) {
+  const gain = 0.0004 * Number(sensitivity.value)
+  p.yaw += dx * gain
+  p.pitch = clamp(p.pitch - dy * gain, -1.51, 1.51)
+}
+canvas.onpointerdown = (e) => {
+  if (document.pointerLockElement || panel.open || !e.isPrimary || e.button !== 0) return
+  drag = { id: e.pointerId, x: e.clientX, y: e.clientY }
+  dragged = false
+  canvas.setPointerCapture(e.pointerId)
+}
+canvas.onpointermove = (e) => {
+  if (!drag || e.pointerId !== drag.id || document.pointerLockElement || panel.open) return
+  const dx = e.clientX - drag.x
+  const dy = e.clientY - drag.y
+  if (!dragged && dx * dx + dy * dy < 16) return
+  dragged = true
+  drag.x = e.clientX
+  drag.y = e.clientY
+  look(dx, dy)
+}
+canvas.onlostpointercapture = (e) => {
+  if (drag?.id === e.pointerId) drag = undefined
+}
 canvas.onclick = async (event) => {
-  if (document.pointerLockElement === canvas) return
+  if (dragged || panel.open || document.pointerLockElement === canvas) return
   const pilot = personal.active()
   if (pilot?.model.visible && !scenic) {
     const pointer = new T.Vector2(
@@ -581,13 +612,11 @@ canvas.onclick = async (event) => {
   try {
     await canvas.requestPointerLock()
   } catch {
-    say('Use arrows to look and Enter to fire')
+    say('Drag or use arrows to aim • Enter to fire')
   }
 }
 document.onmousemove = (e) => {
-  if (document.pointerLockElement !== canvas) return
-  p.yaw += e.movementX * 0.0004 * Number(sensitivity.value)
-  p.pitch = clamp(p.pitch - e.movementY * 0.0004 * Number(sensitivity.value), -1.51, 1.51)
+  if (document.pointerLockElement === canvas && !panel.open) look(e.movementX, e.movementY)
 }
 const key = (s: string) => Number(keys.has(s))
 let last = performance.now(),
