@@ -91,6 +91,46 @@ test('jet sweep includes its endpoint and damages only the first wall', (t) => {
   assert.match(physics.use(camera, 0), /Structure/)
 })
 
+test('camera and projectiles follow passage supports, fractured walls, rubble and repair', (t) => {
+  const block = building(30)
+  block.base = 59
+  block.foundationBottom = 44
+  block.passage = {
+    underside: 65,
+    supports: [
+      [
+        { x: 5, z: 23 },
+        { x: 7, z: 23 },
+        { x: 7, z: 25 },
+        { x: 5, z: 25 },
+      ],
+    ],
+  }
+  const { camera, saves, physics } = fixture(t, [block])
+  const depth = (x) => physics.cameraDistance(v(x, 53, 0), v(x, 53, 48))
+  const through = () => physics.projectile(camera.position, v(0, 0, 1), 48)
+  assert.equal(depth(0), 48)
+  assert.ok(Math.abs(depth(6) - 22.83) < 1e-6)
+  assert.equal(through(), false)
+  assert.equal(physics.projectile(v(0, 53, 30), v(0, 1, 0), 11.99), false)
+  assert.equal(physics.projectile(v(0, 53, 30), v(0, 1, 0), 12), true)
+  assert.equal(saves[0][0][1][0].y, 65)
+  assert.ok(block.hp > 0 && block.hp < 3)
+  assert.ok(Math.abs(depth(0) - 19.83) < 1e-6)
+  // The shell extends below base - 5 on the downhill side of this lot.
+  assert.ok(physics.aim(camera).distanceTo(v(0, 53, 20)) < 1e-6)
+  for (let i = 0; i < 24 && block.hp; i++) assert.equal(through(), true)
+  assert.equal(block.hp, 0)
+  physics.tick(4, camera)
+  assert.ok(Math.abs(depth(0) - 19.83) < 1e-6)
+  physics.reset()
+  assert.equal(block.hp, 3)
+  assert.equal(depth(0), 48)
+  assert.equal(through(), false)
+  assert.equal(physics.projectile(v(6, 53, 0), v(0, 0, 1), 23), true)
+  assert.equal(saves.at(-1)[0][1][0].z, 23)
+})
+
 test('both pods reach a locked wall during a slow frame and stop after one impact each', (t) => {
   const { scene, camera, saves, physics } = fixture(t, [building(30)])
   const jets = shoulderJets(scene)

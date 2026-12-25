@@ -27,7 +27,7 @@ export function damage(scene: T.Scene, buildings: Building[], sun: T.Directional
   const boxes = buildings.map(
     (b) =>
       new T.Box3(
-        new T.Vector3(b.x - b.w / 2, b.base - 5, b.z - b.d / 2),
+        new T.Vector3(b.x - b.w / 2, b.foundationBottom ?? b.base - 5, b.z - b.d / 2),
         new T.Vector3(b.x + b.w / 2, b.base + b.h, b.z + b.d / 2),
       ),
   )
@@ -57,6 +57,9 @@ export function damage(scene: T.Scene, buildings: Building[], sun: T.Directional
     b.hp = 3 * integrity(b, hits)
     removeShell(i)
     b.paint(0)
+    // Both the fractured shell and settled rubble span the whole footprint.
+    // Retain the original building metadata so repair reopens the passage.
+    colliders[i].passage = undefined
     colliders[i].fixtures = undefined
     const settled = restore && !b.hp
     const g = settled ? rubbleGeometry(b) : shellGeometry(b, hits)
@@ -219,7 +222,7 @@ export function damage(scene: T.Scene, buildings: Building[], sun: T.Directional
       if (
         !buildings[i].hp ||
         !ray.intersectBox(boxes[i], end) ||
-        !intersection(buildings[i], ray, end)
+        !intersection(colliders[i], ray, end)
       )
         continue
       const distance = ray.origin.distanceTo(end)
@@ -314,6 +317,7 @@ export function damage(scene: T.Scene, buildings: Building[], sun: T.Directional
       for (const i of shells.keys()) {
         buildings[i].hp = 3
         buildings[i].paint(3)
+        colliders[i].passage = buildings[i].passage
         colliders[i].fixtures = buildings[i].fixtures
         colliders[i].h = buildings[i].h
         removeShell(i)

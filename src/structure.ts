@@ -2,16 +2,42 @@ import type { RoofFixture } from './roofscape.ts'
 import { clamp, inside, sole, type Player, type Block, type Point } from './world.ts'
 
 type Position = Point & { y: number }
-type Outline = Block & { ring: Point[]; base: number; hp: number; fixtures?: RoofFixture[] }
+type Outline = Block & {
+  ring: Point[]
+  base: number
+  hp: number
+  foundationBottom?: number
+  passage?: { underside: number; supports: Point[][] }
+  fixtures?: RoofFixture[]
+}
 type Contact = { t: number; nx: number; ny: number; nz: number; index: number }
 export type Strike = Position & { joules: number }
 export const footHeight = sole
 export const radius = 0.34
 
-// Sweep an upright cylinder through the complete step. Test roof, segment interiors
-// and round corner contacts separately, so glancing hits retain their tangent.
+// A rising head or camera can graze the edge of a ceiling even when its
+// centre is outside the footprint. Check the circular cap against each edge.
+function overlaps(ring: Point[], p: Point, r: number) {
+  if (inside(ring, p)) return true
+  for (let i = 0; i < ring.length; i++) {
+    const a = ring[i],
+      b = ring[(i + 1) % ring.length]
+    const x = p.x - a.x,
+      z = p.z - a.z,
+      dx = b.x - a.x,
+      dz = b.z - a.z
+    const u = clamp((x * dx + z * dz) / (dx * dx + dz * dz || 1), 0, 1)
+    if ((x - u * dx) ** 2 + (z - u * dz) ** 2 <= r * r) return true
+  }
+  return false
+}
+
+// Sweep an upright cylinder through one solid vertical interval. Test both
+// ends, segment interiors and corners so glancing hits retain their tangent.
 function sweep(
-  b: RoofFixture,
+  ring: Point[],
+  bottom: number,
+  top: number,
   i: number,
   a: Position,
   end: Position,
@@ -19,8 +45,9 @@ function sweep(
   feet: number,
   hit: Contact,
 ) {
-  const roof = b.base + b.h + feet
-  if (Math.min(a.y, end.y) > roof + 1e-5 || Math.max(a.y, end.y) < b.base - 5) return
+  const roof = top + feet,
+    underside = bottom - feet
+  if (Math.min(a.y, end.y) > roof + 1e-5 || Math.max(a.y, end.y) < underside) return
   const dx = end.x - a.x,
     dy = end.y - a.y,
     dz = end.z - a.z
@@ -30,19 +57,31 @@ function sweep(
     // Level movement still tests its endpoint so a pilot can walk off an edge.
     const t = dy < 0 ? clamp((roof - a.y) / dy, 0, 1) : 1
     const q = t === 1 ? end : { x: a.x + t * dx, z: a.z + t * dz }
-    if (t <= hit.t && inside(b.ring, q)) {
+    if (t <= hit.t && inside(ring, q)) {
       hit.t = t
       hit.nx = hit.nz = 0
       hit.ny = 1
       hit.index = i
       return
     }
+  } else if (dy > 0 && a.y <= underside + 1e-7 && end.y >= underside) {
+    const t = Math.max(0, (underside - a.y) / dy)
+    if (t <= hit.t && overlaps(ring, { x: a.x + t * dx, z: a.z + t * dz }, r)) {
+      hit.t = t
+      hit.nx = hit.nz = 0
+      hit.ny = -1
+      hit.index = i
+      return
+    }
   }
   const step2 = dx * dx + dz * dz
   if (step2 < 1e-14) return
-  for (let n = 0; n < b.ring.length; n++) {
-    const p = b.ring[n],
-      next = b.ring[(n + 1) % b.ring.length]
+  // Check height at impact, not at either end of a diagonal sweep. A
+  // cylinder touching a horizontal plane may still slide away along it.
+  const lower = feet ? underside + 1e-8 : underside
+  for (let n = 0; n < ring.length; n++) {
+    const p = ring[n],
+      next = ring[(n + 1) % ring.length]
     const ex = next.x - p.x,
       ez = next.z - p.z,
       length2 = ex * ex + ez * ez
@@ -55,7 +94,8 @@ function sweep(
     const dot = dx * nx + dz * nz
     if (dot < -1e-9) {
       const t = Math.max(0, (r - x * nx - z * nz) / dot)
-      if (t <= hit.t && a.y + t * dy < roof) {
+      const y = a.y + t * dy
+      if (t <= hit.t && y >= lower && y < roof) {
         const u = (x + t * dx) * ex + (z + t * dz) * ez
         if (u >= 0 && u <= length2) {
           hit.t = t
@@ -71,7 +111,8 @@ function sweep(
     const disc = approach * approach - step2 * (x * x + z * z - r * r)
     if (disc <= 0) continue
     const t = Math.max(0, (-approach - Math.sqrt(disc)) / step2)
-    if (t > hit.t || a.y + t * dy >= roof) continue
+    const y = a.y + t * dy
+    if (t > hit.t || y < lower || y >= roof) continue
     const cx = x + t * dx,
       cz = z + t * dz,
       length = Math.hypot(cx, cz)
@@ -114,11 +155,18 @@ export function collisionGrid(buildings: Outline[]) {
           if (i === ignore || seen[i] === query || !buildings[i].hp) continue
           seen[i] = query
           const building = buildings[i]
-          sweep(building, i, from, to, r, feet, hit)
+          const bottom = building.foundationBottom ?? building.base - 5
+          const top = building.base + building.h
+          const passage = building.passage
+          sweep(building.ring, passage?.underside ?? bottom, top, i, from, to, r, feet, hit)
+          if (passage && Math.min(from.y, to.y) <= passage.underside + feet)
+            for (const ring of passage.supports)
+              sweep(ring, bottom, passage.underside, i, from, to, r, feet, hit)
           // All fixtures fit inside their host footprint. Reuse its grid
           // cell and damage identifier for the pilot, debris and camera.
-          if (building.fixtures && Math.max(from.y, to.y) >= building.base + building.h - 5)
-            for (const part of building.fixtures) sweep(part, i, from, to, r, feet, hit)
+          if (building.fixtures && Math.max(from.y, to.y) + feet >= top)
+            for (const part of building.fixtures)
+              sweep(part.ring, part.base, part.base + part.h, i, from, to, r, feet, hit)
         }
       },
     )
@@ -232,7 +280,7 @@ export function moveAgainstBuildings(
     if (ny) {
       p.y = y
       p.vy = 0
-      p.grounded = true
+      p.grounded = ny > 0
     }
     const remaining = (p.x - x) * nx + (p.y - y) * ny + (p.z - z) * nz
     p.x -= remaining * nx

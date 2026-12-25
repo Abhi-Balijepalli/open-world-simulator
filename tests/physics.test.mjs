@@ -50,6 +50,79 @@ test('suit sweeps against round corners and can slide along a wall or leave it',
   assert.equal(sweep(point(60 - radius, 25, -3), point(60 - radius, 25, 2)).index, -1)
   assert.equal(sweep(point(60 - radius), point(51)).index, -1)
 })
+function overpass() {
+  return {
+    ...rectangle(),
+    foundationBottom: 8,
+    passage: {
+      underside: 26,
+      supports: [[point(61, 0, 2), point(62, 0, 2), point(62, 0, 3), point(61, 0, 3)]],
+    },
+  }
+}
+test('the passage clears a low flight, with solid columns down to a steep foundation', () => {
+  const b = overpass()
+  const sweep = collisionGrid([b])
+  assert.equal(sweep(point(50, 24), point(80, 24)).index, -1)
+  assert.equal(sweep(point(50, 25), point(80, 25)).nx, -1)
+  assert.equal(sweep(point(50, 25), point(80, 25), 0.17, 0.17).index, -1)
+  assert.equal(sweep(point(50, 25.9), point(80, 25.9), 0.17, 0.17).nx, -1)
+  const from = point(50, 10, 2.5),
+    to = point(80, 10, 2.5)
+  const column = sweep(from, to)
+  assert.equal(column.nx, -1)
+  assert.ok(Math.abs(50 + 30 * column.t - (61 - radius)) < 1e-6)
+  assert.equal(sweep(from, to, 0, 0, 0).index, -1)
+  assert.equal(sweep(point(50, 6, 2.5), point(80, 6, 2.5)).index, -1)
+  assert.equal(sweep(point(50, 10, 1.8), point(80, 10, 1.8), 0, 0).index, -1)
+  assert.ok(sweep(point(50, 10, 1.8), point(80, 10, 1.8)).nz < 0)
+  b.passage = undefined
+  assert.equal(sweep(point(50, 10), point(80, 10)).nx, -1)
+  assert.equal(sweep(point(50, 6), point(80, 6)).index, -1)
+})
+test('clearance is evaluated at the crossing, including an ascending camera grazing a corner', () => {
+  const sweep = collisionGrid([overpass()])
+  const under = sweep(point(50, 12), point(70, 34))
+  assert.equal(under.ny, -1)
+  assert.ok(Math.abs(12 + 22 * under.t - (26 - footHeight)) < 1e-6)
+  assert.equal(sweep(point(50, 24), point(70, 35)).nx, -1)
+  assert.equal(sweep(point(50, 10), point(70, 26)).index, -1)
+  const edge = point(59.9, 22, 5.1),
+    up = { ...edge, y: 28 }
+  const camera = sweep(edge, up, 0.17, 0.17)
+  assert.equal(camera.ny, -1)
+  assert.ok(Math.abs(22 + 6 * camera.t - 25.83) < 1e-6)
+  assert.equal(sweep(edge, up, 0, 0).index, -1)
+  assert.equal(sweep(point(59.8, 22, 5.2), point(59.8, 28, 5.2), 0.17, 0.17).index, -1)
+  assert.equal(sweep(point(64, 40), point(64, 18)).ny, 1)
+})
+test('an overhead strike keeps lateral speed, clears grounding and reports the true ceiling', () => {
+  const sweep = collisionGrid([overpass()])
+  const p = { ...spawn(), ...point(66, 30), vx: 11, vy: 95, grounded: true }
+  const ceiling = 26 - footHeight
+  let count = 0
+  const impact = (index, strike) => {
+    count++
+    assert.equal(index, 0)
+    assert.equal(strike.y, 26)
+    assert.ok(strike.joules > 125000)
+    return 'impact'
+  }
+  moveAgainstBuildings(p, point(62, 22), sweep, impact)
+  assert.equal(count, 1)
+  assert.equal(p.y, ceiling)
+  assert.equal(p.grounded, false)
+  assert.equal(p.vy, 0)
+  assert.equal(p.x, 66)
+  assert.equal(p.speed, 11)
+  const before = { ...p }
+  Object.assign(p, { x: 71, y: ceiling + 0.1, vy: 2 })
+  moveAgainstBuildings(p, before, sweep, impact)
+  assert.equal(p.y, ceiling)
+  assert.equal(p.x, 71)
+  assert.equal(p.grounded, false)
+  assert.equal(count, 1)
+})
 test('roof catches a fast dive, retains a landed player, and releases the edge', () => {
   const sweep = collisionGrid([rectangle()])
   const y = 32 + footHeight
