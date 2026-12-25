@@ -14,9 +14,20 @@ export function chase(camera: T.PerspectiveCamera) {
     dip = 0,
     priorVertical = 0,
     priorGround = false,
+    obstructed = false,
     landing = 0,
     sinceContact = 0
   const last = new T.Vector3(Infinity, Infinity, Infinity)
+  function helmet(p: Player, compression: number) {
+    // An obstructed chase boom may be under the sidewalk or inside a wall.
+    // Return to the same eye and aim as the manual helmet camera.
+    camera.position.set(
+      p.x,
+      p.y < 0 ? Math.min(-0.1, p.y + 0.64) : p.y + 0.64 - compression * 0.26,
+      p.z,
+    )
+    return true
+  }
   return (
     p: Player,
     dt: number,
@@ -68,12 +79,10 @@ export function chase(camera: T.PerspectiveCamera) {
       camera.fov = fov
       camera.updateProjectionMatrix()
     }
-    camera.position.copy(pivot)
-    streetHeight = T.MathUtils.damp(streetHeight, p.grounded ? 1 : 0, 12, dt)
+    streetHeight = T.MathUtils.damp(streetHeight, p.grounded ? 1 : 0, 12, jump ? 1 : dt)
     if (first) {
-      // The water shader and the instruments must agree during shallow dives.
-      camera.position.y = p.y < 0 ? Math.min(-0.1, p.y + 0.64) : p.y + 0.64 - compression * 0.26
-      return true
+      obstructed = false
+      return helmet(p, compression)
     }
     // A short ground camera needs room for both the helmet and the boots.
     const height =
@@ -108,14 +117,22 @@ export function chase(camera: T.PerspectiveCamera) {
         .set(1.16 * shoulder + side, height - 0.21 * shoulder, length)
         .applyQuaternion(camera.quaternion)
     }
-    distance = Math.min(limit, T.MathUtils.damp(distance, limit, 9, dt))
-    camera.position.addScaledVector(offset, distance / offset.length())
+    distance = jump ? limit : Math.min(limit, T.MathUtils.damp(distance, limit, 9, dt))
+    // A little extra clearance on exit prevents rapid view changes when
+    // moving along a fence. A map jump always starts with a fresh probe.
+    const threshold = obstructed && !jump ? 1.52 : 1.23
+    obstructed = distance < Math.min(follow - 0.05, threshold)
+    if (obstructed) {
+      if (orbit) camera.rotation.set(p.pitch + vibration, Math.PI - p.yaw, roll, 'YXZ')
+      return helmet(p, compression)
+    }
+    camera.position.copy(pivot).addScaledVector(offset, distance / offset.length())
     const { x, z } = camera.position
     if (land(x, z)) camera.position.y = Math.max(camera.position.y, terrainHeight(x, z) + 0.3)
     // Keep the optical center on the same side of the waterline as the suit.
     else
       camera.position.y =
         p.y < 0 ? Math.min(-0.1, camera.position.y) : Math.max(0.1, camera.position.y)
-    return distance < Math.min(follow - 0.05, 1.23)
+    return false
   }
 }

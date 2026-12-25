@@ -288,8 +288,14 @@ function view() {
   sceneryCamera(false)
   controls.orbit = 0
   first = !first
-  el('hud').classList.toggle('first', first)
-  el('view').querySelector('span')!.textContent = first ? 'Helmet view' : 'Third person'
+}
+let displayedView = ''
+function displayView(helmet: boolean) {
+  const label = first ? 'Helmet view' : helmet ? 'Auto helmet' : 'Third person'
+  if (displayedView === label) return
+  displayedView = label
+  el('hud').classList.toggle('first', helmet)
+  el('view').querySelector('span')!.textContent = label
 }
 el('view').onclick = view
 const tools = ['Pulse cannon', 'Impact wave', 'Survey scanner']
@@ -423,7 +429,7 @@ el('overview').onclick = () => {
   clearStreet()
   chart(p, buildings, target, true)
 }
-const visits = streetVisits(buildings, pavementHeight)
+const visits = streetVisits(buildings, pavementHeight, physics.cameraDistance)
 function flyHere(visit: ReturnType<typeof visits.section>) {
   if (!visit) {
     input.setCustomValidity('No clear street approach inside the flight area. Try Track street.')
@@ -685,7 +691,7 @@ function tick(now: number) {
   }
   const cost = reactor.prepare(actor, dt, p.speed)
   charge -= cost
-  const close = follow(
+  const helmet = follow(
     p,
     dt,
     first || scenic,
@@ -713,11 +719,11 @@ function tick(now: number) {
   }
   const recoil = weapons.prepare(actor, dt)
   if (actor) {
-    actor.animate(elapsed, dt, motion, first || close, tool, charge, recoil)
+    actor.animate(elapsed, dt, motion, helmet, tool, charge, recoil)
     if (scenic) actor.hide()
   }
-  weapons.update(dt, first || close)
-  reactor.render(actor, p, first || close, !!cost, elapsed)
+  weapons.update(dt, helmet)
+  reactor.render(actor, p, helmet, !!cost, elapsed)
   if (controls.shake && !scenic) reactor.shake()
   lighting(elapsed, camera, pref.selectedIndex, climate.selectedIndex, wet)
   weather(elapsed, camera, pref.selectedIndex === 3)
@@ -745,7 +751,8 @@ function tick(now: number) {
       notice.textContent = message
     }
   }
-  visor(p, first, (p.y - oldY) / Math.max(0.001, dt))
+  if (!scenic) displayView(helmet)
+  visor(motion, helmet && !scenic, (p.y - oldY) / Math.max(0.001, dt), camera)
   compass(p)
   track(camera, target)
   if (elapsed - lastChart > 0.1) {

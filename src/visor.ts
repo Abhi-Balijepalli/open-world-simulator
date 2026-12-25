@@ -1,7 +1,9 @@
-import type { Player } from './world'
+import type { PerspectiveCamera } from 'three'
+import type { SuitFrame } from './suitMotion.ts'
+import { flightMode, pitchOffset } from './flightInstruments.ts'
 const screen = document.querySelector<HTMLCanvasElement>('#flight')!
 const c = screen.getContext('2d')!
-export function visor(p: Player, first: boolean, altRate: number) {
+export function visor(p: SuitFrame, first: boolean, altRate: number, camera: PerspectiveCamera) {
   const w = innerWidth,
     h = innerHeight
   if (screen.width !== w || screen.height !== h) {
@@ -23,11 +25,14 @@ export function visor(p: Player, first: boolean, altRate: number) {
     c.lineTo(x2, y2)
     c.stroke()
   }
-  // Pitch ladder calibrated to the perspective camera.
+  // Follow the optical horizon through the boost zoom and camera bank.
+  // The numeric tapes remain upright relative to the visor.
+  c.save()
+  c.rotate(camera.rotation.z)
   for (let angle = -90; angle <= 90; angle += 5) {
-    const diff = p.pitch - (angle * Math.PI) / 180
+    const diff = camera.rotation.x - (angle * Math.PI) / 180
     if (Math.abs(diff) > 0.22) continue
-    const y = (Math.tan(diff) * h) / (2 * Math.tan((57 * Math.PI) / 360))
+    const y = pitchOffset(diff, h, camera.projectionMatrix.elements[5])
     c.globalAlpha = 0.89 - Math.abs(diff) * 2
     for (const side of [-1, 1]) {
       const end = side * (angle === 0 ? 137 : angle % 10 === 0 ? 91 : 72)
@@ -41,6 +46,7 @@ export function visor(p: Player, first: boolean, altRate: number) {
       }
     }
   }
+  c.restore()
   c.globalAlpha = 0.95
   for (const side of [-1, 1]) {
     const x = side * Math.min(0.18 * w, 490)
@@ -61,12 +67,8 @@ export function visor(p: Player, first: boolean, altRate: number) {
     c.fillText(label, x + side * 8, -146)
     c.fillText(
       side < 0
-        ? p.speed > 280
-          ? 'BOOST'
-          : p.speed > 0
-            ? 'FLIGHT'
-            : 'HOVER'
-        : (altRate > 0 ? '+' : '') + Math.round(altRate) + ' M/S',
+        ? flightMode(p)
+        : (Math.round(altRate) > 0 ? '+' : '') + Math.round(altRate) + ' M/S',
       x + side * 8,
       150,
     )
