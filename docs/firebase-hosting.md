@@ -66,3 +66,17 @@ The verified site was built from `61e1710` in a clean staging directory. The ope
 | Release integrity | 419 Node tests passed. TypeScript, Vite, asset hashes and 14 dependency notices passed. The live index and model credit text matched staging. The local-only URLs and Firebase config returned 404. |
 
 This check covers desktop gameplay and title layout down to 320 × 320. A phone-size title check does not establish touch gameplay support.
+
+## Ultra flight and link preview · December 25, 2026
+
+The playable release in `af28af6` and sharing update in `97a8f97` are on the same Spark site. The final release contains 66 files totaling 108,076,916 bytes. All 442 Node tests passed, including the release allowlist and file comparisons. Chromium 145 used Apple M5 Pro graphics through Metal.
+
+| Check | Observed result |
+| --- | --- |
+| Launch | A fresh production visit with a saved Performance preference started in Ultra at 2160 × 1350 for a 1440 × 900 viewport. The GPU completed its first frame 10.116 seconds after startup. The first recording began 0.3 ms after that mark. Instruments appeared 16.90 seconds later. This was one run on the playable release. |
+| Timing | With the GPU completion signal held on WebGL 2 and WebGPU, the recording, film and HUD stayed off. Replay, skip while loading, mute, reduced motion, a delayed voice line, failed requests and the standalone greeting passed in the emulator. |
+| Trailer | Both versions are 816 frames at 1080p30. The 22,241,271-byte web encode has the same AAC stream as the 63,973,222-byte local master. The trailer starts only on request. Hosting returned HTTP 206 for a partial read. |
+| Public site | A fresh browser played the trailer, returned focus to Watch trailer, started in Ultra, switched between views, opened Credits and restored DeltaPilot. Initial title resources were about 0.60 MB. |
+| Shared link | With JavaScript disabled, Chromium read the [Open Graph](https://ogp.me/) and X card metadata, decoded the 1200 × 630 JPEG and loaded all three icon formats. Fetches with X, Facebook and Slack crawler user agents returned the same HTML as the release. These checks do not post to social services or measure their caches. |
+
+The [link image](https://emerald-city-flight-a79d46.web.app/emerald-city-seattle.jpg) is a capture of the title screen with controls hidden. To regenerate it and the icon sizes, start Vite and run `python3 tools/hosting/brand.py` with Python Playwright installed. The SVG is the editable icon. Review changes to the four files under `public/` before release. If moving to a different domain, update the canonical URL, image links and corresponding browser test. Run `python3 tests/hosting.py https://emerald-city-flight-a79d46.web.app/ --preview-only` for a small check that skips game and trailer downloads.

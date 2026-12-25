@@ -91,3 +91,14 @@ Both renderers passed the 13-view inspection. On Ballard Avenue a projectile dis
 ## Firebase launch · December 25, 2026
 
 The integration lead owns `firebase.json`, the release scripts, browser media loader and [deployment checks](../firebase-hosting.md). The live site uses the dedicated Spark project and the separate DeltaPilot and film pack. The lead verified the hosted title, credits, trailer and gameplay, then resolved the slow-connection audio issue in `61e1710`. Monitor Hosting transfer before a public promotion. The branch and source media remain local.
+
+## Ultra opening and Seattle flight trailer · December 25, 2026
+
+| Owner | Files and dependencies | Result and remaining limits |
+| --- | --- | --- |
+| Opening engineer | `arrival.ts`, `approachFilm.ts`, `audioSession.ts`, `cinema.ts` and `tests/opening.py`. Uses the GPU completion signal from the main loop. | Integrated in `86939f1`. Holding the first frame on WebGL 2 and WebGPU kept the sound, film and instruments off. Tested two recording lengths, skipped launches, reduced motion and a delayed recording fallback. |
+| Action camera engineer | Local capture scripts for the palm shot and the over-the-shoulder strike. Uses the current rig and game weapons. | Integrated into the trailer. Verified palm alignment, glass and wall damage, visible impacts and flight exit in the browser render. The observer camera only runs during capture. |
+| Audio editor | Local mix script using the two supplied recordings and the game weapons bank. | Integrated at frames 309 and 512. The stereo mix measures −14.0 LUFS integrated. The web copy retains the audio stream from the master. |
+| Integration lead | `main.ts`, title UI, session settings, capture routes, typography, export, hosted inventory and validation. | Integrated in `86939f1` and `af28af6`. Checked all 13 shots and the closing title against the updated game name. [Release checks](../firebase-hosting.md) cover the separate hosted edition. Public promotion remains with the owner. |
+
+The integration lead also created the flight emblem and [link image](https://emerald-city-flight-a79d46.web.app/emerald-city-seattle.jpg) in `97a8f97`. Static files come from `public/`. The release validator compares the files to the reviewed originals. Chromium checked the live metadata with page scripts disabled.
