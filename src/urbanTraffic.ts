@@ -35,6 +35,8 @@ import {
 } from './urbanVehicles'
 import { companion, dress, profile, wardrobe, denim } from './urbanWalkers'
 import { passingOffset } from './urbanPassing'
+import { curbPassing } from './curbPassing'
+import type { Patch } from './curbClutter'
 import { reactions, braceFoot } from './pedestrianReaction'
 
 const tire = 0x17191d
@@ -350,6 +352,7 @@ export function cityTraffic(
   walks: Road[],
   emit?: StreetEmitter,
   buildings?: Building[],
+  areas: readonly Patch[] = [],
 ) {
   const reactionsHere = reactions(buildings ?? [], pavementHeight)
   crowd = reactionsHere
@@ -481,6 +484,7 @@ export function cityTraffic(
   const farRoutes = new Set(shops.routes)
   routes.push(...shops.routes)
   const concrete = (x: number, z: number) => pavementKind(x, z) === 'concrete'
+  const passing = curbPassing(areas, concrete)
   const campus = pedestrians.flatMap(({ road, side, ...person }) => {
     const lane = pavedLane(road, side, concrete)
     return lane ? [{ ...person, lane, bounds: undefined, offset: 0 }] : []
@@ -650,7 +654,7 @@ export function cityTraffic(
       if (bounds && (bounds.x - x) ** 2 + (bounds.z - z) ** 2 > (bounds.r + 145 * scale) ** 2)
         continue
       const distance = delay + speed * t
-      const frame = walkPose(person, distance)
+      let frame = walkPose(person, distance)
       // Streamed candidates already passed a 3D test at their own grade.
       if (!('dye' in person) && !near(frame.x, 23, frame.z, bounds ? 145 : 168)) continue
       const dye = 'dye' in person ? dyes[index][person.dye] : original
@@ -658,13 +662,19 @@ export function cityTraffic(
       const [thighs, calves, shoes] = legs[index % legs.length]
       const { fit } = wardrobe[index]
       let py = pavementHeight(frame.x, frame.z)
+      const detour = passing(frame, py, person)
+      if (detour) {
+        frame = walkPose(detour, distance)
+        py = pavementHeight(frame.x, frame.z)
+      }
       if (!reactionsHere.live.has(person))
         person.offset = passingOffset(frame, py, eye, camera.position, person.offset, dt)
       // A side step must still fit between poles, walls and tree wells.
       if ('dye' in person) person.offset = T.MathUtils.clamp(person.offset, -0.225, 0.225)
-      if (person.offset) {
-        frame.x -= frame.dz * person.offset
-        frame.z += frame.dx * person.offset
+      const offset = detour && person.offset ? detour.limit(frame, person.offset) : person.offset
+      if (offset) {
+        frame.x -= frame.dz * offset
+        frame.z += frame.dx * offset
         py = pavementHeight(frame.x, frame.z)
       }
       const phase = distance / (stride * height) + (index % 2) * 0.33
@@ -688,10 +698,10 @@ export function cityTraffic(
       const contacts = [-1, 1].map((s) => {
         const step = phase + (s < 0 ? 0.5 : 0)
         const foot = shoeContact(
-          person,
+          detour ?? person,
           distance,
           step,
-          person.offset + s * 0.097 * width,
+          offset + s * 0.097 * width,
           pavementHeight,
         )
         if (reaction) braceFoot(foot, frame, reaction, s, height, width, pavementHeight)
