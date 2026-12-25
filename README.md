@@ -47,6 +47,7 @@ For a static browser build, run `npm run build` followed by `npm run preview`. S
 | Space / Q | Climb / descend |
 | Shift | Boost |
 | V | Helmet or third-person camera |
+| E | Punch once, or hold for a three-hit combination |
 | 1 / 2 / 3 | Pulse cannon, impact wave, survey scanner |
 | Enter / click with the pointer captured | Use the equipped tool |
 | Hold X, then release | Charge and fire the chest beam |
@@ -80,5 +81,7 @@ npm run build
 Optional end-to-end checks use Python Playwright and installed Chromium. In a second terminal, with Vite running, run `python tests/browser.py` and pass the Vite URL as an argument if the port differs from 5173. Set `CHROMIUM_PATH` if Chromium is outside PATH. See the MBTiles guide for Python test dependencies.
 
 Run `python3 tests/core_beam.py http://127.0.0.1:5173/ --webgpu` for the [tower approach](docs/vertical-slice.md#tower-approach) in an isolated profile. Omit `--webgpu` for WebGL 2. Add `--manual` to test without the optional local character.
+
+Run `python3 tests/melee.py http://127.0.0.1:5173/ --webgpu` to walk up Broad Street, switch cameras during a combination and check that the pedestrian gets back up. The same renderer and model options apply.
 
 For the next development session, use [the local handoff prompt](docs/HANDOFF.md).

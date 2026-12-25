@@ -62,6 +62,7 @@
         <div><small>SPD</small><strong id="spd"></strong> KM/H</div>
       </div>
       <div id="notice" role="status"></div>
+      <div id="melee" hidden><kbd>E</kbd><span></span><i></i></div>
       <section id="radar">
         <button id="map" title="Open Seattle map (M)" aria-label="Open Seattle map">
           <canvas width="384" height="384" id="mini"></canvas>
@@ -73,8 +74,9 @@
       </section>
       <div id="hints">
         <span><kbd>WASD</kbd> Move</span><span class="air"><kbd>F</kbd> Fly / land</span
-        ><span><kbd>Shift</kbd> Boost</span>
+        ><span id="boostHint"><kbd>Shift</kbd> Boost</span>
         <span class="air"><kbd>X</kbd> Charge beam</span>
+        <span id="punchHint"><kbd>E</kbd> Punch</span>
         <span class="water"><kbd>Q</kbd> Dive</span>
         <span class="water"><kbd>Space</kbd> Ascend</span>
         <button id="controls"><kbd>H</kbd> Controls</button>
@@ -157,6 +159,8 @@
           <dd>1 · 2 · 3</dd>
           <dt>Use equipped tool</dt>
           <dd>Hold click or Enter</dd>
+          <dt>Punch · hold for a three-hit combo</dt>
+          <dd>E</dd>
           <dt>Charge chest beam · release to fire</dt>
           <dd>Hold X</dd>
           <dt>Shoulder jets</dt>
@@ -165,7 +169,8 @@
           <dd>M · P · R</dd>
         </dl>
         <p>
-          Hold X with at least 55% energy. Release early to breach a wall or at full power to
+          Face a nearby pedestrian or wall. Tap E for a single punch or hold E for a
+          three-hit combination. Hold X with at least 55% energy. Release early to breach a wall or at full power to
           collapse an ordinary building. Scan to check distance and integrity. Damage persists
           locally until you restore buildings in the pause menu. Land with Q, walk with WASD
           and lift off with Space. Over water, hold Q to dive. Release the controls below

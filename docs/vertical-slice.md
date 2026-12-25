@@ -34,13 +34,21 @@ The seabed is an approximation based on distance to the mapped shoreline. Its tr
 
 Run `python3 tests/dive.py http://127.0.0.1:5173/ --webgpu` against the local Vite server. Omit `--webgpu` for WebGL 2, add `--pilot` to exercise the linked character, or add `--captures` to save local screenshots. The timing covers a 2.4-second underwater strafe at 1440 × 900 after loading.
 
+## On foot
+
+Choose **Broad Street sidewalk** and walk forward with **W**. Face a pedestrian and look for the **E** prompt. Tap **E** to throw a punch or hold it to alternate hands. Three consecutive hits end in a heavy strike. Pedestrians stagger or fall if there is room, then get back up and resume their route. Backing away or strafing overrides the short step into range. Switch to the helmet with **V**. Switching off camera motion also disables the swing around the pilot and the impact shake.
+
+Punches work on nearby facades too. They need a clear path, stop at protected landmarks and are unavailable underwater, during assisted flight, above 16 m/s or while another weapon is firing.
+
 ## Tower approach
 
 Choose **M → Start from → Tower approach → Go there**. With the default map, leave the camera facing the tower. Hold **X** for about half a second and release. The pilot braces, the camera moves over one shoulder and the beam cuts into the wall. Use **3** and **Enter** to scan the remaining structure. Switch views with **V** and try a full charge. The ring takes 1.45 seconds to fill. Hold until the release prompt appears, then let go. **B** arrests the recoil in flight.
 
 The suit needs 55% energy to begin charging. A tap spends 17% on release and a full shot spends 55%. Pausing, going underwater or switching away from the game cancels an unfinished charge. The shoulder jets and palm tools remain locked during discharge. Helmet and chase aiming both check for obstructions between the chest and the reticle.
 
-Successive hits can weaken the same supports. Slabs buckle near the impact, and falling debris can damage neighboring structures. The simulation retains an intact collision boundary for a partially fractured wall, so the pilot cannot fly through the recess. Protected landmarks intercept the beam and stay standing. **R** leaves rubble and other damage in place. **P → Restore buildings & restart** repairs the whole map.
+Hits close together widen and deepen the cut. Damage to supports spreads between adjacent floors. The weakest band gives way, the upper floors tilt and drop, and facade panels break away. Heavy debris can damage other buildings or land on a roof and fall again if that roof collapses. The scanner follows the moving exterior and the eventual rubble.
+
+This uses an approximate support model. The pilot still collides with the full footprint of a partially fractured wall and cannot fly through a recess. Protected landmarks intercept the beam and stay standing. **R** leaves rubble and other damage in place. **P → Restore buildings & restart** repairs the whole map.
 
 ## Use the latest artist export
 

@@ -300,6 +300,48 @@ kbd {
 #notice:empty {
   display: none;
 }
+#melee:not([hidden]) {
+  display: flex;
+  position: absolute;
+  left: 50%;
+  bottom: 20%;
+  align-items: center;
+  gap: 8px;
+  transform: translateX(-50%);
+  border-radius: 5px;
+  background: #051820da;
+  border: var(--line);
+  padding: 6px 10px;
+  color: #e9fffc;
+  white-space: nowrap;
+  font-size: 13px;
+}
+#melee.connected {
+  color: var(--mint);
+  font: 600 16px 'Barlow Condensed';
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+#melee.connected kbd,
+#melee:not(.connected) i,
+#hud.on-foot #hints #boostHint,
+#hud:not(.on-foot) #hints #punchHint {
+  display: none;
+}
+#melee i {
+  width: 8px;
+  height: 12px;
+  transform: skew(-12deg);
+  margin-right: 22px;
+  background: currentColor;
+  box-shadow: 11px 0 var(--two, #516969), 22px 0 var(--three, #516969);
+}
+#melee[data-hits='2'], #melee[data-hits='3'] {
+  --two: currentColor;
+}
+#melee[data-hits='3'] {
+  --three: currentColor;
+}
 #radar,
 #power,
 #hints {

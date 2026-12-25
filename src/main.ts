@@ -1,4 +1,5 @@
 import { coreBeam } from './coreBeam'
+import { closeCombat } from './closeCombat'
 import { dive } from './dive'
 import { bedHeight } from './bathymetry'
 import { fullCost } from './coreCharge'
@@ -11,7 +12,13 @@ import { pilotWeapons } from './pilotWeapons'
 import { streetParticles } from './streetParticles'
 import { pilotProbe } from './pilotProbe'
 import { renderBackend } from './renderBackend'
-import { trafficCameraDistance, trafficContacts, pedestrianCoverage } from './urbanTraffic'
+import {
+  trafficCameraDistance,
+  trafficContacts,
+  pedestrianCoverage,
+  pedestrianTargets,
+  resetPedestrians,
+} from './urbanTraffic'
 import { optics } from './optics'
 import { startingView, viewpoints, destinations as sites } from './viewpoints'
 import { cityLight } from './cityLight'
@@ -118,6 +125,7 @@ const streetscape = urban(scene, particles.emit, buildings)
 const mist = cityLight(scene, buildings)
 const lift = flightToggle(pavementHeight)
 const weapons = pilotWeapons(scene, camera, physics, say)
+const melee = closeCombat(physics, particles, say)
 
 const reactor = coreBeam(scene, camera, physics, say)
 const nativeFrame = backend.nativeScene?.(scene)
@@ -242,6 +250,7 @@ function clearWake() {
 function sceneryCamera(on: boolean) {
   if (scenic === on) return
   if (on) {
+    melee.reset()
     clearWake()
     priorHud = el('hud').hidden
     lift.reset()
@@ -286,6 +295,7 @@ function playClip() {
   if (first) view()
   sceneryCamera(false)
   if (!actor.previewing) controls.orbit = Math.PI + 0.28
+  melee.reset()
   weapons.reset()
   reactor.reset()
   lift.reset()
@@ -317,7 +327,7 @@ function select(i: number) {
 }
 slots.forEach((b, i) => (b.onclick = () => select(i)))
 function fire() {
-  if (reactor.state.locked || !weapons.ready || panel.open || scenic) return
+  if (melee.combo.busy || reactor.state.locked || !weapons.ready || panel.open || scenic) return
   if (controls.orbit || personal.active()?.previewing) {
     exitPreview()
     controls.orbit = 0
@@ -332,13 +342,14 @@ function fire() {
   weapons.shoot(personal.active(), tool)
 }
 function deploy() {
-  if (reactor.state.locked || scenic || panel.open) return
+  if (melee.combo.busy || reactor.state.locked || scenic || panel.open) return
   exitPreview()
   controls.orbit = 0
   weapons.deploy(personal.active())
 }
 function resetPilot() {
   clearWake()
+  melee.reset()
   lastChart = -1
   drag = undefined
   personal.reset()
@@ -359,6 +370,7 @@ function home() {
   say('Seattle Center', true)
 }
 function openPage(title: string) {
+  melee.reset()
   reactor.cancel()
   drag = undefined
   document.exitPointerLock?.()
@@ -489,6 +501,7 @@ for (const [id, data] of [
 }
 el('return').onclick = home
 el('reset').onclick = () => {
+  resetPedestrians()
   physics.reset()
   home()
 }
@@ -508,6 +521,13 @@ window.onkeydown = (e) => {
   if (panel.open) return
   if (e.code === 'Space' || e.code === 'Enter') e.preventDefault()
   if (/^(Key[QBG]|Space|ControlLeft)$/.test(e.code)) lift.reset()
+  if (e.code === 'KeyE') {
+    if (scenic || reactor.state.locked || !weapons.ready || lift.active) return
+    if (p.y < 0 || p.speed > 16) return say('Slow down above water to punch', true)
+    exitPreview()
+    controls.orbit = 0
+    melee.combo.press()
+  }
   keys.add(e.code)
   if (/^(Key[WASDQYGBFC]|Space|ControlLeft)$/.test(e.code)) exitPreview()
   if (e.code === 'KeyN' && personal.active()) {
@@ -526,12 +546,12 @@ window.onkeydown = (e) => {
     return
   }
   // A weapon still winding up must keep the reticle on the flight heading.
-  if (e.code === 'KeyI' && !reactor.state.locked && weapons.ready) {
+  if (e.code === 'KeyI' && !melee.combo.busy && !reactor.state.locked && weapons.ready) {
     sceneryCamera(false)
     if (first) view()
     controls.orbit = controls.orbit ? 0 : Math.PI
   }
-  if (e.code === 'KeyX' && !scenic) {
+  if (e.code === 'KeyX' && !scenic && !melee.combo.busy) {
     if (p.y < 0) return say('Core beam disabled underwater')
     exitPreview()
     controls.orbit = 0
@@ -563,6 +583,7 @@ window.onkeyup = (e) => {
   keys.delete(e.code)
 }
 window.onblur = () => {
+  melee.reset()
   keys.clear()
   drag = undefined
   reactor.cancel()
@@ -691,14 +712,33 @@ function tick(now: number) {
   // A touchdown can finish between two substeps. Keep the same input
   // snapshot until the next display frame, even with boost held.
   const assisted = lift.active
-  const boost = !assisted && !!(key('ShiftLeft') || key('ShiftRight'))
+  const nearbyPerson = melee.tick(
+    p,
+    dt,
+    keys.has('KeyE'),
+    !scenic &&
+      !assisted &&
+      !controls.orbit &&
+      !personal.active()?.previewing &&
+      !reactor.state.locked &&
+      weapons.ready,
+  )
+  const boost = !assisted && !melee.combo.busy && !!(key('ShiftLeft') || key('ShiftRight'))
   const wasWet = p.y < 0,
     oldY = p.y
   const wasGrounded = p.grounded
   const previousYSpeed = p.vy
-  const forward = assisted ? 0 : key('KeyW') - key('KeyS')
   const strafe = assisted ? 0 : key('KeyD') - key('KeyA')
   const braking = !!key('KeyB')
+  const forward = assisted
+    ? 0
+    : melee.combo.approach(
+        p,
+        braking || vertical ? undefined : nearbyPerson,
+        dt,
+        key('KeyW') - key('KeyS'),
+        strafe,
+      )
   let hit = false
   const steps = Math.ceil(dt * 120)
   for (let i = 0; i < steps; i++) {
@@ -752,18 +792,21 @@ function tick(now: number) {
   }
   const cost = reactor.prepare(actor, dt, p.speed)
   charge -= cost
+  const focus =
+    controls.shake && actor && !controls.orbit && !scenic && !wet ? melee.combo.focus : 0
   const helmet = follow(
     p,
     dt,
     first || scenic,
     (eye, desired) =>
       Math.min(physics.cameraDistance(eye, desired), trafficCameraDistance(eye, desired, elapsed)),
-    controls.orbit ? Math.min(controls.distance, 3.07) : controls.distance,
+    controls.orbit ? Math.min(controls.distance, 3.07) : controls.distance - 0.42 * focus,
     controls.shake && !scenic && !actor?.previewing,
     controls.orbit,
     controls.orbit ? -p.pitch + 0.018 : controls.tilt,
     controls.orbit ? 0.13 : 0.75,
     controls.orbit || scenic ? 0 : reactor.shoulder,
+    focus,
   )
   lod(pref.selectedIndex, camera.position)
   camera.updateMatrixWorld()
@@ -776,6 +819,7 @@ function tick(now: number) {
     strafe,
     braking: braking || lift.braking,
     hit,
+    punch: melee.combo.pose,
     crouch: !!key('KeyC'),
   }
   const recoil = weapons.prepare(actor, dt)
@@ -786,6 +830,10 @@ function tick(now: number) {
   weapons.update(dt, helmet)
   reactor.render(actor, p, helmet, !!cost, elapsed)
   if (controls.shake && !scenic) reactor.shake()
+  if (controls.shake && melee.combo.shock > 0.005) {
+    camera.rotation.x += 0.014 * melee.combo.shock
+    camera.rotation.z += (melee.combo.pose?.left ? -0.008 : 0.008) * melee.combo.shock
+  }
   lighting(elapsed, camera, pref.selectedIndex, climate.selectedIndex, wet)
   weather(elapsed, camera, pref.selectedIndex === 3)
   streetscape(elapsed, camera, pref.selectedIndex)
@@ -816,6 +864,7 @@ function tick(now: number) {
   visor(motion, helmet && !scenic, (p.y - oldY) / Math.max(0.001, dt), camera)
   compass(p)
   el('hud').classList.toggle('diving', wet)
+  el('hud').classList.toggle('on-foot', p.grounded)
   if (wet) el('poi').hidden = true
   else track(camera, target)
   if (elapsed - lastChart > 0.1) {
@@ -864,6 +913,8 @@ if (import.meta.env.DEV && new URLSearchParams(location.search).has('qa')) {
       particles,
       visits,
       pedestrianCoverage,
+      pedestrianTargets,
+      melee: melee.combo,
       trafficContacts,
       buildings,
       p,

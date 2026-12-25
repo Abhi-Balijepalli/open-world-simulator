@@ -42,6 +42,7 @@ export function chase(camera: T.PerspectiveCamera) {
     tilt = 0,
     center = 0.84,
     shoulder = 0,
+    combat = 0,
   ) => {
     const high = T.MathUtils.smoothstep(p.speed, 40, 360)
     pivot.set(p.x, p.y, p.z)
@@ -89,6 +90,9 @@ export function chase(camera: T.PerspectiveCamera) {
       obstructed = false
       return helmet(p, compression)
     }
+    // Swing to a three-quarter view so the pilot doesn't hide the person
+    // ahead. The resulting camera boom still passes the obstruction probe.
+    camera.rotation.y += 0.62 * combat
     // A short ground camera needs room for both the helmet and the boots.
     const height =
       center + 0.22 * high + dip - compression * 0.44 - Math.max(0, center - 0.33) * streetHeight
@@ -96,8 +100,10 @@ export function chase(camera: T.PerspectiveCamera) {
     const wet = p.y < 0
     const surface = wet ? -0.1 : 0.1
     const aimBoom = () => {
-      const lift = height - 0.21 * shoulder
-      offset.set(1.16 * shoulder + side, lift, length).applyQuaternion(camera.quaternion)
+      const lift = height - 0.21 * shoulder + 0.09 * combat
+      offset
+        .set(1.16 * shoulder + side + 0.32 * combat, lift, length)
+        .applyQuaternion(camera.quaternion)
       const shift = surface - (p.y + offset.y)
       if (wet ? shift >= 0 : shift <= 0) return
       // A boom aimed inland can stop at the seawall while its eye is
@@ -152,7 +158,7 @@ export function chase(camera: T.PerspectiveCamera) {
     const threshold = (obstructed && !jump ? 1.52 : 1.23) + (wet ? 0.3 : 0)
     obstructed = distance < Math.min(follow - 0.05, threshold)
     if (obstructed) {
-      if (orbit) camera.rotation.set(p.pitch + vibration, Math.PI - p.yaw, roll, 'YXZ')
+      if (orbit || combat) camera.rotation.set(p.pitch + vibration, Math.PI - p.yaw, roll, 'YXZ')
       return helmet(p, compression)
     }
     camera.position.copy(pivot).addScaledVector(offset, distance / offset.length())
