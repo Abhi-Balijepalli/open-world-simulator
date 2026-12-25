@@ -41,6 +41,9 @@ import { stored, localMenu, resolveStreetName } from './local'
 import buildingData from '../data/buildings.json' with { type: 'json' }
 import passageData from '../data/passages.json' with { type: 'json' }
 import { northFootprints } from './footprints'
+import finishData from '../data/facade-tags.json' with { type: 'json' }
+import masonryData from '../data/masonry.json' with { type: 'json' }
+import roofColors from '../data/roof-colors.json' with { type: 'json' }
 import roofData from '../data/roof-heights.json' with { type: 'json' }
 import shorelineData from '../data/shoreline.json' with { type: 'json' }
 import waterData from '../data/water.json' with { type: 'json' }
@@ -491,6 +494,9 @@ for (const [id, data] of [
   ['waterDownload', waterData],
   ['shoreDownload', shorelineData],
   ['heightDownload', roofData],
+  ['finishDownload', finishData],
+  ['masonryDownload', masonryData],
+  ['roofDownload', roofColors],
 ] as const) {
   const download = el(id) as HTMLAnchorElement
   // The combined outlines are large. Serialize only when the link is used.

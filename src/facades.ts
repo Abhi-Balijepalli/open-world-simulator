@@ -4,26 +4,28 @@ import { apertures, roomGLSL, planSize, windowPlan } from './windowRooms'
 import { bayCounts, floorPitch } from './wallLayout'
 import { skyUniforms } from './climate'
 import * as T from 'three'
-import { concreteTexture } from './streetTextures'
 import { facadeAtlas } from './facadeAtlas'
 import { random } from './world.ts'
 
+function claddingMap(url: string, color = true) {
+  const map = worldTextures.load(url)
+  map.wrapS = map.wrapT = T.RepeatWrapping
+  map.anisotropy = 8
+  if (color) map.colorSpace = T.SRGBColorSpace
+  return map
+}
+
 function brickSurface() {
-  function load(url: string) {
-    const map = worldTextures.load(url)
-    map.wrapS = map.wrapT = T.RepeatWrapping
-    map.anisotropy = 8
-    return map
-  }
-  const color = load(
+  const color = claddingMap(
     new URL('../assets/architecture/red_brick_03_diff_1k.jpg', import.meta.url).href,
   )
-  color.colorSpace = T.SRGBColorSpace
-  const normal = load(
+  const normal = claddingMap(
     new URL('../assets/architecture/red_brick_03_nor_gl_1k.jpg', import.meta.url).href,
+    false,
   )
-  const finish = load(
+  const finish = claddingMap(
     new URL('../assets/architecture/red_brick_03_arm_1k.jpg', import.meta.url).href,
+    false,
   )
   return { color, normal, finish }
 }
@@ -58,12 +60,39 @@ function tile(width: number) {
     glass.wrapS = glass.wrapT = T.RepeatWrapping
     glass.anisotropy = 4
     const brick = style === 3 ? brickSurface() : undefined
-    const mineral = brick?.color ?? concreteTexture()
+    const mineral =
+      brick?.color ??
+      (style === 1
+        ? claddingMap(
+            new URL('../assets/architecture/weathered_plank_siding_diff_1k.jpg', import.meta.url)
+              .href,
+          )
+        : style === 2
+          ? claddingMap(
+              new URL('../assets/architecture/concrete_wall_001_diff_1k.jpg', import.meta.url).href,
+            )
+          : undefined)
+    // Fourteen boards per photograph, seventeen courses per storey.
+    const grainScale =
+      style === 1 ? new T.Vector2(1 / 2.4, 17 / (14 * floorPitch(1))) : new T.Vector2(1 / 2, 1 / 4)
+    const grainOffset = style === 1 ? 0.5 / 14 : 0.097
+    const contrast = style === 1 ? 7.6 : 2.3
+    const bias = style === 1 ? 0.61 : 0.37
     if (brick) {
       mat.normalMap = brick.normal
       mat.normalScale.setScalar(0.74)
     }
-    mat.userData.facade = { style, width, glass, mineral, brick }
+    mat.userData.facade = {
+      style,
+      width,
+      glass,
+      mineral,
+      brick,
+      grainScale,
+      grainOffset,
+      contrast,
+      bias,
+    }
     // A shared mask keeps tint, specularity and the recessed rooms on
     // the glass, leaving concrete and brick reveals diffuse.
     mat.customProgramCacheKey = () => String(style)
@@ -72,7 +101,7 @@ function tile(width: number) {
         glassMask: { value: glass },
         roomMap: { value: windowPlan() },
         furnitureMap: { value: roomFurniture() },
-        mineralMap: { value: mineral },
+        ...(mineral ? { mineralMap: { value: mineral } } : {}),
         ...(brick ? { brickFinish: { value: brick.finish } } : {}),
         nightLight: skyUniforms.darkness,
         detailTier: skyUniforms.highDetail,
@@ -93,6 +122,9 @@ function tile(width: number) {
         ${roomGLSL}
       ` +
         shader.fragmentShader
+          // Opaque paint belongs on the cladding alone. The curtain wall
+          // uses its tint on glass and spandrels together.
+          .replace('#include <color_fragment>', style === 0 ? '#include <color_fragment>' : '')
           .replace(
             '#include <map_fragment>',
             `vec2 wallUV=vec2(vMapUv.x,max(.002,vMapUv.y));
@@ -105,6 +137,7 @@ function tile(width: number) {
         vec2 coverage=texture2D(glassMask,wallUV).rg;
         float glazing=coverage.r;
         float wall=coverage.g;
+        ${style === 0 ? '' : 'diffuseColor.rgb*=mix(vec3(.86),vColor.rgb,wall);'}
         vec2 metres=vMapUv*${width}.;
         ${
           brick
@@ -114,9 +147,12 @@ function tile(width: number) {
           diffuseColor.rgb*=mix(vec3(1.),cladding,wall);
           roughnessFactor=mix(.69,finish.g,wall);
         `
-            : `
-          vec3 grain=texture2D(mineralMap,metres*.38).rgb;
-          diffuseColor.rgb*=mix(vec3(1.),min(vec3(1.26),.68+grain*1.34),wall);
+            : !mineral
+              ? 'roughnessFactor=.58;'
+              : `
+          vec2 grainUV=metres*vec2(${grainScale.x},${grainScale.y})+vec2(0.,${grainOffset});
+          float grain=dot(texture2D(mineralMap,grainUV).rgb,vec3(.18,.72,.10));
+          diffuseColor.rgb*=mix(1.,min(1.35,${bias}+grain*${contrast}),wall);
           roughnessFactor=mix(.58,.86,wall);
         `
         }
@@ -178,5 +214,30 @@ export function roofMaterial(): T.MeshStandardMaterial {
       y = rand() * 24
     fill('#171b1910', x, y, rand() * 2, rand() * 0.5)
   }
-  return finish()
+  const mat = finish()
+  const shingles = claddingMap(
+    new URL('../assets/architecture/grey_roof_01_diff_1k.jpg', import.meta.url).href,
+  )
+  mat.userData.shingles = shingles
+  // The roof group contains level membranes, vertical gables and sloping
+  // shingle planes. Use the baked pitch to keep them in a single draw.
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.shingles = { value: shingles }
+    shader.vertexShader =
+      'varying float pitched;\n' +
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+      pitched=step(.35,abs(normal.y))*(1.-step(.99999,abs(normal.y)));`,
+      )
+    shader.fragmentShader =
+      'varying float pitched; uniform sampler2D shingles;\n' +
+      shader.fragmentShader.replace(
+        '#include <map_fragment>',
+        `
+        vec3 tileSample=texture2D(shingles,vMapUv).rgb*vec3(2.29,2.44,2.61);
+        diffuseColor.rgb*=mix(texture2D(map,vMapUv).rgb,tileSample,pitched);`,
+      )
+  }
+  return mat
 }

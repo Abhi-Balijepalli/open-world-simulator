@@ -207,13 +207,27 @@ function storefront(source: T.MeshStandardMaterial) {
 }
 
 function frontage(source: T.Material): T.Material {
+  if (source instanceof T.MeshStandardMaterial && source.userData.shingles && source.map) {
+    const roof = new MeshStandardNodeMaterial({
+      vertexColors: true,
+      roughness: source.roughness,
+      metalness: source.metalness,
+    })
+    const y = normalWorldGeometry.y.abs()
+    const pitched = y.greaterThanEqual(0.35).and(y.lessThan(0.99999)).select(float(1), float(0))
+    const st = uv().div(24)
+    const tiles = texture(source.userData.shingles, st).rgb.mul(vec3(2.29, 2.44, 2.61))
+    roof.colorNode = mix(texture(source.map, st).rgb, tiles, pitched)
+    return roof
+  }
   if (source instanceof T.MeshStandardMaterial && source.userData.storefront)
     return storefront(source)
   if (!(source instanceof T.MeshStandardMaterial) || !source.userData.facade || !source.map)
     return source
-  const { glass, width, style, mineral, brick } = source.userData.facade
+  const { glass, width, style, mineral, brick, grainScale, grainOffset, contrast, bias } =
+    source.userData.facade
   const material = new MeshStandardNodeMaterial({
-    vertexColors: true,
+    vertexColors: style === 0,
     map: source.map,
   })
   // Coincident walls from overlapping outlines otherwise alternate at the
@@ -257,14 +271,18 @@ function frontage(source: T.Material): T.Material {
     quality,
   })
   const tint = mix(vec3(1, 0.535, 0.215), vec3(0.61, 0.806, 1), room.z)
-  const grain = texture(mineral, uv().mul(brick ? 1 : 0.38)).rgb
   const finish = brick ? texture(brick.finish, uv()) : undefined
-  const surface = finish
-    ? grain.mul(finish.r.mul(0.52).add(1.04))
-    : grain.mul(1.34).add(0.68).min(1.26)
-  const color = texture(source.map, wallUV)
-    .rgb.mul(mix(1, room.x, mask))
-    .mul(mix(vec3(1), surface, wall))
+  let albedo = texture(source.map, wallUV).rgb.mul(mix(1, room.x, mask))
+  if (finish) {
+    const surface = texture(mineral, uv()).rgb.mul(finish.r.mul(0.52).add(1.04))
+    albedo = albedo.mul(mix(vec3(1), surface, wall))
+  } else if (mineral) {
+    const st = uv().mul(vec2(grainScale.x, grainScale.y)).add(vec2(0, grainOffset))
+    const grain = texture(mineral, st).rgb.dot(vec3(0.18, 0.72, 0.1))
+    albedo = albedo.mul(mix(1, grain.mul(contrast).add(bias).min(1.35), wall))
+  }
+  // Keep paint and mortar off the panes and metal window frames.
+  const color = style === 0 ? albedo : albedo.mul(mix(vec3(0.86), tone, wall))
   if (brick) {
     const detail = texture(brick.normal, uv()).rgb
     material.normalNode = normalMap(mix(vec3(0.5, 0.5, 1), detail, wall.mul(0.74)))
@@ -281,8 +299,8 @@ function frontage(source: T.Material): T.Material {
   return material
 }
 
-// Batches share one material array. Leave the roofs, mechanical details,
-// signs and original materials for detached fracture pieces untouched.
+// Batches share one material array. Convert each wall, roof and storefront
+// shader once. Keep the remaining district materials and their indices.
 export function nativeFacades(scene: T.Scene) {
   const cache = new Map<T.Material[], T.Material[]>()
   scene.traverse((obj) => {

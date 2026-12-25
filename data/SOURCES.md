@@ -65,6 +65,25 @@ Rebuild with Python 3.11, numpy 2.4.6, rasterio 1.4.4, scipy 1.17.1 and requests
 
 The north layer adds a 901 × 1,181 elevation grid plus a 2,200 × 2,884 NAIP orthophoto. The [tree cover notes](../docs/vegetation/README.md) describe the two canopy estimates derived from the USGS and USDA products. All terrain inputs have checked digests in `terrain-sources.json`.
 
+## Building finishes
+
+The three tables below supplement the bundled building outlines. They preserve the original central and northern row numbers, including rows skipped at runtime. Rebuild the tables if either layer is reordered. All three derived tables are available under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) in Credits. Retain © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) and © [OpenMapTiles](https://www.openmaptiles.org/) plus the additional credits below. The [asset manifest](../docs/asset-library/manifest.json) records output digests.
+
+- **Wall tags.** [BBBike Seattle](https://download.bbbike.org/osm/bbbike/Seattle/) supplied a December 19, 2026 OpenStreetMap snapshot. `facade-tags.json` stores 764 records with 642 known materials and 229 colors. Each row gives the layer (0 central, 1 north), outline index, `building:material`, `building:colour` and OSM source identifier. Empty strings mean unknown. The join requires at least 90% intersection over union, centroids within 1.5 m and a unique compatible candidate. The [extractor](../tools/geography/facade_tags.py) checks the original PBF digest. Retain that snapshot for reproduction. The live URL changes and `--refresh` permits a new snapshot.
+- **Masonry.** Credit the City of Seattle, Department of Construction and Inspections, [unreinforced masonry inventory](https://www.arcgis.com/home/item.html?id=df4bb1fb40274356bab2cd3bff0c82ee). The [GeoJSON query](https://services.arcgis.com/ZOyb2t4B0UYuYNYH/arcgis/rest/services/SDCI_Unreinforced_Masonry_Buildings/FeatureServer/1/query?where=1%3D1&outFields=*&outSR=4326&f=geojson) on December 24, 2026 returned 1,102 points with file SHA-256 `5fd9422231d7f62ace04f89be5bde76b27350c74d6be4cd7e15e67b6a2704393`. `masonry.json` contains only the indices of 410 central and 117 northern outlines. The [join](../tools/geography/masonry.py) keeps points inside exactly one outline and merges repeated addresses. A structural record suggests masonry. The exterior can have different cladding. A mapped exterior material takes precedence.
+- **Roof colors.** Credit USGS and USDA NAIP for the four [aerial exports](terrain-sources.json). The [sampler](../tools/geography/roof_colors.py) avoids edges and rejects low light, greenery, saturated pixels and inconsistent samples. It requires three or more agreeing interior pixels. `roof-colors.json` has 3,938 central and 11,030 northern estimates. Two Base64 byte arrays index a shared sRGB palette from 1. A zero selects the default finish. Shadows, roof equipment and image displacement can still affect estimates. The aerial samples apply only to roofs.
+
+Run these offline from the repository root with Python 3.11. The wall extractor uses osmium 4.4.0 and Shapely 2.2.0. The roof sampler uses Pillow 11.0.0 and NumPy 1.26.4.
+
+```sh
+python3 tools/geography/facade_tags.py /path/to/Seattle.osm.pbf
+python3 tools/geography/masonry.py /path/to/SDCI.geojson
+python3 tools/geography/roof_colors.py
+```
+
+The [architecture notes](../docs/asset-library/architecture.md#building-finishes) describe the historic storefront references, photographed materials, live coverage after filtering and the three inspection viewpoints.
+
+
 ## Roof elevation estimates
 
 `roof-heights.json` is a supplement keyed to zero-based indices of the exact `buildings.json` snapshot above, distributed under the same ODbL terms. It credits OpenMapTiles, OpenStreetMap contributors and USGS 3DEP. [King County 2021 USGS technical report](https://rockyweb.usgs.gov/vdelivery/Datasets/Staged/Elevation/metadata/WA_KingCounty_2021_B21/WA_KingCo_1_2021/reports/WA_KingCounty_2021_B21_Lidar_Delivery_1_Technical_Data_Report.pdf) documents NAVD88. The [public EPT archive](https://usgs-lidar-public.s3.amazonaws.com/WA_KingCo_1_2021/ept.json) uses EPSG:3857 coordinates. Its Z values are already metric, checked against the surveyed campus ground and approximately 226 m Needle tip elevation. The original survey's US foot conversion must not be applied a second time.
