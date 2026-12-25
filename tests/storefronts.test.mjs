@@ -1,7 +1,12 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { storefronts, streetFront } from '../src/storefronts.ts'
-import { terrainHeight } from '../src/world.ts'
+import { ballardFront } from '../src/buildingFinishes.ts'
+import { details } from '../src/envelope.ts'
+import { northFootprints } from '../src/footprints.ts'
+import { displayWindows } from '../src/frontageLight.ts'
+import { ballardBays } from '../src/shopBays.ts'
+import { grid, terrainHeight } from '../src/world.ts'
 
 const district = () => ({
   positions: [],
@@ -89,4 +94,66 @@ test('a house has a single inexpensive timber threshold and no storefront signs'
   assert.equal(g.faces[7].length, 6)
   assert.equal(Math.floor(g.uv[0] * 8), 6)
   assert.ok(g.uv[1] >= 0.375 && g.uv[1] < 0.6875)
+})
+
+const block = northFootprints[176][1].map((p) => grid(...p))
+const a = block[17],
+  b = block[16]
+const width = Math.hypot(b.x - a.x, b.z - a.z)
+const sections = ballardFront(a.x, a.z, b.x, b.z)
+const plan = ballardBays(sections, width)
+
+test('Ballard shops follow the six upper wall finishes and observed entry order', () => {
+  let end = -width / 2
+  for (const bay of plan) {
+    assert.ok(Math.abs(bay.center - bay.width / 2 - end) < 1e-8)
+    end += bay.width
+    assert.ok(end <= (bay.wall.to - 0.5) * width + 1e-8)
+    assert.ok(end - bay.width >= (bay.wall.from - 0.5) * width - 1e-8)
+  }
+  assert.ok(Math.abs(end - width / 2) < 1e-8)
+  assert.deepEqual(
+    plan.filter((p) => p.property).map((p) => [p.property, p.entry ?? 'shop']),
+    [
+      ['pyle', 'shop'],
+      ['pyle', 'side'],
+      ['vik', 'shop'],
+      ['vik', 'apartment'],
+      ['vik', 'shop'],
+      ['hopkins', 'shop'],
+      ['hopkins', 'shop'],
+    ],
+  )
+})
+
+test('the street mesh places one threshold per planned bay in either footprint winding', () => {
+  const ux = (b.x - a.x) / width,
+    uz = (b.z - a.z) / width
+  for (const ring of [block, block.toReversed()]) {
+    const g = district()
+    const edge = block.length - 2 - 16
+    details(g, ring, 253, -5977, 16.1, 10.5, 3, 719, 0, [], true, undefined, [1, 1, 1], {
+      edge,
+      sections,
+    })
+    const panes = displayWindows(g.faces[7], 0, g.positions, g.uv)
+    assert.ok(panes.every((p) => !p.house && Math.hypot(p.dx, p.dz) > 0.7))
+    const doors = []
+    for (let j = 0; j < g.faces[7].length; j += 6) {
+      const i = g.faces[7][j]
+      const v = g.uv[2 * i + 1]
+      if (v < 0.375 || v >= 0.6875) continue
+      const x = (g.positions[i * 3] + g.positions[i * 3 + 3]) / 2 - a.x
+      const z = (g.positions[i * 3 + 2] + g.positions[i * 3 + 5]) / 2 - a.z
+      const depth = z * ux - x * uz
+      if (depth > 0 && depth < 0.5) doors.push({ u: x * ux + z * uz - width / 2, depth })
+    }
+    assert.equal(doors.length, plan.length)
+    for (const [i, door] of doors.entries()) assert.ok(Math.abs(door.u - plan[i].center) < 1e-6)
+    assert.ok(doors[0].depth < 0.08, 'Pyle vestibule is recessed behind the display line')
+    assert.ok(g.faces[3].length > 0)
+    // The photographed pier surface must never sample room openings.
+    for (const i of g.faces[3]) assert.ok(Math.abs(g.uv[2 * i] - 16 / 6) < 0.2)
+    assert.ok(g.faces[7].length < 12000, 'cap the street detail budget on the full lot')
+  }
 })

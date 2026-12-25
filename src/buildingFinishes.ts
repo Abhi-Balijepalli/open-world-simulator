@@ -3,7 +3,13 @@ import tags from '../data/facade-tags.json' with { type: 'json' }
 import masonry from '../data/masonry.json' with { type: 'json' }
 import type { Tint } from './roofBrick.ts'
 
-export type WallSection = { from: number; to: number; style: number; tint: Tint }
+export type WallSection = {
+  from: number
+  to: number
+  style: number
+  tint: Tint
+  property?: 'hopkins' | 'vik' | 'pyle'
+}
 export type SplitWall = { edge: number; sections: WallSection[] }
 export type Finish = {
   source: 'OSM' | 'SDCI'
@@ -89,13 +95,13 @@ export function mappedFinish(index: number, north: boolean) {
 // follow its street face from NW Market Street south. Section limits are
 // approximations between municipal address points, snapped to whole bays.
 // Sources and material choices are documented in the architecture guide.
-const shopFronts = [
+const shopFronts: (Omit<WallSection, 'from' | 'to'> & { end: number })[] = [
   { end: 12, tint: wallTint('#854c36', 3), style: 3 },
   { end: 28, tint: wallTint('#b68861', 3), style: 3 },
   { end: 54, tint: wallTint('#934c36', 3), style: 3 },
-  { end: 69, tint: wallTint('#a87353', 3), style: 3 },
-  { end: 84, tint: wallTint('#e4d4b4', 2), style: 2 },
-  { end: 92, tint: wallTint('#92918d', 3), style: 3 },
+  { end: 69, tint: wallTint('#a87353', 3), style: 3, property: 'hopkins' },
+  { end: 84, tint: wallTint('#e4d4b4', 2), style: 2, property: 'vik' },
+  { end: 92, tint: wallTint('#92918d', 3), style: 3, property: 'pyle' },
 ]
 export function ballardFront(ax: number, az: number, bx: number, bz: number) {
   const reverse = az > bz
@@ -106,13 +112,12 @@ export function ballardFront(ax: number, az: number, bx: number, bz: number) {
     return
   const bays = 34
   let start = 0
-  return shopFronts.map(({ end, tint, style }) => {
+  return shopFronts.map(({ end, ...finish }) => {
     const next = Math.round((end * bays) / 92) / bays
     const section = {
       from: reverse ? 1 - next : start,
       to: reverse ? 1 - start : next,
-      tint,
-      style,
+      ...finish,
     }
     start = next
     return section

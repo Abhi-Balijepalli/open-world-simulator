@@ -1,4 +1,5 @@
 import type { Tint } from './roofBrick.ts'
+import type { SplitWall } from './buildingFinishes.ts'
 import { random, type Point } from './world.ts'
 import { storefronts, streetFront } from './storefronts.ts'
 import { pitchedRoof, roofscape, type RoofFixture } from './roofscape.ts'
@@ -39,6 +40,8 @@ export function details(
   fixtures?: RoofFixture[],
   retail = false,
   roofTint?: Tint,
+  wallTint?: Tint,
+  splitWall?: SplitWall,
 ) {
   const range = x * x + z * z
   const pitched =
@@ -121,6 +124,9 @@ export function details(
     if (g.faces[7] && (pitched ? !houseDoor && w >= 4 : commercial && w > 7)) {
       const curb = streetFront(mx, mz, dx, dz, pitched)
       if (curb !== undefined) {
+        // Batch.add draws clockwise walls. If the input ring ran the
+        // opposite way, its last edge is still the closing edge.
+        const edge = clock || i === ring.length - 1 ? i : ring.length - 2 - i
         shops = storefronts(
           g,
           mx,
@@ -132,6 +138,11 @@ export function details(
           seed ^ Math.imul(i, 220389),
           curb,
           pitched ? 'house' : 'store',
+          {
+            style,
+            tint: wallTint,
+            sections: splitWall?.edge === edge ? splitWall.sections : undefined,
+          },
         )
         houseDoor ||= shops
       }

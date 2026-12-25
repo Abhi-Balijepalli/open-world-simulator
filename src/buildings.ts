@@ -226,7 +226,22 @@ class Batch {
         }
       }
       if (!opening)
-        details(this, ring, x, z, base, h, style, seed, begin, fixtures, retail, roofTint)
+        details(
+          this,
+          ring,
+          x,
+          z,
+          base,
+          h,
+          style,
+          seed,
+          begin,
+          fixtures,
+          retail,
+          roofTint,
+          wall,
+          splitWall,
+        )
     }
     if (opening) {
       const points = ring.map((p) => new T.Vector2(p.x, p.z))

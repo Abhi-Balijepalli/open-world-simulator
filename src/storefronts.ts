@@ -1,4 +1,5 @@
 import { nearby } from './streets.ts'
+import { ballardBays, type ShopWall } from './shopBays.ts'
 import { glassTile, icon, legend, linen, stripes, trim, type Swatch } from './storefrontAtlas.ts'
 import { random, terrainHeight } from './world.ts'
 
@@ -12,6 +13,10 @@ type Tint = readonly [number, number, number]
 const iron: Tint = [0.047, 0.054, 0.057],
   steel: Tint = [0.42, 0.44, 0.44],
   bronze: Tint = [0.28, 0.21, 0.13],
+  sandstone: Tint = [0.56, 0.415, 0.285],
+  limestone: Tint = [0.55, 0.505, 0.425],
+  granite: Tint = [0.205, 0.219, 0.21],
+  copper: Tint = [0.4, 0.186, 0.079],
   white: Tint = [1, 1, 1]
 const fabrics: Tint[] = [
   [0.067, 0.175, 0.137],
@@ -120,6 +125,7 @@ export function storefronts(
   seed: number,
   clearance: number,
   kind: 'store' | 'house' | 'arcade' | 'podium' = 'store',
+  wall?: ShopWall,
 ) {
   const rand = random(seed ^ 0x7e2b843)
   const arcade = kind === 'arcade',
@@ -133,7 +139,8 @@ export function storefronts(
   if (!house && Math.abs(grade(-width / 2) - grade(width / 2)) > units * 0.75) {
     units = Math.max(units, Math.round(width / 7.8))
   }
-  const span = width / units
+  const plan = wall?.sections && ballardBays(wall.sections, width)
+  if (plan) units = plan.length
   let ox = x,
     oz = z,
     ground = 0
@@ -182,6 +189,7 @@ export function storefronts(
     back: number,
     front: number,
     tint: Tint,
+    brick?: Tint,
   ) {
     const i = g.positions.length / 3
     for (const d of [back, front]) {
@@ -191,11 +199,44 @@ export function storefronts(
       vertex(r, hi, d, tint, ao, 2016, 1000)
       vertex(l, hi, d, tint, ao, 2016, 1000)
     }
-    faces.push(i + 4, i + 5, i + 6, i + 4, i + 6, i + 7)
+    if (brick) {
+      // A separate hard edge lets these faces sample the same photographed
+      // brick and mortar normal as the wall above. Stay on a solid jamb
+      // between aperture masks in the existing six-bay facade material.
+      const j = i + 8
+      const u = 16 / 6 - (r - l) / 2
+      for (const v of [lo, hi]) {
+        for (const h of [l, r]) {
+          const ao = v === hi ? 0.91 : 0.57
+          g.positions.push(ox + ux * h - uz * front, ground + v, oz + uz * h + ux * front)
+          g.colors.push(ao * brick[0], ao * brick[1], ao * brick[2])
+          g.uv.push(u + h - l, 4 + v)
+        }
+      }
+      g.faces[3].push(j, j + 1, j + 3, j, j + 3, j + 2)
+    } else faces.push(i + 4, i + 5, i + 6, i + 4, i + 6, i + 7)
     faces.push(i, i + 1, i + 5, i, i + 5, i + 4)
     faces.push(i + 3, i + 7, i + 6, i + 3, i + 6, i + 2)
     faces.push(i, i + 4, i + 7, i, i + 7, i + 3)
     faces.push(i + 1, i + 2, i + 6, i + 1, i + 6, i + 5)
+  }
+  // A rolled sill or drip edge only exposes the nose and the upper face.
+  // Share the two corners that run along its highlighted arris.
+  function lip(
+    l: number,
+    r: number,
+    y: number,
+    h: number,
+    back: number,
+    front: number,
+    tint: Tint,
+  ) {
+    const i = g.positions.length / 3
+    for (const u of [l, r]) vertex(u, y - h, front, tint, 0.44, 2016, 1000)
+    for (const u of [l, r]) vertex(u, y, front, tint, 1, 2016, 1000)
+    for (const u of [l, r]) vertex(u, y, back, tint, 0.6, 2016, 1000)
+    faces.push(i, i + 1, i + 3, i, i + 3, i + 2)
+    faces.push(i + 2, i + 3, i + 5, i + 2, i + 5, i + 4)
   }
   const first = faces.length
   let sign = Math.floor(rand() * 14)
@@ -203,7 +244,10 @@ export function storefronts(
   for (let unit = 0; unit < units; unit++) {
     // Step long terraces with the terrain instead of sinking the doors at
     // one end or letting them float on a steep cross street.
-    const dx = (unit + 0.5) * span - width / 2
+    const lot = plan?.[unit]
+    const skin = lot?.wall ?? wall
+    const span = lot?.width ?? width / units
+    const dx = lot?.center ?? (unit + 0.5) * span - width / 2
     ox = x + ux * dx
     oz = z + uz * dx
     ground = grade(dx) + 0.09
@@ -217,17 +261,32 @@ export function storefronts(
     }
     if (headroom < 3.24) continue
     if (covered && unit === center) sign = arcade ? 15 : 14
-    const bay = span / 2 - 0.13
-    const top = Math.min(headroom - 0.21, covered ? 3.51 : 3.48 + rand() * 0.44)
+    const pyle = lot?.property === 'pyle'
+    const vik = lot?.property === 'vik'
+    const hopkins = lot?.property === 'hopkins'
+    const masonry = skin?.style === 3
+    const bay = span / 2 - (lot ? 0.014 : 0.065)
+    const top = Math.min(
+      headroom - 0.21,
+      covered ? 3.51 : vik ? 3.92 : hopkins ? 3.66 : 3.48 + rand() * 0.44,
+    )
     const ceiling = Math.min(top - 0.64, 2.95)
-    const metal = rand() < 0.26 ? bronze : rand() < 0.5 ? steel : iron
+    const metal = vik
+      ? copper
+      : hopkins
+        ? steel
+        : rand() < 0.26
+          ? bronze
+          : rand() < 0.5
+            ? steel
+            : iron
     const stockroom = displays[sign]
     const display = stockroom === lobby ? 7 : stockroom[Math.floor(rand() * 2)]
-    const door = arcade ? 1.21 : 1
-    const doorDepth = arcade ? 0.41 : covered ? 0.29 : 0.2
-    const depth = arcade ? 0.53 : covered ? 0.42 : 0.37
+    const door = arcade ? 1.21 : masonry || vik ? 0.91 : 1
+    const doorDepth = arcade ? 0.41 : covered ? 0.29 : pyle ? 0.065 : masonry ? 0.135 : 0.2
+    const depth = arcade ? 0.53 : covered ? 0.42 : pyle ? 0.6 : masonry ? 0.425 : 0.37
     const ledge = depth + 0.1
-    const awning = !covered && clearance >= 1.7 && top > 3.32 && rand() < 0.68
+    const awning = !covered && !pyle && clearance >= 1.7 && top > 3.32 && (vik || rand() < 0.68)
     const curb = grade(dx - bay),
       far = grade(dx + bay)
     const bottom = Math.min(-0.42, Math.min(curb, far) - ground - 0.18)
@@ -243,30 +302,128 @@ export function storefronts(
       !reserve(faces, ox, oz, ux, uz, bay)
     )
       continue
-    const sloping = awning && rand() < 0.57
+    if (lot?.entry) {
+      // Secondary access to the stairs or the side passage. These are
+      // independent thresholds, with no sign board, display or canvas.
+      const apartment = lot.entry === 'apartment'
+      const opening = apartment ? 0.72 : 0.56
+      const lintel = apartment ? 2.82 : 2.66
+      const stone = apartment ? limestone : granite
+      sheet(glassTile(7, true), -opening, opening, 0, lintel, doorDepth, steel, 0.46)
+      frame(-opening, opening, bottom, 0.047, 0.01, ledge + 0.065, stone)
+      frame(-bay, bay, lintel, top, 0.015, ledge, stone)
+      for (const side of [-1, 1]) {
+        const l = side < 0 ? -bay : opening
+        const r = side < 0 ? -opening : bay
+        frame(l, r, bottom, lintel, 0.015, ledge, stone)
+        if (apartment) {
+          // Alternating blocks flank the Vik stair door.
+          for (let row = 0; row < 8; row++) {
+            const y = row * 0.35
+            const outer = side * (bay + (row % 2 ? 0.084 : 0.018))
+            frame(
+              Math.min(l, outer),
+              Math.max(r, outer),
+              y,
+              y + 0.334,
+              ledge - 0.018,
+              ledge + 0.064,
+              limestone,
+            )
+          }
+        }
+      }
+      lip(-bay, bay, lintel + 0.082, 0.128, ledge - 0.02, ledge + 0.13, limestone)
+      if (apartment) {
+        frame(-0.17, 0.17, lintel - 0.076, top - 0.21, ledge, ledge + 0.17, sandstone)
+      } else {
+        for (let j = -2; j <= 2; j++)
+          sheet(trim, j * 0.18 - 0.013, j * 0.18 + 0.013, 2.15, lintel, doorDepth + 0.035, iron)
+      }
+      continue
+    }
+    const sloping = awning && !vik && rand() < 0.57
     const cloth = fabrics[sign % fabrics.length]
-    const fascia = sign >= 14 ? iron : cloth
+    const fascia = sign >= 14 || vik ? iron : pyle || hopkins ? bronze : cloth
+    const sillStone = hopkins ? sandstone : masonry || vik ? limestone : granite
+    const pier = covered ? 0.12 : masonry ? 0.375 : skin?.style === 2 ? 0.31 : 0.186
+    const brick = masonry ? skin?.tint : undefined
+    const pierColor: Tint = brick
+      ? [brick[0] * 0.18, brick[1] * 0.105, brick[2] * 0.086]
+      : vik || skin?.style === 2
+        ? limestone
+        : metal
+    // At level sites, break up the run of perfectly symmetrical shop
+    // fronts. Moving a doorway uphill would bury the entrance threshold.
+    const shift =
+      !covered && !lot && span > 9 && Math.abs(curb - far) < 0.16
+        ? ((sign % 3) - 1) * Math.min(1.93, (span - 7) * 0.4)
+        : 0
+    const left = shift - door
+    const right = shift + door
     // Recessed pair of doors with visible side reveals, a threshold and
     // physically separate, brushed metal pulls clear of the frame.
-    sheet(glassTile(display, true), -door, door, 0.035, ceiling, doorDepth, white, 0.55)
-    frame(-door, door, bottom, 0.048, 0.02, ledge + 0.08, steel)
+    sheet(glassTile(display, true), left, right, 0.035, ceiling, doorDepth, white, 0.55)
+    frame(left, right, bottom, 0.048, 0.02, ledge + 0.08, sillStone)
+    if (pyle) {
+      // Inset tile borders on the deep vestibule landing.
+      for (const d of [0.19, 0.61])
+        sheet(trim, left, right, 0.053, 0.053, d + 0.052, iron, 1, d + 0.052, d)
+    }
+    const transom = ceiling - 0.47
+    lip(left, right, transom, 0.074, doorDepth, doorDepth + 0.083, metal)
     for (const side of [-1, 1]) {
-      const joint = side * (door + 0.046)
+      const joint = shift + side * (door + 0.046)
       frame(joint - 0.052, joint + 0.052, -0.07, ceiling, doorDepth - 0.012, ledge, metal)
-      const end = side * (bay - 0.057)
-      frame(end - 0.056, end + 0.056, bottom, top, 0.01, ledge, metal)
-      if (covered || awning) {
-        const pull = side * door * 0.156
+      const outer = side < 0 ? -bay : bay - pier
+      frame(outer, outer + pier, bottom, top, 0.01, ledge + 0.031, pierColor, brick)
+      if (masonry || vik) {
+        frame(
+          outer - 0.012,
+          outer + pier + 0.012,
+          bottom,
+          0.43,
+          ledge - 0.018,
+          ledge + 0.071,
+          sillStone,
+        )
+        lip(
+          outer - 0.012,
+          outer + pier + 0.012,
+          ceiling + 0.064,
+          0.128,
+          ledge,
+          ledge + 0.095,
+          sillStone,
+        )
+      }
+      if (covered || awning || masonry) {
+        const pull = shift + side * door * 0.156
         frame(pull - 0.016, pull + 0.016, 0.98, 1.46, doorDepth - 0.005, doorDepth + 0.075, steel)
       }
       // Subdivide glazing independently of the door. Avoid stretching one
       // display across a whole block or repeating every shop identically.
-      const l = side < 0 ? -bay + 0.101 : door + 0.084
-      const r = side < 0 ? -door - 0.084 : bay - 0.101
-      const n = Math.max(1, Math.round((r - l) / 1.95))
+      const l = side < 0 ? -bay + pier : right + 0.084
+      const r = side < 0 ? left - 0.084 : bay - pier
+      const n = Math.max(1, Math.round((r - l) / (masonry ? 1.74 : 2.03)))
       const step = (r - l) / n
-      const sill = Math.max(0.32, (side < 0 ? curb : far) - ground + 0.14)
-      frame(l, r, bottom, sill, 0.01, depth + 0.053, iron)
+      const sill = Math.max(
+        vik ? 0.56 : pyle ? 0.265 : masonry ? 0.43 : 0.29,
+        (side < 0 ? curb : far) - ground + 0.14,
+      )
+      frame(l, r, bottom, sill, 0.01, depth + 0.031, vik ? bronze : sillStone)
+      lip(l, r, sill + 0.043, 0.09, depth, ledge + 0.018, masonry ? limestone : metal)
+      // Match the transom in the shop glass swatch. Leave the inside of
+      // a pane clear for the view-dependent interior sample.
+      const barY = ceiling - (ceiling - sill) * 0.132
+      lip(l, r, barY + 0.019, 0.067, depth, depth + 0.056, metal)
+      if (masonry || vik) {
+        const divisions = Math.round((r - l) / (lot ? 0.44 : 0.61))
+        for (let b = 1; b < divisions; b++) {
+          const u = l + ((r - l) * b) / divisions
+          sheet(trim, u - 0.014, u + 0.014, barY, ceiling, depth + 0.022, metal)
+        }
+      }
       for (let k = 0; k < n; k++) {
         const u = l + k * step
         sheet(
@@ -279,23 +436,37 @@ export function storefronts(
           white,
           awning ? 0.44 : 0.73,
         )
-        if (k) sheet(trim, u - 0.036, u + 0.036, sill, ceiling, depth + 0.043, metal, 0.68)
+        if (k) frame(u - 0.032, u + 0.032, sill, ceiling, depth - 0.008, depth + 0.078, metal)
+        // Framed enamel kick panels terminate at the same uprights as
+        // the windows. Leave the historic concrete and sandstone exposed.
+        if (masonry && !lot && sign % 3 !== 0)
+          sheet(trim, u + 0.046, u + step - 0.046, 0.047, sill - 0.085, depth + 0.04, cloth, 0.58)
       }
     }
-    frame(-bay, bay, ceiling, top, 0.01, ledge - 0.015, fascia)
-    const half = Math.min(bay - 0.14, (top - ceiling - 0.09) * 3)
+    frame(-bay + pier, bay - pier, ceiling, top, 0.01, ledge - 0.015, fascia)
+    lip(-bay, bay, top, 0.093, ledge - 0.018, ledge + 0.142, masonry || vik ? limestone : metal)
+    const half = Math.min(bay - pier - 0.036, (top - ceiling - 0.09) * 3)
     sheet(legend(sign), -half, half, ceiling + 0.04, top - 0.05, ledge)
     if (awning && ceiling - rise > 2.46) {
-      const front = Math.min(clearance - 0.17, 1.35 + rand() * 0.67)
+      const front = Math.min(clearance - 0.17, vik ? 1.95 : 1.35 + rand() * 0.67)
       const h = ceiling - (sloping ? 0.31 : 0.015)
-      const w = sloping ? bay - 0.15 : Math.min(bay, 1.9 + rand() * 1.6)
+      const w = sloping || vik ? bay - 0.15 : Math.min(bay - Math.abs(shift), 1.9 + rand() * 1.6)
       if (sloping) {
         const fabric = rand() < 0.42 ? stripes : linen
         sheet(fabric, -w, w, h, ceiling, front, cloth, 1, front, depth)
         sheet(fabric, w, -w, h, ceiling, front, cloth, 0.36, front, depth)
         sheet(fabric, -w, w, h - 0.14, h, front, cloth)
       } else {
-        frame(-w, w, h - 0.135, h, depth, front, metal)
+        frame(shift - w, shift + w, h - 0.135, h, depth, front, vik ? iron : metal)
+        if (vik) lip(-w, w, h, 0.069, front - 0.028, front + 0.046, copper)
+        // Tie rods run from the canopy edge back to the header. Give
+        // them an underside visible from directly below the marquee.
+        for (const side of [-1, 1]) {
+          const u = shift + side * (w - 0.21)
+          const foot = front - 0.09
+          for (const edge of [-0.018, 0.018])
+            sheet(trim, u - edge, u + edge, h, top - 0.125, foot, iron, 1, foot, ledge - 0.018)
+        }
       }
     } else if (!covered && bay > 3.5 && clearance > 1.64 && top - rise > 2.94) {
       const u = 0.7 - bay
