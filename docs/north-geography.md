@@ -13,6 +13,10 @@ The game adds the northern outlines after the 6,540 downtown records or a locall
 
 For unknown heights the exporter compares interior class 1 returns to the median of 12 nearby class 2 ground returns. It takes the 68th percentile of plausible heights, rejecting sparse or dispersed samples. Trees, stepped roofs, slopes and construction after 2021 can skew the estimate. The remaining 3,307 records use zero for unknown height and receive a seeded height at runtime. The model infers wall materials, floor layouts, roof hardware and commercial entrances, with extra brickwork and storefronts along Ballard Avenue, Market Street and 15th Avenue West. The files contain no measured facade, tenancy or lane information.
 
+## Through traffic
+
+One fleet follows 7.54 km of SDOT centerlines from Elliott Avenue West through Interbay, over the Ballard Bridge and along 15th Avenue NW. The four through lanes share a continuous distance coordinate across the raised deck. Cars take the higher of terrain and deck at each tire contact near the abutments. The renderer instantiates cars within 640 m of the camera. Speeds and spacing are illustrative. Trips repeat at the route ends, with no turn decisions, cross traffic or vehicle collisions on this route.
+
 ## Reproduce the export
 
 From the repository root, run in a separate cache directory. The checked version used Python 3.11. The script downloads the pinned archives and the USGS tiles once and reuses them.

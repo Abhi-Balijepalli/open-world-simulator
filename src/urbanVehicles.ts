@@ -756,11 +756,11 @@ const track = 0.844,
 
 // Fit the chassis to the two axles. The four samples include the rendered
 // asphalt, concrete ramps and parking aprons as well as underlying grade.
-export function vehiclePose(matrix: T.Matrix4, p: Frame, sign: number) {
+export function vehiclePose(matrix: T.Matrix4, p: Frame, sign: number, surface = pavementHeight) {
   const dx = p.dx * sign,
     dz = p.dz * sign
   const at = (side: number, z: number) =>
-    pavementHeight(p.x - dx * z - dz * side * tread, p.z - dz * z + dx * side * tread)
+    surface(p.x - dx * z - dz * side * tread, p.z - dz * z + dx * side * tread)
   const fl = at(-1, focal),
     fr = at(1, focal),
     bl = at(-1, rear),
@@ -826,6 +826,7 @@ export function mountWheels(
   steer = 0,
   spray?: Spray,
   check?: (m: T.Matrix4, spin: number) => void,
+  surface = pavementHeight,
 ) {
   const m = chassis.elements
   for (const s of [-1, 1])
@@ -838,7 +839,7 @@ export function mountWheels(
       const a = wheelPose.elements
       const x = a[12] - a[0] * offset - m[4] * axle
       const pz = a[14] - a[2] * offset - m[6] * axle
-      const y = pavementHeight(x, pz)
+      const y = surface(x, pz)
       a[13] = y + a[1] * offset + m[5] * axle
       if (still) fleet.park(wheelPose)
       else fleet.move(wheelPose)

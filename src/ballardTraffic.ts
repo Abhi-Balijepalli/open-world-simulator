@@ -1,5 +1,6 @@
 import * as T from 'three'
-import { automobile, rollingWheel } from './urbanVehicles'
+import { automobile, rollingWheel, vehiclePose, mountWheels } from './urbanVehicles'
+import { northRoute } from './northTraffic.ts'
 import { random } from './world.ts'
 
 let update: ((time: number, eye: T.Vector3) => void) | undefined
@@ -50,19 +51,22 @@ export function ballardTraffic(
     automobile(c, i % 2 === 0, false),
   )
   const tires = rollingWheel()
+  const route = northRoute(frame, from, to, height)
+  const { length, surface } = route
   const lanes = [-4.8, -1.6, 1.6, 4.8].flatMap((x) => {
-    const n = Math.abs(x) > 2 ? 13 : 10
-    const speed = Math.sign(x) * (n === 13 ? -10.7 : -13.3)
+    const outside = Math.abs(x) > 2
+    const n = Math.round(length / (outside ? 80 : 103))
+    const speed = Math.sign(x) * (outside ? 10.7 : 13.3)
     return Array.from({ length: n }, (_, i) => ({
       x,
       speed,
-      offset: ((i + 0.72 * rand()) * (to - from)) / n,
+      offset: ((i + 0.72 * rand()) * length) / n,
       body: cars[Math.floor(rand() * cars.length)],
     }))
   })
   const fleet = [...cars, tires]
   const start = scene.children.length
-  for (const body of cars) body.mount(scene, lanes.length)
+  for (const body of cars) body.mount(scene, lanes.filter((car) => car.body === body).length)
   tires.mount(scene, lanes.length * 4)
   const shades = contactShadows(lanes.length)
   scene.add(shades)
@@ -72,45 +76,30 @@ export function ballardTraffic(
     mesh.visible = false
   }
   const camera = new T.Camera()
-  const inverse = frame.clone().invert()
-  const pose = new T.Matrix4(),
-    wheel = new T.Matrix4(),
-    angle = new T.Euler(0, 0, 0, 'YXZ')
+  const pose = new T.Matrix4()
+  const point = { x: 0, z: 0, dx: 0, dz: 0 }
+  const range = 640
   let visible = false
   update = (time, eye) => {
-    camera.position.copy(eye).applyMatrix4(inverse)
-    const { x, y, z } = camera.position
-    const near = x * x + y * y + Math.max(0, from - z, z - to) ** 2 < 1000 ** 2
+    const near = route.near(eye, range)
     if (near !== visible) {
       visible = near
-      for (const mesh of meshes) mesh.visible = visible
+      for (const mesh of meshes) mesh.visible = near
     }
-    if (!visible) return
+    if (!near) return
     camera.position.copy(eye)
     for (const group of fleet) group.refresh(camera, 2, true)
-    const length = to - from
     shades.count = 0
     for (const car of lanes) {
       const d = time * car.speed
-      const s = from + ((((d + car.offset) % length) + length) % length)
-      const sign = Math.sign(car.x)
-      const pitch = Math.atan((height(s - 1.4) - height(s + 1.4)) / 2.8)
-      pose.makeRotationX(pitch).setPosition(car.x, height(s), s)
-      if (sign < 0) pose.multiply(wheel.makeRotationY(Math.PI))
-      pose.premultiply(frame)
+      const s = (((d + car.offset) % length) + length) % length
+      route.lane(s, car.x, point)
+      if ((point.x - eye.x) ** 2 + (point.z - eye.z) ** 2 + eye.y ** 2 > range ** 2) continue
+      vehiclePose(pose, point, Math.sign(car.x), surface)
       car.body.move(pose)
-      wheel.copy(pose).elements[13] += 0.028
-      shades.setMatrixAt(shades.count++, wheel)
-      for (const side of [-1, 1])
-        for (const axle of [-1.397, 1.351]) {
-          wheel
-            .makeRotationFromEuler(
-              angle.set((-side * Math.abs(d)) / 0.339, side < 0 ? Math.PI : 0, 0),
-            )
-            .setPosition(side * 0.844, 0.339, axle)
-            .premultiply(pose)
-          tires.move(wheel)
-        }
+      mountWheels(tires, pose, -Math.abs(d) / 0.339, false, 0, undefined, undefined, surface)
+      pose.elements[13] += 0.028
+      shades.setMatrixAt(shades.count++, pose)
     }
     shades.instanceMatrix.needsUpdate = true
   }
