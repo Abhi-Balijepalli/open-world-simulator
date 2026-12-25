@@ -1,3 +1,4 @@
+import { pavementBounce } from './nativeFrontageLight'
 import { contactShadow } from './nativePilot'
 import type * as T from 'three'
 import { MeshStandardNodeMaterial } from 'three/webgpu'
@@ -228,7 +229,8 @@ export function nativePavement(mat: T.MeshStandardMaterial) {
         .r.mul(depth.smoothstep(...fixtureFade).oneMinus())
         .oneMinus()
     : float(1)
-  material.colorNode = tint.mul(contact)
+  const fronts = pavementBounce(mat.userData.fronts)
+  material.colorNode = tint.mul(contact).mul(fronts.visibility)
   material.roughnessNode = response.x
   material.metalnessNode = response.y
   if (mat.normalMap) {
@@ -264,7 +266,8 @@ export function nativePavement(mat: T.MeshStandardMaterial) {
       return intensity.mul(depth.smoothstep(85, 135).oneMinus())
     })()
     const headlights = vec3(0.93, 0.946, 1).mul(beams).mul(tint.mul(1.37).add(0.103))
-    material.emissiveNode = glow.add(headlights).mul(contact)
+    const displays = fronts.light.mul(tint.mul(1.12).add(0.038))
+    material.emissiveNode = glow.add(headlights).add(displays).mul(contact)
   }
   material.userData = mat.userData
   material.outputNode = contactShadow()

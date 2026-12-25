@@ -573,6 +573,69 @@
         1440,
         900
       ]
+    },
+    {
+      "file": "assets/architecture/red_brick_03_diff_1k.jpg",
+      "name": "Red Brick 03 albedo",
+      "category": "Material",
+      "source": "Poly Haven",
+      "creator": "Rob Tuytel",
+      "license": "CC0-1.0",
+      "originalUrl": "https://polyhaven.com/a/red_brick_03",
+      "requiredAttribution": "None",
+      "fileSizeBytes": 694500,
+      "sha256": "9c58254c099b2d211478f50a427fcdde622af24249ff2e94da41fb836f8c857f",
+      "polygonCount": null,
+      "textureResolution": [
+        1024,
+        1024
+      ],
+      "collision": "None",
+      "lod": "Mipmaps",
+      "status": "Bundled",
+      "providerMD5": "d157c6d6dd774762b4269927a87fe9b5"
+    },
+    {
+      "file": "assets/architecture/red_brick_03_nor_gl_1k.jpg",
+      "name": "Red Brick 03 normal",
+      "category": "Material",
+      "source": "Poly Haven",
+      "creator": "Rob Tuytel",
+      "license": "CC0-1.0",
+      "originalUrl": "https://polyhaven.com/a/red_brick_03",
+      "requiredAttribution": "None",
+      "fileSizeBytes": 955430,
+      "sha256": "9bfd45e24720d851017c1e1678b70219c72239b2ac6b25e11d57d458bdab8503",
+      "polygonCount": null,
+      "textureResolution": [
+        1024,
+        1024
+      ],
+      "collision": "None",
+      "lod": "Mipmaps",
+      "status": "Bundled",
+      "providerMD5": "e89ce432d9160edb7c902f901756865f"
+    },
+    {
+      "file": "assets/architecture/red_brick_03_arm_1k.jpg",
+      "name": "Red Brick 03 occlusion and roughness",
+      "category": "Material",
+      "source": "Poly Haven",
+      "creator": "Rob Tuytel",
+      "license": "CC0-1.0",
+      "originalUrl": "https://polyhaven.com/a/red_brick_03",
+      "requiredAttribution": "None",
+      "fileSizeBytes": 162734,
+      "sha256": "31d8d33a9c44af49cd082eae8f49016aaca6d55f2fd80be2183e2ba9185bd8cf",
+      "polygonCount": null,
+      "textureResolution": [
+        1024,
+        1024
+      ],
+      "collision": "None",
+      "lod": "Mipmaps",
+      "status": "Bundled",
+      "providerMD5": "1b5472dd06888c7cf7db63e692e03978"
     }
   ]
 }

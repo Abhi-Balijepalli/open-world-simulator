@@ -1,20 +1,41 @@
+import { bayCounts, floorPitch } from './wallLayout'
 import { skyUniforms } from './climate'
 import * as T from 'three'
+import { concreteTexture } from './streetTextures'
 import { random } from './world.ts'
+
+function brickSurface() {
+  function load(url: string) {
+    const map = new T.TextureLoader().load(url)
+    map.wrapS = map.wrapT = T.RepeatWrapping
+    map.anisotropy = 8
+    return map
+  }
+  const color = load(
+    new URL('../assets/architecture/red_brick_03_diff_1k.jpg', import.meta.url).href,
+  )
+  color.colorSpace = T.SRGBColorSpace
+  const normal = load(
+    new URL('../assets/architecture/red_brick_03_nor_gl_1k.jpg', import.meta.url).href,
+  )
+  const finish = load(
+    new URL('../assets/architecture/red_brick_03_arm_1k.jpg', import.meta.url).href,
+  )
+  return { color, normal, finish }
+}
 
 // Both the procedural painters and the building UVs work in meters.
 // Cache these materials at the batch level, so the cost is per style.
 function tile(width: number, seed: number) {
   const canvas = document.createElement('canvas')
-  canvas.width = canvas.height = 768
+  canvas.width = canvas.height = width === 16 ? 1536 : 768
   const c = canvas.getContext('2d')!
   const glazing = document.createElement('canvas')
-  glazing.width = glazing.height = 512
+  glazing.width = glazing.height = width === 16 ? 1024 : 1
   const mask = glazing.getContext('2d')!
-  mask.scale(512 / width, 512 / width)
-  mask.fillStyle = 'black'
+  mask.scale(glazing.width / width, glazing.height / width)
+  mask.fillStyle = '#0f0'
   mask.fillRect(0, 0, width, width)
-  mask.fillStyle = 'white'
   const rand = random(seed)
   const scale = canvas.width / width
   c.scale(scale, scale)
@@ -38,13 +59,21 @@ function tile(width: number, seed: number) {
     const glass = new T.CanvasTexture(glazing)
     glass.wrapS = glass.wrapT = T.RepeatWrapping
     glass.anisotropy = 4
-    mat.userData.facade = { style, width, glass }
+    const brick = style === 3 ? brickSurface() : undefined
+    const mineral = brick?.color ?? concreteTexture()
+    if (brick) {
+      mat.normalMap = brick.normal
+      mat.normalScale.setScalar(0.74)
+    }
+    mat.userData.facade = { style, width, glass, mineral, brick }
     // A shared mask keeps tint, specularity and the recessed rooms on
     // the glass, leaving concrete and brick reveals diffuse.
     mat.customProgramCacheKey = () => String(style)
     mat.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, {
         glassMask: { value: glass },
+        mineralMap: { value: mineral },
+        ...(brick ? { brickFinish: { value: brick.finish } } : {}),
         nightLight: skyUniforms.darkness,
         detailTier: skyUniforms.highDetail,
       })
@@ -56,7 +85,8 @@ function tile(width: number, seed: number) {
         )
       shader.fragmentShader =
         `
-        uniform sampler2D glassMask;
+        uniform sampler2D glassMask, mineralMap;
+        ${brick ? 'uniform sampler2D brickFinish;' : ''}
         uniform float nightLight,detailTier;
         flat in vec3 lotTone;
         float roomRandom(vec2 p){
@@ -67,12 +97,34 @@ function tile(width: number, seed: number) {
       ` +
         shader.fragmentShader
           .replace(
+            '#include <map_fragment>',
+            `vec2 wallUV=vec2(vMapUv.x,max(.002,vMapUv.y));
+            diffuseColor*=texture2D(map,wallUV);`,
+          )
+          .replace(
             '#include <roughnessmap_fragment>',
             `
         #include <roughnessmap_fragment>
-        float glazing=texture2D(glassMask,vMapUv).r;
-        vec2 cell=floor(vMapUv*vec2(${[10, 4, 8, 6][style]}.0,${style === 1 ? 5 : 4}.0));
-        vec2 paneUV=fract(vMapUv*vec2(${[10, 4, 8, 6][style]}.0,${style === 1 ? 5 : 4}.0));
+        vec2 coverage=texture2D(glassMask,wallUV).rg;
+        float glazing=coverage.r;
+        float wall=coverage.g;
+        vec2 metres=vMapUv*${width}.;
+        ${
+          brick
+            ? `
+          vec2 finish=texture2D(brickFinish,metres).rg;
+          vec3 cladding=texture2D(mineralMap,metres).rgb * (1.04 + .52*finish.r);
+          diffuseColor.rgb*=mix(vec3(1.),cladding,wall);
+          roughnessFactor=mix(.69,finish.g,wall);
+        `
+            : `
+          vec3 grain=texture2D(mineralMap,metres*.38).rgb;
+          diffuseColor.rgb*=mix(vec3(1.),min(vec3(1.26),.68+grain*1.34),wall);
+          roughnessFactor=mix(.58,.86,wall);
+        `
+        }
+        vec2 cell=floor(vMapUv*vec2(${bayCounts[style]}.0,${width / floorPitch(style)}.0));
+        vec2 paneUV=fract(vMapUv*vec2(${bayCounts[style]}.0,${width / floorPitch(style)}.0));
         // Several adjacent panes often share an office or apartment. Group
         // their illumination while retaining individual blinds and curtains.
         vec2 lot=floor(lotTone.rg*86.);
@@ -83,10 +135,10 @@ function tile(width: number, seed: number) {
         float aa=smoothstep(34.,200.,length(vViewPosition));
         float farView=smoothstep(280.,1850.,length(vViewPosition));
         float shop=step(-.1,cell.y)*(1.-step(.5,cell.y));
-        float activeRoom=smoothstep(.715,.754,group*.53+occ*.32+floorLight*.15+shop*.181);
+        float activeRoom=smoothstep(.662,.731,group*.53+occ*.32+floorLight*.15+shop*.223);
         float lit=glazing*nightLight*mix(activeRoom,.018+.037*floorLight,farView*.46);
         float blind=smoothstep(.16,.22,paneUV.y+bright*.53);
-        vec3 windowTint=mix(vec3(1.,.63,.28),vec3(.59,.75,1.),smoothstep(.71,.92,roomRandom(lot+floor(cell*vec2(.4,1.))+123.4)));
+        vec3 windowTint=mix(vec3(1.,.585,.264),vec3(.69,.82,1.),smoothstep(.71,.92,roomRandom(lot+floor(cell*vec2(.4,1.))+123.4)));
         float interior=.55;
         if(aa<1. && detailTier>.5 && glazing>.015){
           // Trace from the aperture into a box in the local frame of each
@@ -95,7 +147,7 @@ function tile(width: number, seed: number) {
           vec3 face=inverseTransformDirection(normalize(vNormal),viewMatrix);
           vec3 along=vec3(face.z,0.,-face.x);
           vec3 ray=vec3(dot(direction,along),direction.y,max(.04,-dot(direction,face)));
-          ray/=vec3(${[1.6, 4, 2, 2.67][style]},${style === 1 ? '3.2' : '4.0'},3.6+bright*2.);
+          ray/=vec3(${(width / bayCounts[style]).toFixed(5)},${floorPitch(style).toFixed(1)},3.6+bright*2.);
           vec3 room=vec3(paneUV,0.);
           vec3 travel=(step(vec3(0.),ray)-room)/(ray+vec3(.000001));
           float depth=min(travel.x,min(travel.y,travel.z));
@@ -120,13 +172,17 @@ function tile(width: number, seed: number) {
           interior=mix(surface,.55,aa);
           diffuseColor.rgb*=mix(1.,.24+surface*.68,glazing*(1.-aa));
         }
-        float emitter=(.54+bright*.66)*interior*mix(.59,1.,blind);
+        float emitter=(.71+bright*.76+shop*.31)*interior*mix(.59,1.,blind);
         totalEmissiveRadiance+=windowTint*emitter*lit;
         diffuseColor.rgb*=mix(1.,.80+.3*bright,glazing);
         if(detailTier>.5){
-          roughnessFactor=mix(.89,.12+.09*bright+.15*aa,glazing);
+          roughnessFactor=mix(roughnessFactor,.115+.063*bright+.12*aa,glazing);
         }
       `,
+          )
+          .replace(
+            '#include <normal_fragment_maps>',
+            '#include <normal_fragment_maps>\nnormal=normalize(mix(nonPerturbedNormal,normal,wall));',
           )
           .replace(
             '#include <metalnessmap_fragment>',
@@ -141,103 +197,147 @@ function tile(width: number, seed: number) {
   return { fill, ramp, c, rand, finish, mask }
 }
 
-// 0 curtain wall, 1 apartments, 2 office, 3 brick masonry.
+// One mask holds the glazing (red) and exposed wall (green). Black is
+// joinery. Keeping the two masks independent avoids glowing frames and
+// projecting mortar relief onto a metal lintel.
 export function facade(style: number): T.MeshStandardMaterial {
   const { fill, ramp, rand, finish, mask } = tile(16, 913 + style * 41)
   const glass = style === 0,
     housing = style === 1,
     office = style === 2
-  const floors = housing ? 5 : 4
-  const bays = glass ? 10 : office ? 8 : housing ? 4 : 6
+  const floors = 16 / floorPitch(style),
+    bays = bayCounts[style]
   const floor = 16 / floors,
     span = 16 / bays
-  fill(glass ? '#435b66' : office ? '#bdb7ac' : housing ? '#d8cbb8' : '#be9681', 0, 0, 16, 16)
-  if (style === 3) {
-    const brick = ['#975647', '#a06450', '#995e49', '#894d41', '#aa6f5a']
-    for (let row = 0; row < 192; row++) {
-      for (let col = -1; col < 64; col++) {
-        fill(
-          brick[Math.floor(rand() * brick.length)],
-          col * 0.25 + (row % 2) * 0.125,
-          row / 12,
-          0.237,
-          0.072,
-        )
-      }
+  const block = (x: number, y: number, w: number, h: number) => {
+    mask.fillStyle = '#000'
+    mask.fillRect(x, y, w, h)
+  }
+  function metal(x: number, y: number, w: number, h: number, light = false) {
+    block(x, y, w, h)
+    fill(light ? '#a9a69f' : '#242a2e', x, y, w, h)
+    fill(light ? '#efe9de' : '#899091', x, y, w > h ? w : 0.016, w > h ? 0.017 : h)
+    fill(
+      '#0b0e1470',
+      x + (w > h ? 0 : w - 0.017),
+      y + (w > h ? h - 0.016 : 0),
+      w > h ? w : 0.017,
+      w > h ? 0.016 : h,
+    )
+  }
+  function opening(x: number, y: number, w: number, h: number) {
+    const reveal = glass ? 0.04 : office ? 0.082 : 0.124
+    const border = glass ? 0.027 : 0.056
+    block(x - reveal, y - reveal, w + 2 * reveal, h + 2 * reveal)
+    fill('#232429', x - reveal, y - reveal, w + 2 * reveal, h + 2 * reveal)
+    fill('#736f66', x - reveal, y - reveal, w + 2 * reveal, 0.019)
+    fill('#12161a', x - reveal, y - reveal + 0.024, w + 2 * reveal, reveal)
+    fill('#77726a', x - reveal, y, reveal * 0.43, h)
+    fill('#c6bfb4', x - reveal, y + 0.013, 0.014, h)
+    fill(
+      ramp(y + h, reveal, '#272a2b', '#90877a', '#4b4843'),
+      x - reveal,
+      y + h,
+      w + 2 * reveal,
+      reveal,
+    )
+    mask.fillStyle = '#f00'
+    mask.fillRect(x + border * 0.4, y + border * 0.4, w - border * 0.8, h - border * 0.8)
+    fill(
+      ramp(
+        y,
+        h,
+        ...(glass ? ['#27393f', '#374953', '#263438'] : ['#292c2c', '#455056', '#212730']),
+      ),
+      x,
+      y,
+      w,
+      h,
+    )
+    fill(ramp(y, 0.22, '#0209149e', '#02091800'), x, y, w, 0.22)
+    if (rand() < 0.23) {
+      const extent = 0.12 + h * rand() * 0.62
+      fill('#b2aba091', x, y, w, extent)
+      for (let q = 0.02; q < extent; q += 0.055) fill('#28262344', x, y + q, w, 0.013)
+      metal(x, y + extent, w, 0.024, true)
+    }
+    if (housing || style === 3) {
+      const side = rand() > 0.5 ? x : x + w - 0.19
+      for (let i = 0; i < 7; i++)
+        fill(i % 2 ? '#ddd5bb3c' : '#dedfd264', side + i * 0.025, y, 0.024, h)
+    }
+    // A fixed shadow in the recess, with a thin sky-catching sill.
+    fill('#11182065', x + w - 0.042, y, 0.042, h)
+    fill('#f4f8ff50', x - 0.023, y, 0.018, h)
+    fill('#11213228', x, y + h - 0.05, w, 0.05)
+  }
+  function sill(x: number, y: number, w: number, h: number) {
+    fill(ramp(y + h, 0.27, '#181004bb', '#08101a00'), x, y + h, w, 0.27)
+    block(x, y, w, h)
+    fill(ramp(y, h, '#e2dcd0', '#b6aa98', '#817861'), x, y, w, h)
+    fill('#fff8e4bf', x, y, w, 0.02)
+    for (let k = 0; k < 4; k++) {
+      const tail = 0.12 + 0.47 * rand()
+      fill(
+        ramp(y + h, tail, '#1a120c35', '#1a120c00'),
+        x + rand() * w,
+        y + h,
+        0.02 + rand() * 0.087,
+        tail,
+      )
     }
   }
-  function pane(x: number, y: number, w: number, h: number) {
-    mask.fillRect(x + 0.027, y + 0.035, w - 0.054, h - 0.07)
-    const warm = rand() < 0.022
-    const tint = warm
-      ? ['#866345', '#edbf85', '#a77e54']
-      : glass
-        ? ['#527685', '#638696', '#44657a', '#314050']
-        : ['#354455', '#697d88', '#3a4a56', '#293642']
-    fill('#222f37', x - 0.075, y - 0.075, w + 0.15, h + 0.15)
-    fill(ramp(y, h, ...tint), x, y, w, h)
-    // Reflected neighboring silhouettes, blinds, curtain folds and interior lights.
-    const skyline = h * (0.51 + rand() * 0.25)
-    fill('#1827344d', x, y + skyline, w, h - skyline)
-    fill('#17253344', x + w * 0.65, y + skyline - h * 0.06, w * 0.34, h * 0.06)
-    if (rand() < 0.35) {
-      const shade = h * (0.14 + rand() * 0.76)
-      fill(warm ? '#fdd99585' : '#ced1c174', x, y, w, shade)
-      for (let i = 0.06; i < shade; i += 0.066) fill('#00000017', x, y + i, w, 0.022)
-    }
-    if (housing) {
-      for (let i = 0; i < 3; i++) fill('#fff4d340', x + 0.06 * i, y, 0.043, h)
-    }
-    if (rand() < 0.18) fill('#ffe7bbcc', x + w * 0.19, y + h * 0.17, w * 0.51, 0.045)
-    fill(rand() > 0.5 ? '#ffffff0f' : '#0000001f', x, y, w, h)
-    fill('#070d1960', x, y, w, 0.08)
-    fill('#ffffff66', x - 0.032, y, 0.027, h)
-    fill('#101820a1', x + w - 0.052, y, 0.052, h)
-    fill('#ffffff7a', x - 0.05, y + h + 0.065, w + 0.1, 0.035)
-  }
+  fill(glass ? '#404e57' : office ? '#ccc8be' : housing ? '#d4cfc5' : '#fff', 0, 0, 16, 16)
   for (let row = 0; row < floors; row++) {
     const y = row * floor
-    fill(ramp(y, 0.46, '#090e18a0', '#00000000'), 0, y, 16, 0.46)
+    if (housing) {
+      for (let k = 0; k < 17; k++) {
+        const top = y + (k * floor) / 17
+        fill(ramp(top, floor / 17, '#0a0b0c43', '#10070500', '#fffdf628'), 0, top, 16, floor / 17)
+        fill('#201f1d64', 0, top, 16, 0.012)
+      }
+    }
     if (glass || office) {
-      fill('#30434e', 0, y + 0.42, 16, 2.81)
-      fill('#e1dad1', 0, y + 0.35, 16, 0.05)
-      fill('#142638', 0, y + 3.24, 16, 0.073)
-      for (let i = 0; i < bays; i++) {
-        const x = span * i
-        pane(x + 0.068, y + 0.56, span - 0.136, 2.49)
-        fill(glass ? '#273e4c' : '#b8aea0', x, y, glass ? 0.08 : 0.16, floor)
-        fill('#e2e6de', x, y, 0.031, floor)
-        if (office && i % 2 === 0) {
-          fill('#ded7ca', x, y, 0.31, floor)
-          fill('#0e152040', x + 0.31, y, 0.09, floor)
-        }
-      }
-    } else
-      for (let i = 0; i < bays; i++) {
-        const x = span * i
-        if (housing) {
-          fill(i % 2 ? '#c2b19a' : '#565856', x, y, span, floor)
-          fill('#3f3936', x, y, 0.049, floor)
-          pane(x + 0.55, y + 0.48, 1.42, 2.05)
-          pane(x + 2.1, y + 0.48, 1.32, 2.05)
-          if (i % 2 === 0) {
-            fill('#090d1980', x + 0.1, y + 2.65, 3.8, 0.53)
-            for (let j = 0; j < 20; j++) fill('#22272a', x + 0.2 + j * 0.185, y + 1.64, 0.04, 0.96)
-            fill('#363737', x + 0.16, y + 1.59, 3.68, 0.08)
-            fill('#ece3d2', x + 0.1, y + 2.57, 3.8, 0.18)
-          }
+      if (glass) block(0, y, 16, floor)
+      fill(ramp(y, 0.44, '#181b227c', '#14181900'), 0, y, 16, 0.44)
+      metal(0, y + 0.39, 16, 0.055, true)
+      metal(0, y + 3.18, 16, 0.071)
+      fill(ramp(y + 3.25, 0.4, '#0f172075', '#0c112100'), 0, y + 3.25, 16, 0.4)
+      if (office) fill('#20201b64', 0, y + 3.76, 16, 0.024)
+    }
+    for (let i = 0; i < bays; i++) {
+      const x = span * i
+      if (glass || office) {
+        const inset = glass ? 0.06 : i % 2 ? 0.113 : 0.21
+        opening(x + inset, y + 0.56, span - inset * 2, 2.51)
+        metal(x, y, glass ? 0.055 : 0.059, floor, office)
+        if (glass) {
+          metal(x + inset, y + 2.65, span - 2 * inset, 0.039)
+          fill('#d1deff22', x + 0.06, y + 3.35, span - 0.09, 0.45)
         } else {
-          const w = span - 1
-          fill('#582f27', x + 0.4, y + 0.46, w + 0.25, 2.71)
-          fill('#e4c9a3', x + 0.36, y + 0.43, w + 0.29, 0.22)
-          pane(x + 0.52, y + 0.76, w, 2.15)
-          fill('#36332f', x + 0.52, y + 1.5, w, 0.084)
-          fill('#34322f', x + 0.5 + w * 0.5, y + 0.76, 0.078, 2.15)
-          fill('#522f2c99', x + 0.36, y + 3.16, w + 0.3, 0.21)
-          fill('#d2bba0', x + 0.35, y + 3.05, w + 0.3, 0.15)
+          fill('#4b49484a', x + 0.066, y, 0.025, floor)
+          fill('#ffffff62', x + 0.102, y, 0.018, floor)
+          fill('#02071837', x + inset - 0.085, y + 0.476, span - inset * 2 + 0.17, 0.091)
+          metal(x + inset, y + 1.09, span - 2 * inset, 0.056)
         }
+      } else if (housing) {
+        metal(x, y, 0.058, floor, true)
+        opening(x + 0.57, y + 0.51, 2.86, 1.91)
+        metal(x + 1.51, y + 0.51, 0.069, 1.91)
+        metal(x + 2.43, y + 0.51, 0.069, 1.91)
+        metal(x + 0.57, y + 1.85, 0.94, 0.049)
+        sill(x + 0.38, y + 2.544, 3.24, 0.083)
+      } else {
+        const w = span - 1
+        sill(x + 0.295, y + 0.46, w + 0.41, 0.16)
+        opening(x + 0.5, y + 0.805, w, 2.1)
+        metal(x + span * 0.5 - 0.039, y + 0.805, 0.078, 2.1)
+        metal(x + 0.5, y + 1.475, w, 0.064)
+        metal(x + 0.5, y + 1.93, w, 0.046)
+        sill(x + 0.3, y + 3.03, w + 0.4, 0.14)
       }
-    fill('#ffffff5c', 0, y + floor - 0.09, 16, 0.052)
+    }
+    if (office || glass) fill('#f6f0e476', 0, y + floor - 0.025, 16, 0.025)
   }
   return finish(style)
 }

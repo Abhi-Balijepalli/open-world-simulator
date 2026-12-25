@@ -1,3 +1,5 @@
+import type { frontageLight } from './frontageLight'
+import { pavementBounce } from './nativeFrontageLight'
 import { DataTexture, type InstancedMesh, type Texture } from 'three'
 import { MeshStandardNodeMaterial, type NodeBuilder } from 'three/webgpu'
 import {
@@ -30,6 +32,7 @@ class StreetMaterial extends MeshStandardNodeMaterial {
       diffuseColor.rgb.assign(select(uv().x.lessThan(0), diffuseColor.rgb, vertexColor().rgb))
   }
   pools?: Texture
+  fronts?: ReturnType<typeof frontageLight>
 
   // Finish the glass and local bounce before Three applies atmospheric
   // attenuation. Tinting a fogged output leaves windows visible in cloud.
@@ -39,16 +42,29 @@ class StreetMaterial extends MeshStandardNodeMaterial {
     const mode = uv().y,
       chrome = mode.lessThan(-2.5),
       glass = mode.lessThan(-1.5)
-    const windowTint = outgoing.mul(vec3(0.57, 0.632, 0.72)).add(vec3(0.006, 0.009, 0.013))
-    let shaded = select(glass.and(chrome.not()), windowTint, outgoing)
+    // Branch only on the tint coefficient. Putting the lighting result
+    // inside select() makes Three r180 emit a second BRDF with uninitialized
+    // shadow and indirect-light values on the opaque branch.
+    const tint = select(glass.and(chrome.not()), 1, 0)
+    let shaded = outgoing
+      .mul(mix(vec3(1), vec3(0.57, 0.632, 0.72), tint))
+      .add(vec3(0.006, 0.009, 0.013).mul(tint))
     if (pools) {
       const field = positionWorld.xz.div(2400).add(0.5)
       const warmth = texture(pools, vec2(field.x, field.y.oneMinus())).r
       const downlight = normalWorld.y.max(0).mul(0.68).add(0.32)
       const bounce = vec3(0.066, 0.077, 0.102).mul(normalWorld.y.mul(-0.27).add(0.61))
       const illumination = vec3(1, 0.58, 0.29).mul(warmth).mul(downlight).mul(0.76).add(bounce)
-      const scatter = diffuseColor.rgb.mul(illumination)
-      shaded = shaded.add(select(mode.abs().lessThan(0.5), scatter, vec3(0)))
+      const displays = pavementBounce(this.fronts, true).light
+      const cloth = diffuseColor.rgb.mul(1.43).add(0.019)
+      const scatter = diffuseColor.rgb.mul(illumination).add(cloth.mul(displays))
+      shaded = shaded.add(
+        select(
+          mode.abs().lessThan(0.5),
+          scatter,
+          select(mode.lessThan(-0.5), displays.mul(0.116), vec3(0)),
+        ),
+      )
     }
 
     return shaded
@@ -59,7 +75,11 @@ const lens = { green: 5, amber: 4, red: 3 }
 
 // One graph serves every static fixture, pedestrian and vehicle instance.
 // StreetKit packs roughness and the finish channel in the existing UV pair.
-export function nativeStreetKit(time: { value: number }, pools?: Texture) {
+export function nativeStreetKit(
+  time: { value: number },
+  pools?: Texture,
+  fronts?: ReturnType<typeof frontageLight>,
+) {
   const material = new StreetMaterial({ vertexColors: true })
   material.userData.streetKit = time
   const rough = uv().x.abs(),
@@ -109,5 +129,6 @@ export function nativeStreetKit(time: { value: number }, pools?: Texture) {
   const reflected = reflection.mul(select(lacquer, fresnel.mul(0.086).add(strength), 0))
   material.emissiveNode = vertexColor().rgb.mul(brightness).add(reflected)
   material.pools = pools
+  material.fronts = fronts
   return material
 }

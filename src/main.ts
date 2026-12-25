@@ -109,7 +109,7 @@ const canopy = vegetation(scene, buildings)
 const lawn = grassland(scene, buildings)
 const particles = streetParticles(scene, backend.device)
 const streetscape = urban(scene, particles.emit)
-const mist = cityLight(scene)
+const mist = cityLight(scene, buildings)
 const lift = flightToggle(pavementHeight)
 const weapons = pilotWeapons(scene, camera, physics, say)
 

@@ -102,6 +102,33 @@ export const viewpoints = [
   pose('Ballard Commons Park', 404, 67, -6136, -2.613, -0.62, 'Ballard'),
   approach('Ballard', 47.67215, -122.38305, 130, 'Ballard', -0.26),
   pose('Ballard Locks', -535.393, 84, -5995.152, 2.65089, -0.37755, 'Ballard Locks'),
+  pose(
+    'Ballard Avenue',
+    287.8,
+    terrainHeight(287.8, -5922.284) + 1.29,
+    -5922.284,
+    2.85054,
+    0.08,
+    'Ballard',
+  ),
+  pose(
+    'Fifth Avenue',
+    349.128,
+    terrainHeight(349.128, 1652.108) + 1.29,
+    1652.108,
+    3.06058,
+    0.121,
+    'Columbia Center',
+  ),
+  pose(
+    'Market Street',
+    374.217,
+    terrainHeight(374.217, -5968.284) + 1.75,
+    -5968.284,
+    -2.56,
+    0.12,
+    'Ballard',
+  ),
 ]
 
 export function startingView(name: string | null) {

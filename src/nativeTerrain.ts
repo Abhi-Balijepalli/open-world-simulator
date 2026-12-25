@@ -1,9 +1,11 @@
+import { pavementBounce } from './nativeFrontageLight'
 import { contactShadow } from './nativePilot'
 import { nativeBlades } from './nativeBlades'
 import type * as T from 'three'
 import { MeshLambertNodeMaterial } from 'three/webgpu'
 import {
   attribute,
+  mix,
   positionView,
   positionWorld,
   texture,
@@ -56,7 +58,7 @@ fn streetGround(p:vec2f, photo:vec3f, field:vec4f, footprint:vec2f,
     road=mix(road,closeStreet.a,detail);
     surface=mix(surface,mix(base,closeStreet.rgb,closeStreet.a),detail);
   }
-  return vec4f(surface*max(.53,field.r),road);
+  return vec4f(surface*max(.65,field.r),road);
 }
 // Box-filter road paint over a world-space pixel footprint.
 fn stripe(d:f32, r:f32, px:f32) -> f32 {
@@ -200,7 +202,12 @@ export function nativeTerrain(mat: T.MeshLambertMaterial): T.Material {
   const broadTone = texture(surface.paving, p.div(26)).g
   const stoneTone = texture(surface.paving, p.div(3.6)).g
   const grain = broadTone.mul(0.77).add(stoneTone.mul(0.55)).add(0.66)
-  const photo = texture(mat.map).rgb.mul(attribute('color', 'vec3'))
+  const fronts = pavementBounce(mat.userData.fronts)
+  const photo = mix(
+    texture(mat.map).rgb.mul(attribute('color', 'vec3')),
+    vec3(0.28, 0.269, 0.25),
+    fronts.apron,
+  )
   const plants = photo.g
     .sub(photo.rb.dot(vec2(0.55, 0.45)))
     .div(photo.g.add(0.025))
@@ -228,7 +235,8 @@ export function nativeTerrain(mat: T.MeshLambertMaterial): T.Material {
     distanceToEye: positionView.length(),
     quality: uniform(2).onRenderUpdate(() => skyUniforms.highDetail.value),
   })
-  material.colorNode = result.rgb
+  material.colorNode = result.rgb.mul(fronts.visibility)
+  const displays = fronts.light.mul(result.rgb.mul(1.12).add(0.038))
   const ambient = result.rgb.mul(vec3(0.035, 0.048, 0.065)).mul(result.a.mul(0.65).add(0.35))
   const warm = vec3(1, 0.54, 0.22).mul(field.a.oneMinus()).mul(result.rgb.mul(0.66).add(0.023))
   // Three reads emissiveNode in NodeMaterial.setupLighting. The Lambert
@@ -238,7 +246,7 @@ export function nativeTerrain(mat: T.MeshLambertMaterial): T.Material {
     .mul(closeUp)
     .mul(plants)
     .mul(result.a.oneMinus())
-  Object.assign(material, { emissiveNode: ambient.add(warm).add(bounce) })
+  Object.assign(material, { emissiveNode: ambient.add(warm).add(bounce).add(displays) })
   material.outputNode = contactShadow()
   return material
 }

@@ -1,3 +1,5 @@
+import type { Building } from './buildings'
+import { frontageLight, frontageSpan } from './frontageLight'
 import { nearestLights, pilotContact } from './pilotLighting'
 import { headlights, headlightDecl, illuminate } from './headlights'
 import * as T from 'three'
@@ -35,6 +37,13 @@ const diffuse = `
   vec3 streetP = cameraPosition+(vec4(-vViewPosition,0.)*viewMatrix).xyz;
   vec2 pavingUV=streetP.xz/2400.+.5;
   float warmth=texture2D(pools,vec2(pavingUV.x,1.-pavingUV.y)).r;
+  vec2 offsetFront=streetP.xz-frontOrigin;
+  float frontFade=1.-smoothstep(73.,100.,length(streetP.xz-cameraPosition.xz));
+  vec3 rawFront=texture2D(fronts,offsetFront/${frontageSpan}.+.5).rgb;
+  vec2 energy=max(vec2(0.),rawFront.rg-8./255.)*frontFade;
+  vec3 displayBounce=vec3(1.,.47,.174)*energy.r+vec3(.515,.65,.79)*energy.g;
+  outgoingLight*=1.-rawFront.b*frontFade*.62;
+  outgoingLight+=displayBounce*(diffuseColor.rgb*1.12+.038);
   vec3 bulb = vec3(1.,.55,.225);
   outgoingLight+=bulb*warmth*(diffuseColor.rgb*1.43+.055);
 `
@@ -114,7 +123,8 @@ function glow(scene: T.Scene, positions: T.Vector3[]) {
   return material
 }
 
-export function cityLight(scene: T.Scene) {
+export function cityLight(scene: T.Scene, buildings: Building[]) {
+  const fronts = frontageLight(buildings)
   const { pilotPosition, pilotAxis, boot } = pilotContact
   const closestLamp = new T.Vector3()
   const traffic = headlights(scene)
@@ -149,7 +159,7 @@ export function cityLight(scene: T.Scene) {
     )
       return
     patched.add(mat)
-    if (ground || mat.userData.streetKit) mat.userData.pools = pools
+    if (ground || mat.userData.streetKit) Object.assign(mat.userData, { pools, fronts })
     if (road) mat.userData.trafficBeam = traffic.poses
     const build = mat.onBeforeCompile
     const key = mat.customProgramCacheKey()
@@ -160,6 +170,24 @@ export function cityLight(scene: T.Scene) {
       Object.assign(s.uniforms, uniforms)
       let decl =
         'uniform sampler2D hazeField; uniform float hazeTime,hazeQuality,seaMist; uniform vec3 lowSun;\n'
+      if (ground || mat.userData.streetKit) {
+        Object.assign(s.uniforms, {
+          fronts: { value: fronts.map },
+          frontOrigin: { value: fronts.origin },
+        })
+        decl += 'uniform sampler2D fronts; uniform vec2 frontOrigin;\n'
+        if (mat.userData.terrainSurface) {
+          s.fragmentShader = s.fragmentShader.replace(
+            '#include <map_fragment>',
+            `
+            #include <map_fragment>
+            vec2 apronOffset=worldP.xz-frontOrigin;
+            vec2 entry=texture2D(fronts,apronOffset/${frontageSpan}.+.5).rg;
+            float apron=smoothstep(.007,.029,min(entry.x,entry.y))*(1.-smoothstep(73.,100.,length(worldP.xz-cameraPosition.xz)));
+            diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.28,.269,.25),apron);`,
+          )
+        }
+      }
       if (ground || roof) {
         Object.assign(s.uniforms, {
           pilotPosition: { value: pilotPosition },
@@ -192,7 +220,13 @@ export function cityLight(scene: T.Scene) {
           float downlight=.32+.68*max(.0,upward);
           vec3 fillLight=vec3(.066,.077,.102)*(.61-.27*upward);
           fillLight+=vec3(1.,.58,.29)*warmth*downlight*.76;
-          if(abs(finish.y)<.5) outgoingLight+=diffuseColor.rgb*fillLight;
+          vec2 offset=fixturePosition.xz-frontOrigin;
+          vec2 probe=offset+inverseTransformDirection(normal,viewMatrix).xz*.93;
+          vec2 lighting=max(vec2(0.),texture2D(fronts,probe/${frontageSpan}.+.5).rg-8./255.);
+          lighting*=1.-smoothstep(73.,100.,length(fixturePosition.xz-cameraPosition.xz));
+          vec3 display=vec3(1.,.47,.174)*lighting.r+vec3(.515,.65,.79)*lighting.g;
+          if(abs(finish.y)<.5) outgoingLight+=diffuseColor.rgb*fillLight+(diffuseColor.rgb*1.43+.019)*display;
+          if(finish.y<-.5) outgoingLight+=.116*display;
           #include <opaque_fragment>`,
         )
       }
@@ -236,6 +270,7 @@ export function cityLight(scene: T.Scene) {
     pilotAxis.set(Math.cos(pilot.yaw), Math.sin(pilot.yaw))
     closestLamp.copy(nearestLights(lamps, pilotPosition))
     if (scenic) pilotPosition.y = -10000
+    fronts.update(eye)
     traffic.update(eye, pixels)
     halos.uniforms.screen.value = pixels
     uniforms.hazeTime.value = t

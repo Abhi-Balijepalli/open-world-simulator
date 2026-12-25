@@ -52,7 +52,7 @@ function ambientMap(g: Region) {
     for (const [lat, lon] of ring) c.lineTo((lon + 122.3493) * 75000, (47.6205 - lat) * 111200)
     c.closePath()
   }
-  c.shadowBlur = urbanGrid(g) ? 6 : 8
+  c.shadowBlur = g.name === 'north' ? 3 : urbanGrid(g) ? 6 : 8
   c.shadowColor = '#000b'
   c.fill()
   const map = new T.CanvasTexture(canvas)
@@ -134,7 +134,7 @@ function streetDetail(mat: T.MeshLambertMaterial, g: Region) {
         road=mix(road,vector.a,detail);
         surface=mix(surface,mix(base,vector.rgb,vector.a),detail);
       }
-      diffuseColor.rgb=surface*max(.53,field.r);
+      diffuseColor.rgb=surface*max(.65,field.r);
     `,
         )
         .replace(

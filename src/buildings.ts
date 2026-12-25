@@ -1,3 +1,5 @@
+import { bayCounts, floorPitch, WallPlanes, wallWidth } from './wallLayout'
+import { displayWindows } from './frontageLight'
 import type { RoofFixture } from './roofscape'
 import { districtLighting } from './skylineLight'
 import { wheelStation } from './waterfront'
@@ -10,6 +12,7 @@ import { campusSites, landmarkFootprint } from './campus-sites'
 import { footprints, northFootprints } from './footprints'
 import { nearby } from './streets'
 import { grid, terrainHeight, land, random, inside, type Block } from './world.ts'
+import { storefrontMaterial } from './storefrontAtlas'
 import { facade, roofMaterial } from './facades'
 
 type Point = { x: number; z: number }
@@ -19,6 +22,7 @@ export type Building = Block & {
   roof: T.Material
   ring: Point[]
   hp: number
+  windows?: ReturnType<typeof displayWindows>
   fixtures?: RoofFixture[]
   paint: (hp: number) => void
 }
@@ -51,11 +55,43 @@ export function intersection(b: Building, ray: T.Ray, out: T.Vector3) {
   return true
 }
 
+// Linear-light finishes. Pick a coherent material for the whole lot.
+const wallFinishes = [
+  [
+    [0.56, 0.78, 0.9],
+    [0.67, 0.9, 0.93],
+    [0.82, 0.87, 0.9],
+    [0.59, 0.68, 0.74],
+  ],
+  [
+    [1.07, 1, 0.85],
+    [0.65, 0.74, 0.69],
+    [0.38, 0.47, 0.54],
+    [0.98, 0.985, 1],
+    [0.86, 0.7, 0.52],
+    [0.56, 0.53, 0.5],
+  ],
+  [
+    [0.87, 0.89, 0.88],
+    [1, 0.88, 0.76],
+    [0.67, 0.72, 0.73],
+    [0.88, 0.795, 0.68],
+    [0.57, 0.59, 0.61],
+  ],
+  [
+    [1.02, 0.93, 0.87],
+    [0.79, 0.65, 0.57],
+    [1.12, 0.88, 0.73],
+    [0.65, 0.67, 0.69],
+    [1.18, 1.23, 1.19],
+  ],
+]
+
 class Batch {
   positions: number[] = []
   uv: number[] = []
   colors: number[] = []
-  faces: number[][] = [[], [], [], [], [], [], []]
+  faces: number[][] = [[], [], [], [], [], [], [], []]
   geometry = new T.BufferGeometry()
   originalY!: Float32Array
   add(
@@ -68,17 +104,17 @@ class Batch {
     fixtures: RoofFixture[],
     north: boolean,
     retail: boolean,
+    planes: WallPlanes,
   ) {
     const begin = this.positions.length / 3
+    const firstWindow = this.faces[7].length
     const seed = Math.floor(x * 253447 + z * 12413)
     const rand = random(seed)
     const top = base + h
     const roof = north && h < 11 && style !== 2 ? 0.22 + rand() * 0.62 : 0.52 + rand() * 1.07
-    const tone = 0.48 + rand() * 0.78
-    const wall =
-      style === 0
-        ? [tone * (0.49 + rand() * 0.44), tone * (0.72 + rand() * 0.32), tone]
-        : [tone * 1.01, tone * (0.85 + rand() * 0.21), tone * (0.71 + rand() * 0.5)]
+    const tone = 0.63 + rand() * 0.55
+    const finish = wallFinishes[style]
+    const wall = finish[Math.floor(rand() * finish.length)].map((v) => v * tone)
     const bottom = Math.min(base, ...ring.map((p) => terrainHeight(p.x, p.z))) - 2
     if (
       !plazaDetails(this, ring, x, z, base, h, bottom) &&
@@ -97,28 +133,43 @@ class Batch {
       }
       // Keep the surveyed roof, but fit whole floors beneath each eave.
       // Otherwise windows are often cut in half on a one-storey building.
-      const floor = style === 1 ? 3.2 : 4
-      const vTop = north ? Math.max(1, Math.round(h / floor)) * floor : h
+      const floor = floorPitch(style)
+      const vTop = Math.max(1, Math.round(h / floor)) * floor
+      const bay = 16 / bayCounts[style]
       const vBase = ((bottom - base) * vTop) / h
       for (let i = 0; i < points.length; i++) {
         const a = points[i],
           b = points[(i + 1) % points.length],
           j = this.positions.length / 3
         const w = a.distanceTo(b)
-        this.positions.push(a.x, bottom, a.y, b.x, bottom, b.y, b.x, top, b.y, a.x, top, a.y)
-        this.uv.push(0, vBase, w, vBase, w, vTop, 0, vTop)
-        for (const shade of [0.56, 0.56, 1, 1])
+        if (w < 0.001) continue
+        const inset = planes.register(a.x, a.y, b.x, b.y) / w
+        const dx = (b.y - a.y) * inset,
+          dz = (a.x - b.x) * inset
+        const ax = a.x + dx,
+          az = a.y + dz,
+          bx = b.x + dx,
+          bz = b.y + dz
+        this.positions.push(ax, bottom, az, bx, bottom, bz, bx, top, bz, ax, top, az)
+        // Align jambs with corners. Narrow returns use the unglazed
+        // strip beside a window instead of a compressed sliver of glass.
+        const u = ((Math.abs(seed) + i * 7) % 37) * bay
+        const endU = u + wallWidth(w, bay)
+        this.uv.push(u, vBase, endU, vBase, endU, vTop, u, vTop)
+        for (const shade of [0.76, 0.76, 1, 1])
           this.colors.push(wall[0] * shade, wall[1] * shade, wall[2] * shade)
         this.faces[style].push(j, j + 1, j + 2, j, j + 2, j + 3)
       }
       details(this, ring, x, z, base, h, style, seed, begin, fixtures, retail)
     }
     const end = this.positions.length / 3
-    return (hp: number) => {
+    const windows = displayWindows(this.faces[7], firstWindow, this.positions, this.uv)
+    const paint = (hp: number) => {
       const pos = this.geometry.getAttribute('position')
       for (let i = begin; i < end; i++) pos.setY(i, hp ? this.originalY[i] : -300)
       pos.needsUpdate = true
     }
+    return { paint, windows }
   }
   mesh(materials: T.Material[]) {
     const g = this.geometry
@@ -159,9 +210,11 @@ export function skyline(scene: T.Scene, local?: import('./local').Outlines) {
       roughness: 0.52,
     }),
     new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
+    storefrontMaterial(),
   ]
   for (const m of materials) m.vertexColors = true
   const batches = new Map<string, Batch>()
+  const planes = new WallPlanes()
   const buildings: Building[] = [],
     rand = random(207)
   // Preserve existing damage keys and seeded core facade choices when
@@ -227,7 +280,9 @@ export function skyline(scene: T.Scene, local?: import('./local').Outlines) {
     if (!batches.has(key)) batches.set(key, new Batch())
     const base = terrainHeight(x, z)
     const fixtures: RoofFixture[] = []
-    const paint = batches.get(key)!.add(ring, h, style, base, x, z, fixtures, north, retail)
+    const { paint, windows } = batches
+      .get(key)!
+      .add(ring, h, style, base, x, z, fixtures, north, retail, planes)
     buildings.push({
       x,
       z,
@@ -241,6 +296,7 @@ export function skyline(scene: T.Scene, local?: import('./local').Outlines) {
       hp: 3,
       fixtures: fixtures.length ? fixtures : undefined,
       paint,
+      windows,
     })
   }
   districtLighting(materials, buildings)

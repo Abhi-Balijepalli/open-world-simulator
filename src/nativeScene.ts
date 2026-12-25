@@ -37,7 +37,11 @@ export function nativeScene(scene: T.Scene) {
     if (obj instanceof T.Mesh) nativeNeedle(obj)
     const m = obj.material
     if (m instanceof T.MeshStandardMaterial && m.userData.streetKit) {
-      obj.material = kit ??= nativeStreetKit(m.userData.streetKit, m.userData.pools)
+      obj.material = kit ??= nativeStreetKit(
+        m.userData.streetKit,
+        m.userData.pools,
+        m.userData.fronts,
+      )
       return
     }
     if (m instanceof T.MeshLambertMaterial && m.userData.terrainSurface) {
