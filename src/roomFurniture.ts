@@ -16,10 +16,10 @@ export function furnish(c: CanvasRenderingContext2D) {
     c.fillRect(x, y, w, h)
   }
   function lamp(x: number, y: number, pendant: boolean) {
-    rect(x - 0.75, pendant ? 0 : y, 1.5, pendant ? y : 98 - y, 9)
-    if (!pendant) rect(x - 7, 96, 14, 2, 12)
+    rect(x - 0.75, pendant ? 0 : y, 1.5, pendant ? y : 89 - y, 9)
+    if (!pendant) rect(x - 7, 87, 14, 2, 12)
     const glow = c.createRadialGradient(x, y, 2, x, y, 30)
-    glow.addColorStop(0, 'rgba(250,50,0,.65)')
+    glow.addColorStop(0, 'rgba(250,50,0,.38)')
     glow.addColorStop(1, 'rgba(230,50,0,0)')
     c.fillStyle = glow
     c.fillRect(x - 30, y - 30, 60, 60)
@@ -50,7 +50,7 @@ export function furnish(c: CanvasRenderingContext2D) {
       c.lineWidth = 1
       c.stroke()
       c.beginPath()
-      c.ellipse(x + dx, top, 3, 8, dx * 0.11, 0, Math.PI * 2)
+      c.ellipse(x + dx, top, 4, 10, dx * 0.11, 0, Math.PI * 2)
       c.fillStyle = paint(6 + Math.floor(rng() * 17))
       c.fill()
     }
@@ -77,16 +77,16 @@ export function furnish(c: CanvasRenderingContext2D) {
     const k = i % 4
     if (i < 4) {
       // Office desks, screen rims, web camera, chair back and stem.
-      const x = k % 2 ? 74 : 24
+      const x = k % 2 ? 65 : 18
       rect(7, 100, 114, 4, 12)
       rect(12, 104, 6, 24, 9)
       rect(110, 104, 6, 24, 9)
-      rect(x + 14, 87, 5, 13, 6)
-      rect(x, 73, 35, 21, 7)
-      rect(x + 15, 71, 4, 2, 9)
-      if (k > 1) rect(x + 2, 75, 31, 16, 56, 252)
+      rect(x + 20, 89, 5, 11, 6)
+      rect(x, 74, 46, 17, 7)
+      rect(x + 21, 72, 4, 2, 9)
+      if (k > 1) rect(x + 2, 75, 42, 14, 67, 252)
       if (k !== 2) plant(k % 2 ? 27 : 96, 100, 19 + 7 * k)
-      rect(x - 7, 89, 27, 20, 12)
+      rect(x - 7, 87, 32, 22, 12)
       rect(x + 5, 109, 4, 19, 10)
     } else if (i < 8) {
       if (k === 1 || k === 3) shelving(63, 44, 53)
@@ -97,13 +97,22 @@ export function furnish(c: CanvasRenderingContext2D) {
       rect(6, 88, 115, 2, 73, 65)
       for (let u = 15; u < 120; u += 19) rect(u, 91, 1, 37, 8)
     } else {
-      if (i >= 12) shelving(k % 2 ? 12 : 76, 43, 37)
-      else plant(k % 2 ? 20 : 102, 115, 38 + 5 * k)
-      const x = k % 2 ? 84 : 39
-      rect(x - 24, 98, 48, 30, 16)
-      rect(x - 26, 97, 52, 2, 8)
-      if (k === 3 && i >= 12) plant(x, 97, 26)
-      else lamp(x, k < 2 ? 80 : 48 + Math.floor(rng() * 14), k >= 2)
+      if (i >= 12) {
+        const cabinet = k % 2 ? 14 : 68
+        rect(cabinet, 105, 46, 23, 11)
+        shelving(cabinet, 36, 46)
+      } else {
+        const stand = k % 2 ? 34 : 94
+        rect(stand - 11, 106, 22, 2, 9)
+        rect(stand - 9, 108, 2, 20, 9)
+        rect(stand + 7, 108, 2, 20, 9)
+        plant(stand, 106, [33, 18, 51, 41][k])
+      }
+      const x = k % 2 ? 83 : 43
+      rect(x - 24, 89, 48, 39, 16)
+      rect(x - 26, 88, 52, 2, 8)
+      if (k === 3 && i >= 12) plant(x, 88, 26)
+      else lamp(x, k < 2 ? 68 : 45 + Math.floor(rng() * 14), k >= 2)
       if (i >= 12 && k < 3) plant(k % 2 ? 52 : 72, 128, 31)
     }
     c.restore()

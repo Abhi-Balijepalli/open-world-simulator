@@ -52,7 +52,7 @@ export const apertures = [
 ] as const
 
 // Return diffuse gain, emitted intensity, lamp temperature and the fraction
-// screened by fabric. The aperture, frame, room box and shade plane are at
+// screened by matte objects. The aperture, frame, room box and shade plane are at
 // different depths. Everything is tied to the wall as the camera moves.
 const body = /* glsl */ `
   // Evaluate before divergent glass/quality branches. Projected texel
@@ -71,6 +71,7 @@ const body = /* glsl */ `
   float fade = smoothstep(74.,285.,detailM);
   float distant = smoothstep(320.,1900.,distanceM);
   float screened = 0.;
+  float matte = 0.;
   float intensity = .56;
   float ambient = .74+.42*bright;
   if (fade<1. && quality>.5) {
@@ -109,8 +110,9 @@ const body = /* glsl */ `
     surface *= 1.-.79*cabinet;
     // Project a second, shallower plane through the opening. Clip it to
     // the room box before sampling so side walls can hide the furniture.
-    float deskDepth = .102+.132*decor;
+    float deskDepth = .075+.096*decor;
     float accent = 0.;
+    float silhouette = 0.;
     if (detailM<102. && hit.z>deskDepth) {
       vec2 desk = pane + local.xy*(deskDepth/local.z);
       // Canvas rows from the top are desks, lobbies, living rooms, studies.
@@ -124,7 +126,12 @@ const body = /* glsl */ `
       vec2 uv = (tile+clamp(desk,vec2(pad),vec2(1.-pad)))*.25;
       vec4 prop = textureLod(interiors,uv,log2(texels));
       float opacity = prop.a*(1.-smoothstep(48.,102.,detailM));
-      surface = mix(surface,2.*prop.r,opacity);
+      // Retain the shadow side of an object through the sunset reflection.
+      // At full coverage brighten the luminaires and dim reflected light
+      // only a little over the matte shapes, never across the whole pane.
+      float litProp = 2.6*prop.r*min(1.,.09+prop.r*2.);
+      surface = mix(surface,litProp,opacity);
+      silhouette = opacity*(1.-smoothstep(.08,.29,prop.r));
       accent = (prop.g-.502)*1.53*opacity;
     }
     // Work in the true clear opening. The recess is shallow enough that a
@@ -186,12 +193,13 @@ const body = /* glsl */ `
     surface = mix(surface,shade,screened)*(.61+.39*smoothstep(.0,.073,reveal));
     intensity = mix(surface,.56,fade);
     ambient *= mix(.29+surface*.58+screened*.81,1.,fade);
+    matte = max(screened,.77*silhouette)*(1.-fade);
     screened *= 1.-fade;
   }
   float lit = mix(occupied,.21,distant*.56);
   float lamp = (.53+bright*1.24+.25*ground)*intensity*lit;
   float clothLight = (.029+.073*intensity)*screened*(1.-lit);
-  return vec4(ambient,lamp+clothLight,mix(cool,.72,screened*(1.-lit)),screened);
+  return vec4(ambient,lamp+clothLight,mix(cool,.72,screened*(1.-lit)),matte);
 `
 
 // This arithmetic uses only built-ins shared by both shader languages.
