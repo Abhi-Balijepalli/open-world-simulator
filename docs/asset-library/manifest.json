@@ -803,6 +803,40 @@
       "lod": "Mipmaps",
       "status": "Bundled",
       "providerMD5": "f58db8b990cc7ad0405ad86d6427b923"
+    },
+    {
+      "file": "assets/audio/welcome.mp3",
+      "name": "Helmet greeting",
+      "category": "Audio",
+      "source": "Original audio generated with OpenAI Sound",
+      "creator": "Open World project",
+      "license": "Apache-2.0",
+      "originalUrl": "https://github.com/Abhi-Balijepalli/open-world/tree/feat/photorealistic-seattle-center/assets/audio",
+      "requiredAttribution": "See project license",
+      "collision": "None",
+      "lod": "Single short sample",
+      "status": "Bundled",
+      "fileSizeBytes": 54476,
+      "sha256": "c516500d73986f138aebde0f13f210d67858f70225e428ed1b714f7631f0199d",
+      "polygonCount": null,
+      "textureResolution": null
+    },
+    {
+      "file": "assets/audio/servo.mp3",
+      "name": "Suit latch",
+      "category": "Audio",
+      "source": "Original audio generated with OpenAI Sound",
+      "creator": "Open World project",
+      "license": "Apache-2.0",
+      "originalUrl": "https://github.com/Abhi-Balijepalli/open-world/tree/feat/photorealistic-seattle-center/assets/audio",
+      "requiredAttribution": "See project license",
+      "collision": "None",
+      "lod": "Single short sample",
+      "status": "Bundled",
+      "fileSizeBytes": 31532,
+      "sha256": "9413a29561a18c9331927b567ce9407905678b4972abf30792e94be7b6b754ea",
+      "polygonCount": null,
+      "textureResolution": null
     }
   ]
 }
