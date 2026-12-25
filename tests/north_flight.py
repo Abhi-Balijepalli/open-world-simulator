@@ -45,6 +45,8 @@ def flight(page, args):
     for name, slug in (
         ("Seattle Center lawn", "lawn"),
         ("Ballard Locks", "locks"),
+        ("Under Ballard Bridge", "under"),
+        ("Ballard Commons Park", "park"),
         ("Ballard", "ballard"),
         ("Ballard Bridge", "bridge"),
         ("Interbay", "interbay"),

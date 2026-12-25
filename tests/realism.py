@@ -31,6 +31,12 @@ SCENES = [
     ("traffic", "Traffic · tire contact", [-120, 128, 1.4, -0.2, -0.06]),
     ("downtown", "Fourth Avenue · markings", [245, 1380, 13, -0.03, -0.48]),
     ("flight", "Seattle Center · powered flight", [-139, -302, 150, -0.016, -0.165]),
+    # Check the same menu starts available to players for the northern route.
+    ("lawn", "Seattle Center · grass and light", "Seattle Center lawn"),
+    ("interbay", "15th Avenue W · Interbay", "Interbay"),
+    ("bridge", "Salmon Bay · Ballard Bridge", "Ballard Bridge"),
+    ("ballard", "Ballard · Market Street district", "Ballard"),
+    ("locks", "Ballard Locks · west passage", "Ballard Locks"),
 ]
 
 
@@ -131,7 +137,12 @@ def exercise(page, args, report):
         )
 
     for key, title, pose in SCENES:
-        ev("p=>audit.place(p)", pose)
+        if isinstance(pose, str):
+            page.keyboard.press("m")
+            page.get_by_label("Start from").select_option(label=pose)
+            page.get_by_role("button", name="Go there").click()
+        else:
+            ev("p=>audit.place(p)", pose)
         page.wait_for_timeout(410)
         scene = {"id": key, "name": title, "images": []}
         report["scenes"].append(scene)
@@ -164,6 +175,20 @@ def exercise(page, args, report):
                 check(False, title, "Almost uniform frame · inspect " + path)
 
         shot()
+        if key == "lawn":
+            grass = scene["grass"] = ev("audit.grass()")
+            check(
+                grass["count"] > 0 and grass["floating"] == 0 and grass["buried"] == 0,
+                "Grass roots",
+                f'{grass["count"]:,} clumps · {grass["floating"]} above grade · {grass["buried"]} too deep',
+            )
+        if key in ("interbay", "bridge"):
+            traffic = scene["traffic"] = ev("audit.northernTraffic()")
+            check(
+                traffic["moving"] > 0,
+                pose + " traffic",
+                f'{traffic["moving"]} rolling wheel observations within 160 m',
+            )
         if key in ("pedestrians", "traffic"):
             page.wait_for_timeout(260)
             shot()
@@ -293,8 +318,8 @@ h2{{margin:0;letter-spacing:-.025em}}header,article{{padding-bottom:22px;border-
 p,figcaption{{color:#b6c9ca;margin:.45em 0 1em}}b,strong,a,.Pass,.Passed{{color:#84ecd2}}.Review{{color:#ffce84}}.Fail,.Failed{{color:#ff9285}}
 table{{border-collapse:collapse;width:100%;font-size:.93em;text-align:left}}td,th{{border-bottom:1px solid #27393c;padding:8px 10px 8px 0;overflow-wrap:anywhere}}
 div{{display:flex;gap:16px}}figure{{margin:0;flex:1}}img{{width:100%;display:block;border-radius:5px}}figcaption{{font-size:13px}}
-nav{{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px;margin:24px 0}}nav a{{color:#ecf4f4;text-decoration:none}}nav img{{margin-bottom:6px}}a:hover{{text-decoration:underline}}
-@media(max-width:720px){{div{{display:block}}table{{font-size:.8em}}}}
+nav{{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin:24px 0}}nav a{{color:#ecf4f4;text-decoration:none}}nav img{{margin-bottom:6px}}a:hover{{text-decoration:underline}}
+@media(max-width:720px){{nav{{grid-template-columns:repeat(2,minmax(0,1fr))}}div{{display:block}}table{{font-size:.8em}}}}
 </style><body><header><b>EMERALD CITY</b> &nbsp; / &nbsp; <b class="{status}">{status}</b>
 <h1>Street and flight inspection</h1>
 <p>{escape(data["time"])} · Chromium {escape(data.get("browser",""))} · {data["quality"]} · {" × ".join(map(str,data.get("resolution",[])))}</p>
@@ -304,7 +329,7 @@ nav{{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:1
 <nav aria-label="Inspect scenes">{''.join(navigation)}</nav>
 <table>{checks}</table><p>Ground gaps use the lowest rendered wheel vertex or the supporting shoe against the pavement mesh.
 Review thresholds are 25 mm for tires and 40 mm for shoes. The independent WebGPU probe checks device support.
-Frame intervals exclude screenshots and contact sampling. Open a frame at full size to judge materials and movement.</p>
+Grass roots should sit within 5 cm below the terrain. Frame intervals exclude screenshots and contact sampling. Open a frame at full size to judge materials and movement.</p>
 <a href="report.json">Measurements and particle counters</a></header>
 {''.join(gallery)}</body></html>"""
 

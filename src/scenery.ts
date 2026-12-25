@@ -1,3 +1,5 @@
+import { ballardCommons } from './ballardCommons'
+import { interbay } from './interbay'
 import { drawCampus } from './campus'
 import { skyline } from './buildings'
 import { landscape } from './terrain'
@@ -51,6 +53,8 @@ export function city(scene: T.Scene, local?: import('./local').Outlines) {
   waterfront(scene, buildings)
   const bridge = ballardBridge(scene)
   ballardLocks(scene)
+  interbay(scene)
+  ballardCommons(scene)
   ballardTraffic(scene, bridge.root.matrix, bridge.from, bridge.to, bridge.height)
   scene.traverse((obj) => {
     if (

@@ -98,6 +98,8 @@ export const viewpoints = [
   // Hold W at the initial heading for an uninterrupted crossing of Salmon Bay.
   approach('Interbay to Ballard', 47.64108, -122.376219, 139, 'Ballard Bridge', 0),
   pose('Ballard Bridge', 473.174, 41, -4682.631, 2.804, -0.173, 'Ballard Bridge'),
+  pose('Under Ballard Bridge', 503, 6, -4756, 2.094, 0.1, 'Ballard Bridge'),
+  pose('Ballard Commons Park', 404, 67, -6136, -2.613, -0.62, 'Ballard'),
   approach('Ballard', 47.67215, -122.38305, 130, 'Ballard', -0.26),
   pose('Ballard Locks', -535.393, 84, -5995.152, 2.65089, -0.37755, 'Ballard Locks'),
 ]

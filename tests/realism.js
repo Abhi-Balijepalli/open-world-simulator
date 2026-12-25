@@ -347,5 +347,39 @@
       edgeDelta: edges / n,
     }
   }
-  window.audit = { hardware, place, subject, contacts, benchmark, particles, inspect }
+  function grass() {
+    const mesh = scene.getObjectByName('Lawn blades')
+    const count = mesh?.visible ? mesh.geometry.instanceCount : 0
+    let floating = 0,
+      buried = 0
+    for (let i = 0; i < count; i++) {
+      const root = mesh.geometry.attributes.root
+      const gap = root.getY(i) - terrainHeight(root.getX(i), root.getZ(i))
+      if (gap > 0.001) floating++
+      if (gap < -0.05) buried++
+    }
+    return { count, floating, buried }
+  }
+
+  async function northernTraffic() {
+    const wheels = () => instances('Ballard Bridge Road wheels', 160)
+    const before = wheels()
+    await wait(90)
+    const pairs = movements(before, wheels())
+    const moving = pairs.filter(
+      ({ item, prev }) => [4, 5, 6].reduce((sum, i) => sum + item.a[i] * prev.a[i], 0) < 0.985,
+    ).length
+    return { moving }
+  }
+  window.audit = {
+    hardware,
+    place,
+    subject,
+    contacts,
+    benchmark,
+    particles,
+    inspect,
+    grass,
+    northernTraffic,
+  }
 })()
