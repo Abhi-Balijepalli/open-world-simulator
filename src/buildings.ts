@@ -5,6 +5,10 @@ import {
   type Finish,
   type SplitWall,
 } from './buildingFinishes.ts'
+import { neighborhoodLot, shopBlock } from './neighborhoodLots.ts'
+import { pioneerCollective, pioneerDeck } from './pioneerCollective.ts'
+import { slateApartments } from './slateApartments.ts'
+import { anneLandmark } from './anneLandmark.ts'
 import { roofColor } from './roofColors.ts'
 import type { Tint } from './roofBrick.ts'
 import { passageWalls, streetEnvelope, type Passage } from './passages'
@@ -150,6 +154,7 @@ class Batch {
     splitFront: boolean,
     opening?: Passage,
     probes?: number[][],
+    site?: ReturnType<typeof neighborhoodLot>,
   ) {
     const begin = this.positions.length / 3
     const firstWindow = this.faces[7].length
@@ -167,7 +172,12 @@ class Batch {
         : [fallback[0] * tone, fallback[1] * tone, fallback[2] * tone])
     let splitWall: SplitWall | undefined
     let standard = false
-    if (
+    if (site) {
+      if (site.name === 'The Pioneer Collective')
+        pioneerCollective(this, ring, base, h, bottom, fixtures)
+      else if (site.name === 'Slate Apartments') slateApartments(this, ring, base, h, bottom)
+      else anneLandmark(this, ring, base, h, bottom)
+    } else if (
       !plazaDetails(this, ring, x, z, base, h, bottom) &&
       !belltownDetails(this, ring, x, z, base, h, bottom) &&
       !towerDetails(this, ring, x, z, base, h, opening?.underside ?? bottom)
@@ -383,6 +393,7 @@ export function skyline(scene: T.Scene, local?: import('./local').Outlines) {
     lots.push({ row, height, north, x, z, w, d, polygon, ring, correction, batch })
   }
   for (const { row, height, north, x, z, w, d, polygon, ring, correction, batch } of lots) {
+    const site = neighborhoodLot(north, row, polygon)
     const house = north && w * d < 350 && height < 11
     // Reserve detailed entries and parapets for the commercial streets of
     // Ballard and the 15th Avenue West corridor through Interbay.
@@ -396,13 +407,17 @@ export function skyline(scene: T.Scene, local?: import('./local').Outlines) {
       street === 'NW MARKET ST' ||
       street === 'LEARY AVE NW' ||
       street === '22ND AVE NW' ||
-      street === '15TH AVE W'
+      street === '15TH AVE W' ||
+      shopBlock(x, z, lat, lon, house)
     const h =
       belltownHeight(x, z, towerHeight(x, z, height, w, d), w, d) ||
       (house ? 4.6 + rand() * 3.1 : ((w * d > 900 ? 3 : 1) + Math.floor(rand() * 3)) * 3.5)
     const draw = rand()
     const custom =
-      (plazaDistrict(x, z, h) ? 0 : undefined) ?? belltownStyle(x, z, h) ?? towerStyle(x, z, h)
+      site?.style ??
+      (plazaDistrict(x, z, h) ? 0 : undefined) ??
+      belltownStyle(x, z, h) ??
+      towerStyle(x, z, h)
     const finish = custom === undefined ? mappedFinish(row, north) : undefined
     const roofTint = custom === undefined ? roofColor(row, north) : undefined
     const style =
@@ -447,12 +462,15 @@ export function skyline(scene: T.Scene, local?: import('./local').Outlines) {
       north && row === 176,
       passage,
       correction?.probes,
+      site,
     )
     buildings.push({
       x,
       z,
       w,
-      h,
+      // The open roof terrace is walkable. Only the penthouse and the
+      // stair cover rise to the registered maximum height.
+      h: site?.name === 'The Pioneer Collective' ? pioneerDeck(h) : h,
       d,
       base,
       passage,

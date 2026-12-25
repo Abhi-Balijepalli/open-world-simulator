@@ -68,6 +68,15 @@ function displayTile(room: number, variant: number): Swatch {
 }
 
 const corridors = new Set([
+  'QUEEN ANNE AVE N',
+  'W GALER ST',
+  'W MCGRAW ST',
+  'W MERCER ST',
+  'MERCER ST',
+  'W ROY ST',
+  '14TH AVE NW',
+  'NW 51ST ST',
+  'W DRAVUS ST',
   'BALLARD AVE NW',
   'LEARY AVE NW',
   'NW VERNON PL',

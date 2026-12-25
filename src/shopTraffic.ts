@@ -32,6 +32,26 @@ const loops: Waypoint[][] = [
     [70, 2010, 'MADISON ST'],
     [-29, 2013, '1ST AVE'],
   ],
+  // Clockwise turns keep cars on the near side of 15th, Dravus and
+  // Queen Anne Avenue. All three loops follow two-way SDOT links.
+  [
+    [931, -5265, 'NW 51ST ST'],
+    [760, -5364, '15TH AVE NW'],
+    [842, -5504, 'NW 53RD ST'],
+    [1012, -5406, '14TH AVE NW'],
+  ],
+  [
+    [-422, -3710, '17TH AVE W'],
+    [-371, -3804, 'W DRAVUS ST'],
+    [-281, -3753, '16TH AVE W'],
+    [-336, -3657, 'W BARRETT N ST'],
+  ],
+  [
+    [68, -1478, '1ST AVE W'],
+    [137, -1594, 'W GARFIELD ST'],
+    [224, -1543, 'QUEEN ANNE AVE N'],
+    [170, -1419, 'W GALER ST'],
+  ],
 ]
 
 // Use the same centerlines and curb setbacks that the terrain draws. Limit

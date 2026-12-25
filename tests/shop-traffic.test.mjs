@@ -16,11 +16,12 @@ const places = [
   [349.128, 1652.108], // Fifth
 ]
 const map = sharedStreetProfiles()
-test('all three closed circuits stay on SDOT pavement and slow into corners', () => {
+test('all six closed circuits stay on SDOT pavement and slow into corners', () => {
   const traffic = shopTraffic(4)
-  assert.equal(traffic.routes.length, 3)
-  for (const route of traffic.routes) {
-    assert.ok(route.length > 800 && route.cars.length >= 10)
+  assert.equal(traffic.routes.length, 6)
+  for (const [i, route] of traffic.routes.entries()) {
+    if (i < 3) assert.ok(route.length > 800 && route.cars.length >= 10)
+    else assert.ok(route.length > 380 && route.cars.length >= 4)
     for (let i = 0; i < route.length; i += 0.8) {
       const p = route.curve.getPointAt(i / route.length)
       const t = route.curve.getTangentAt(i / route.length)
@@ -40,7 +41,7 @@ test('all three closed circuits stay on SDOT pavement and slow into corners', ()
       }
     }
   }
-  assert.equal(slow.size, 3)
+  assert.equal(slow.size, traffic.routes.length)
 })
 
 test('shop walkers keep to concrete outside building outlines on both passes', () => {

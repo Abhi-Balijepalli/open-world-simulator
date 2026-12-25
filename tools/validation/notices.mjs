@@ -30,6 +30,10 @@ for (const [path, meta] of Object.entries(packages)) {
   assert(license, 'Check licensing of ' + name)
   let heading = name + ' ' + version
   let notice = read(path + '/' + license)
+  if (name === 'three') {
+    // Physical storefront signs include outlines from Three's Helvetiker Bold.
+    notice += '\n\nHelvetiker Bold\n\n' + read(path + '/examples/fonts/LICENSE')
+  }
   if (name === 'mgrs') {
     const info = read(path + '/readme.md')
     const start = info.indexOf('Licensed under the MIT license except')

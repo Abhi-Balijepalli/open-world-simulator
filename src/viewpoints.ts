@@ -1,3 +1,4 @@
+import { neighborhoodLots } from './neighborhoodLots.ts'
 import { campus, campusSites } from './campus-sites.ts'
 import { sites, spawn, terrainHeight, sole, grid, land } from './world.ts'
 
@@ -12,6 +13,7 @@ export const northSites = [
 export const destinations = [
   ...sites.map((site) => campusSites.find((s) => s.name === site.name) ?? site),
   ...campusSites.filter((s) => s !== campus.gallery && !sites.some((site) => s.name === site.name)),
+  ...neighborhoodLots,
   ...northSites,
 ]
 export const mainDestinations = sites.length
@@ -212,6 +214,10 @@ export const viewpoints = [
     0.195, // Clear the 18.6% grade under forward thrust with no lift input.
   ),
   pose('Kerry Park', -209.61, terrainHeight(-209.61, -1267.1) + 2.45, -1267.1, -0.105, 0.016),
+  pose('The Pioneer Collective', 895.4, 18.35, -5281.9, -2.265, -0.12, 'The Pioneer Collective'),
+  pose('Slate Apartments', -404.45, 20.15, -3744.78, -0.39, 0.06, 'Slate Apartments'),
+  pose('SIFF Cinema Uptown', -311.9, 48.7, -570.8, 3.005, -0.085, 'SIFF Cinema Uptown'),
+  pose('Upper Queen Anne', 169.94, 129.2, -1418.7, -2.58, -0.11),
 ]
 
 export function startingView(name: string | null) {

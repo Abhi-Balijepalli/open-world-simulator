@@ -57,11 +57,14 @@ export function circuits(roads: Road[], plan = loops) {
           const next = sign === 1 ? b : a
           if (distance(next) >= distance(current)) continue
           const end = sign === 1 ? r.end : r.begin
-          const margin = Math.min(7, r.length * 0.17)
+          // Pull the curve closer to the junction on local streets. A full
+          // seven-metre setback cuts across the sidewalk on a tight right turn.
+          const margin = Math.min(7, r.width * 0.64, r.length * 0.17)
+          const lane = Math.min(1.89, r.width / 4)
           const count = Math.ceil((r.length - 2 * margin) / 9)
           for (let j = 0; j <= count; j++) {
             const s = margin + (j * (r.length - 2 * margin)) / count
-            const p = r.frame(sign === 1 ? s : r.length - s, sign * 1.89)
+            const p = r.frame(sign === 1 ? s : r.length - s, sign * lane)
             path.push(new T.Vector3(p.x, 0, p.z))
           }
           if (end.signal && r.length - r.begin.inset - r.end.inset >= 17) {

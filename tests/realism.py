@@ -43,6 +43,10 @@ SCENES = [
     ("queen-anne", "Queen Anne · ridge and broadcast towers", "Queen Anne Hill"),
     ("counterbalance", "Queen Anne Avenue N · uphill grade", "Queen Anne climb"),
     ("kerry", "Kerry Park · sunset on the skyline", "Kerry Park"),
+    ("tommer", "Ballard · The Pioneer Collective", "The Pioneer Collective"),
+    ("slate", "Interbay · Slate Apartments", "Slate Apartments"),
+    ("uptown", "Queen Anne · SIFF Cinema Uptown", "SIFF Cinema Uptown"),
+    ("galer", "Upper Queen Anne · Galer Street", "Upper Queen Anne"),
 ]
 
 
