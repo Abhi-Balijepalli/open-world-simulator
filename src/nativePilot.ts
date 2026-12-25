@@ -2,7 +2,6 @@ import * as T from 'three'
 import { MeshBasicNodeMaterial, MeshPhysicalNodeMaterial } from 'three/webgpu'
 import {
   cameraProjectionMatrix,
-  float,
   uint,
   materialColor,
   mix,
@@ -18,6 +17,7 @@ import {
   vec4,
   wgslFn,
 } from 'three/tsl'
+import { exhaustLight } from './thrusters'
 import { skyUniforms } from './climate'
 import { pilotLamps, pilotContact } from './pilotLighting'
 
@@ -65,8 +65,14 @@ function finish(source: T.MeshStandardMaterial) {
   return m
 }
 
-// Camera-facing plane around the moving nozzle's long axis. A projection
-// along that axis would disappear when the pilot turns side-on.
+// The scalar declarations and vector constructors are the only syntax
+// differences in the shared exhaust model.
+const jetColor = wgslFn(`
+fn nozzleRadiance(st:vec2f, drive:vec4f)->vec3f {
+  ${exhaustLight.replaceAll('float ', 'let ').replaceAll('vec3(', 'vec3f(')}
+}
+`)
+
 function plume(source: T.ShaderMaterial) {
   const m = new MeshBasicNodeMaterial({
     transparent: true,
@@ -74,32 +80,20 @@ function plume(source: T.ShaderMaterial) {
     side: T.DoubleSide,
     depthWrite: false,
     toneMapped: false,
+    forceSinglePass: true,
+    fog: false,
   })
-  const power = uniform(0).onRenderUpdate(() => source.uniforms.power.value)
-  const time = uniform(0).onRenderUpdate(() => source.uniforms.time.value)
+  const drive = uniform(source.uniforms.drive.value as T.Vector4)
   const center = modelViewMatrix.element(uint(3)).xyz
   const axis = modelViewMatrix.element(uint(1)).xyz
-  const across = axis.normalize().cross(center.negate().normalize())
-  const acrossUnit = across.div(across.length().max(0.0001))
-  const x = positionLocal.x.mul(modelViewMatrix.element(uint(0)).xyz.length())
-  m.vertexNode = cameraProjectionMatrix.mul(
-    vec4(center.add(acrossUnit.mul(x)).add(axis.mul(positionLocal.y)), 1),
-  )
-  const v = uv().y.oneMinus()
-  const u = uv()
-    .x.mul(2)
-    .sub(1)
-    .add(v.mul(23).sub(time.mul(31)).sin().mul(0.019).mul(v))
-  const square = u.mul(u).negate()
-  const shock = v.mul(30).sub(time.mul(16)).sin().mul(0.24).add(0.76)
-  const halo = square.mul(4).exp().mul(uv().y.pow(3))
-  const jet = square.mul(v.add(1).mul(29)).exp().mul(uv().y)
-  const core = square.mul(94).exp().mul(uv().y.pow(2)).mul(shock)
-  m.colorNode = vec3(0.04, 0.35, 0.9)
-    .mul(halo)
-    .add(vec3(0.23, 0.76, 1).mul(jet))
-    .add(vec3(1.7, 1.7, 1.6).mul(core))
-  m.opacityNode = power.mul(halo.mul(5).add(jet.mul(7)).min(float(1)))
+  const across = axis.cross(center.negate())
+  const side = across.div(across.length().max(0.0001))
+  const radius = modelViewMatrix.element(uint(0)).xyz.length()
+  const ribbon = axis.mul(positionLocal.y).add(side.mul(positionLocal.x).mul(radius))
+  const disc = vec3(positionLocal.xy.mul(radius), 0.019)
+  m.vertexNode = cameraProjectionMatrix.mul(vec4(center.add(mix(ribbon, disc, positionLocal.z)), 1))
+  m.colorNode = jetColor({ st: uv(), drive })
+  m.opacityNode = drive.y
   return m
 }
 export function nativePilot(...roots: T.Object3D[]) {
@@ -110,7 +104,7 @@ export function nativePilot(...roots: T.Object3D[]) {
     const result =
       source instanceof T.MeshStandardMaterial
         ? finish(source)
-        : source instanceof T.ShaderMaterial && source.uniforms.power
+        : source instanceof T.ShaderMaterial && source.uniforms.drive
           ? plume(source)
           : source
     cache.set(source, result)

@@ -5,7 +5,8 @@ import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { flightMixer, type SuitFrame } from './suitMotion'
 import { steelHands } from './steelHands'
 import { jets } from './thrusters'
-import { sole } from './world'
+import { sole, land } from './world'
+import { pavementHeight } from './urbanSurface'
 
 async function parseSuit(data: ArrayBuffer) {
   const header = new DataView(data)
@@ -82,11 +83,11 @@ function character(camera: T.PerspectiveCamera, asset: GLTF) {
     }
   })
   lightPilot(body, hands.group)
-  const exhaust = jets()
+  const exhaust = jets((x, z) => (land(x, z) ? pavementHeight(x, z) : NaN))
   const boots = markers.slice(0, 2).map(() => {
     const origin = new T.Group()
     rig.add(origin)
-    exhaust.nozzle(origin, 0, 0.86, 0.37)
+    exhaust.nozzle(origin)
     return origin
   })
   const feet = [new T.Vector3(), new T.Vector3()]
@@ -123,7 +124,7 @@ function character(camera: T.PerspectiveCamera, asset: GLTF) {
       holder.position.copy(feet[i]).applyMatrix4(localMatrix)
       holder.rotation.x = pose.cruise * Math.PI * 0.5
     })
-    exhaust.burn(time, pose.airPower, pose.sprint)
+    exhaust.burn(time, pose, p)
   }
   return {
     model: rig,
