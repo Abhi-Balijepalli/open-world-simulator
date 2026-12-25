@@ -1,7 +1,7 @@
 import * as T from 'three'
 import type { Player } from './world.ts'
 import { flightBalance } from './flightBalance.ts'
-import { punchPose, type Punch } from './punchPose.ts'
+import { punchPose, type Punch, type Grip } from './punchPose.ts'
 
 export type SuitFrame = Player & {
   forward: number
@@ -13,6 +13,7 @@ export type SuitFrame = Player & {
   wet: boolean
   hit: boolean
   punch?: Punch
+  grip?: Grip
 }
 
 const { damp, smoothstep, clamp } = T.MathUtils
@@ -256,7 +257,7 @@ export function flightMixer(model: T.Object3D, clips: T.AnimationClip[]) {
     if (p.punch) {
       strike.apply(p.punch, p.pitch, cruise)
       state = p.punch.left ? 'Punch_L' : 'Punch_R'
-    }
+    } else if (p.grip && grounded) strike.hold(p.grip)
     return { ...attitude, cruise, airPower, sprint }
   }
   return {

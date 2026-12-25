@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
-import { punchCycle, type Punch } from './punchPose.ts'
+import { punchCycle, type Punch, type Grip } from './punchPose.ts'
 
 const { clamp, smoothstep, damp } = T.MathUtils
 type Side = 'L' | 'R'
@@ -293,7 +293,15 @@ export function steelHands(camera: T.PerspectiveCamera, model: T.Object3D) {
     charge: number,
     shot: number,
     speed: number,
-    motion?: { yaw: number; pitch: number; ax?: number; ay?: number; az?: number; punch?: Punch },
+    motion?: {
+      yaw: number
+      pitch: number
+      ax?: number
+      ay?: number
+      az?: number
+      punch?: Punch
+      grip?: Grip
+    },
     braking = 0,
   ) {
     const dt = clamp(elapsed - last, 0, 0.1)
@@ -385,8 +393,17 @@ export function steelHands(camera: T.PerspectiveCamera, model: T.Object3D) {
         )
       }
     }
+    const grip = !strike && motion?.grip
+    if (grip) {
+      const { weight, release } = grip
+      right.arm.position.y += (0.032 + 0.024 * release) * weight * fov
+      right.arm.position.z -= (0.043 + 0.096 * release) * weight
+      right.arm.rotation.x += (0.29 + 0.14 * release) * weight
+      right.arm.rotation.z -= (0.37 - 0.2 * release) * weight
+      right.wrist.rotation.x -= 0.105 * weight
+    }
     left.update(aim, air, strike?.fist)
-    right.update(aim, air, strike?.fist)
+    right.update(aim, air, grip ? 0.66 * grip.weight * (1 - grip.release) : strike?.fist)
     screen(tool, charge)
     ring(charge, strike ? 0 : shot)
   }

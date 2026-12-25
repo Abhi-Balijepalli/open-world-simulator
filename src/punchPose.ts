@@ -2,6 +2,7 @@ import * as T from 'three'
 import type { Swing } from './punch.ts'
 
 export type Punch = Swing
+export type Grip = { weight: number; release: number }
 const { smoothstep, clamp } = T.MathUtils
 
 // Animation follows the combat clock, including on a skipped impact frame.
@@ -139,5 +140,25 @@ export function punchPose(body: T.Object3D) {
       bone.quaternion.slerp(rest, 1 - (digit ? fist : guard))
     }
   }
-  return { apply, restore }
+  // A carried object uses the same arm chain and restoration order. Keep
+  // the right fist forward of the knee, then open it on the upward swing.
+  function hold({ weight, release }: Grip) {
+    if (!weight) return
+    for (const { bone, rest } of tracked) rest.copy(bone.quaternion)
+    active = true
+    body.getWorldQuaternion(root)
+    const { upper, elbow, hand, digits } = arms[1]
+    direction.set(-0.44 + 0.22 * release, -0.91 + 0.62 * release, 0.27 + 0.6 * release)
+    point(upper, elbow, weight)
+    direction.set(-0.13 + 0.31 * release, -0.24 + 0.82 * release, 0.91)
+    point(elbow, hand, weight)
+    const curl = weight * (1 - release)
+    for (const [i, digit] of digits.entries()) {
+      if (!digit || digit.parent !== hand) continue
+      if (i === 4) angles.set(0.74, 0.41, -0.34)
+      else angles.set(0.03 * (i - 1), 0, -(1.32 + 0.095 * i))
+      digit.quaternion.slerp(delta.setFromEuler(angles), curl)
+    }
+  }
+  return { apply, restore, hold }
 }

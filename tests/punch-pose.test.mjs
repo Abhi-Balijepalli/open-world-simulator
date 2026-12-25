@@ -138,3 +138,26 @@ test('helmet knuckles cross the sight, curl fully and return to a relaxed hand',
     assert.ok(finger.quaternion.equals(rest))
   }
 })
+
+test('cleanup grip opens on the upward toss and returns control to the idle clip', (t) => {
+  const { body, links } = rig()
+  const clips = ['Idle', 'Hover', 'Fly'].map((name) => new T.AnimationClip(name, 1, []))
+  const mix = flightMixer(body, clips)
+  t.after(() => mix.dispose())
+  const left = pos(links.Hand_L)
+  const right = pos(links.Hand_R)
+  const foot = pos(links.Foot_R)
+  function grip(release) {
+    mix.tick(0.016, { ...frame, grip: { weight: 1, release } })
+    assert.deepEqual(pos(links.Hand_L), left)
+    assert.deepEqual(pos(links.Foot_R), foot)
+    return pos(links.Hand_R)
+  }
+  const hold = grip(0)
+  assert.ok(links.Index_R.quaternion.angleTo(new T.Quaternion()) > 1)
+  const toss = grip(1)
+  assert.ok(toss.z > hold.z && toss.y > hold.y)
+  assert.ok(links.Index_R.quaternion.equals(new T.Quaternion()))
+  mix.tick(0.016, frame)
+  assert.deepEqual(pos(links.Hand_R), right)
+})
