@@ -78,12 +78,11 @@ export function detailLevel(scene: T.Scene) {
   const districts = scene.children
     .filter((o): o is T.Mesh => o.userData.district)
     .map((tile) => {
-      // Batch orders trim (5) before crown (6). A draw range ending at
-      // trim.start still submits an empty WebGPU draw for that group.
+      // Keep the crown (6) at every distance and remove whole groups.
+      // Empty draw ranges alone still incur a WebGPU submission per group.
       const full = tile.geometry.groups
-      const last = full.at(-1)
-      const trim = last?.materialIndex === 5 ? last : undefined
-      return { tile, full, coarse: trim ? full.slice(0, -1) : full, end: trim?.start ?? Infinity }
+      const mid = full.filter((group) => group.materialIndex !== 7)
+      return { tile, full, mid, coarse: mid.filter((group) => group.materialIndex !== 5) }
     })
   const terrain = scene.children.filter((o) => o.userData.updateTerrain)
   const last = new T.Vector3(Infinity, Infinity, Infinity)
@@ -101,14 +100,14 @@ export function detailLevel(scene: T.Scene) {
       bridge.visible = distance < range + 700 || eye.y > 1500
       railings.visible = distance < fine + 700
     }
-    for (const { tile, full, coarse, end } of districts) {
+    const shopRange = [95, 155, 230, 350][quality]
+    for (const { tile, full, mid, coarse } of districts) {
       const g = tile.geometry
       const { center, radius } = g.boundingSphere!
       const d = Math.hypot(eye.x - center.x, eye.z - center.z)
       tile.visible = d < range + radius || eye.y > 1500
-      const farDetail = Math.hypot(d, eye.y - center.y) > fine + radius
-      g.groups = farDetail ? coarse : full
-      g.setDrawRange(0, farDetail ? end : Infinity)
+      const distance = Math.hypot(d, eye.y - center.y) - radius
+      g.groups = distance > fine ? coarse : distance > shopRange ? mid : full
     }
   }
 }

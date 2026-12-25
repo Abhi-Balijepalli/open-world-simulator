@@ -1,6 +1,7 @@
 // KOMO Plaza's two street fronts. Keep custom panels, roofs and lighting in
 // the same district buffer and destruction range as the mapped wall.
 import { ShapeUtils, Vector2 } from 'three'
+import { storefronts } from './storefronts.ts'
 import type { Point } from './world.ts'
 type Batch = { positions: number[]; colors: number[]; uv: number[]; faces: number[][] }
 type Tone = [number, number, number]
@@ -140,6 +141,8 @@ export function plazaDetails(
       detail(0, 3.66, 0.24, w + 0.082, 0.15, 0.55, rail)
       detail(0, 0.19, 0.24, w + 0.07, 0.39, 0.49, rail)
       if (w > 12) {
+        if (g.faces[7])
+          storefronts(g, ox, oz, ux, uz, w, base + 3.79, 14917 * (i + 5), 2.5, 'arcade')
         for (const k of [-1, 1]) {
           detail(k * 1.33, 1.53, 0.44, 0.132, 3.12, 0.35, zinc)
           detail(k * 0.165, 1.47, 0.44, 0.062, 0.89, 0.097, stone)

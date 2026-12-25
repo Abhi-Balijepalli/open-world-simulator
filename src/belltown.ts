@@ -1,4 +1,5 @@
 import { ShapeUtils, Vector2 } from 'three'
+import { storefronts } from './storefronts.ts'
 import type { Point } from './world.ts'
 type Geometry = { positions: number[]; uv: number[]; colors: number[]; faces: number[][] }
 type Tint = [number, number, number]
@@ -180,6 +181,19 @@ export function belltownDetails(
       for (let u = 1; u < width - 0.4; u += 4.6)
         beam(u, u + 0.28, start, h - start, 0.21, twin ? zinc : charcoal)
       if (width > 10) {
+        if (g.faces[7])
+          storefronts(
+            g,
+            (a.x + b.x) / 2,
+            (a.z + b.z) / 2,
+            dx,
+            dz,
+            width,
+            base + 4.2,
+            Math.floor(x * 653 + i * 683),
+            1.4,
+            'podium',
+          )
         beam(0.4, width - 0.4, 4.2, 0.28, 1.4, charcoal)
         for (let u = 0.8; u < width - 1; u += 3.4) {
           beam(u, u + 0.12, start, 4.2 - start, 0.24, charcoal)
