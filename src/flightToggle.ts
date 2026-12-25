@@ -1,9 +1,8 @@
+import { cruise } from './propulsion.ts'
 import { clamp, land, sole, terrainHeight, type Player } from './world.ts'
 
 // The pilot stays under the regular movement and collision solver. During
 // assistance, move() receives zero steering and no boost, even for Shift+F.
-const cruise = 62
-const response = 0.16
 const liftHeight = 2.45
 const duration = 0.5
 
@@ -32,10 +31,9 @@ export function flightToggle(surface = terrainHeight) {
       return 0
     }
     elapsed += dt
-    // Invert the exponential motor response for a desired end-of-step
-    // velocity. Thrust stays bounded, including after an interrupted dive.
-    const motor = (vy: number) =>
-      clamp((p.vy + (vy - p.vy) / -Math.expm1(-dt / response)) / cruise, -1, 1)
+    // Request a vertical speed. The same thrust and steering limits
+    // govern manual flight, an interrupted dive and both landing modes.
+    const motor = (vy: number) => clamp(vy / cruise, -1, 1)
     if (mode === 'lift') {
       const u = Math.min(1, elapsed / duration)
       const y = start + liftHeight * u * u * (3 - 2 * u)
@@ -56,7 +54,7 @@ export function flightToggle(surface = terrainHeight) {
         reset()
         return motor(0)
       }
-      return motor(-Math.min(limit, Math.sqrt(180 * p.y), p.y / (2 * dt)))
+      return motor(-Math.min(limit, Math.sqrt(70 * p.y), p.y / (2 * dt)))
     }
 
     if (elapsed < brakeTime) return motor(0)

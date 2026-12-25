@@ -1,5 +1,6 @@
 import { elevation } from './elevation.ts'
 import coastlines from '../data/shoreline.json' with { type: 'json' }
+import { propel, cruise, gravity, airDrag } from './propulsion.ts'
 import { constrain } from './flightArea.ts'
 // Local meters. Grid south follows the approximate downtown avenue bearing.
 export const rad = Math.PI / 180
@@ -81,6 +82,10 @@ export function spawn() {
     vx: 0,
     vy: 0,
     vz: 0,
+    // Net powered acceleration before contact, without hover trim or impact impulses.
+    ax: 0,
+    ay: 0,
+    az: 0,
     grounded: false,
   }
 }
@@ -110,7 +115,7 @@ export function move(
         : 13
       : boost
         ? 370 + (1 - density) * 70
-        : 62
+        : cruise
   const pitch = walking ? 0 : p.pitch
   const c = Math.cos(p.yaw),
     s = Math.sin(p.yaw)
@@ -118,20 +123,34 @@ export function move(
   const dz = c * Math.cos(pitch) * forward - s * strafe
   const dy = walking ? 0 : vertical + Math.sin(pitch) * forward
   const scale = brake ? 0 : speed / Math.max(1, Math.hypot(dx, dy, dz))
-  // Exponential motor response keeps thrust independent of the display rate.
-  const tau = brake ? 0.055 : walking ? 0.09 : wet ? 0.075 : boost && (dx || dy || dz) ? 0.32 : 0.16
-  const thrust = 1 - Math.exp(-dt / tau)
   if (freefall && !walking && !wet && !brake) {
-    const drag = 1 / (1 + p.speed * density * 0.00155 * dt)
+    p.ax = p.ay = p.az = 0
+    const drag = 1 / (1 + Math.hypot(p.vx, p.vy, p.vz) * density * airDrag * dt)
     p.vx *= drag
     p.vz *= drag
-    p.vy = (p.vy - 9.81 * dt) * drag
+    p.vy = (p.vy - gravity * dt) * drag
+  } else if (walking) {
+    // Foot traction does not drive the flight nozzles.
+    p.ax = p.ay = p.az = 0
+    const traction = 1 - Math.exp(-dt / (brake ? 0.055 : 0.09))
+    p.vx += (dx * scale - p.vx) * traction
+    p.vy = 0
+    p.vz += (dz * scale - p.vz) * traction
   } else {
-    p.vx += (dx * scale - p.vx) * thrust
-    p.vy += (dy * scale - p.vy) * thrust
-    p.vz += (dz * scale - p.vz) * thrust
+    propel(p, dx * scale, dy * scale, dz * scale, dt, density, wet, boost, brake)
   }
+  const vx = p.vx,
+    vz = p.vz
   constrain(p, dt)
+  // A clipped velocity isn't a brake impulse. Release the blocked part
+  // of the spool while preserving the thrust along the boundary.
+  if (p.vx !== vx || p.vz !== vz) {
+    const bx = vx - p.vx,
+      bz = vz - p.vz
+    const blocked = Math.max(0, (p.ax * bx + p.az * bz) / (bx * bx + bz * bz))
+    p.ax -= blocked * bx
+    p.az -= blocked * bz
+  }
   const x = p.x + p.vx * dt
   const z = p.z + p.vz * dt
   const nextLand = land(x, z)
@@ -141,7 +160,7 @@ export function move(
     if (z === p.z) p.vz = 0
     p.x = x
     p.z = z
-  } else p.vx = p.vz = 0
+  } else p.ax = p.az = p.vx = p.vz = 0
   const floor = nextLand && !crossedWall ? surfaceHeight(p.x, p.z) + sole : -95
   p.y += p.vy * dt
   if (wet && !vertical && !forward && !brake) {
@@ -155,10 +174,12 @@ export function move(
   p.grounded = floor > 0 && p.y <= floor + (walking ? 0.28 : 0.00001) && vertical <= 0
   if (p.grounded || p.y < floor || p.y >= 18000) {
     p.y = p.grounded ? floor : clamp(p.y, floor, 18000)
-    p.vy = 0
+    p.vy = p.ay = 0
+    if (p.grounded) p.ax = p.az = 0
   }
   if (!wet && p.y < 0) {
     // Initial water impact dissipates most kinetic energy before submerged drag.
+    p.ax = p.ay = p.az = 0
     p.vx *= 0.22
     p.vz *= 0.22
     p.vy *= 0.22
