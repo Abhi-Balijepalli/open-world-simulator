@@ -52,7 +52,7 @@ test('tires and walkers emit bounded contacts on the actual Seattle paving only 
   })
   t.after(() => vite.close())
   t.mock.method(T.TextureLoader.prototype, 'load', () => new T.Texture())
-  const { pavement, pavementHeight } = await vite.ssrLoadModule('/src/urbanSurface.ts')
+  const { pavement, pavementHeight, pavementKind } = await vite.ssrLoadModule('/src/urbanSurface.ts')
   const { cityTraffic, trafficCameraDistance, trafficContacts } =
     await vite.ssrLoadModule('/src/urbanTraffic.ts')
   const { vehiclePose, mountWheels, TireTravel } = await vite.ssrLoadModule('/src/urbanVehicles.ts')
@@ -61,6 +61,15 @@ test('tires and walkers emit bounded contacts on the actual Seattle paving only 
   const roads = districtRoads(),
     paths = campusWalks()
   pavement(scene, roads, paths)
+  // The acute 4th W corner previously left a raised sidewalk across both
+  // tracks of Denny's eastbound lane, creating an 11 cm jump at the tread.
+  const denny = roads.find((r) => r.name === 'DENNY WAY' && r.begin.name === '4TH W AVE')
+  for (let d = 1; d < 22; d += 0.25) {
+    for (const side of [1.08, 2.7]) {
+      const { x, z } = denny.frame(d, side)
+      assert.equal(pavementKind(x, z), 'asphalt', 'tire track at ' + [x, z])
+    }
+  }
   const broad = roads.find((r) => r.name === 'BROAD ST' && r.begin.name === 'DENNY WAY')
   const pose = vehiclePose(new T.Matrix4(), broad.frame(70, -1.9), -1)
   const normal = new T.Vector3().setFromMatrixColumn(pose, 1)

@@ -679,6 +679,9 @@ export function automobile(color: number, utility: boolean, parked: boolean) {
   )
 }
 
+// Sixteen facets limit radial error to 6.5 mm even on the distant tread.
+const nearSides = 22,
+  farSides = 16
 export function rollingWheel() {
   const kit = new StreetKit()
   const axleX = (
@@ -688,9 +691,11 @@ export function rollingWheel() {
     length: number,
     rough: number,
     id = 0,
+    target = kit,
   ) => {
-    kit.add(
-      new T.CylinderGeometry(diameter * 0.5, diameter * 0.5, length, 22),
+    const sides = target === kit ? nearSides : farSides
+    target.add(
+      new T.CylinderGeometry(diameter * 0.5, diameter * 0.5, length, sides),
       color,
       x,
       0,
@@ -729,7 +734,7 @@ export function rollingWheel() {
   }
   axleX(steel, 0.095, 0.104, 0.017, 0.194, chromeID)
   const far = new StreetKit()
-  far.pole(black, -0.011, 0, 0, 0.678, 0.192, 'x')
+  axleX(black, -0.011, 2 * axle, 0.192, 0.738, 0, far)
   far.pole(steel, 0.089, 0, 0, 0.423, 0.016, 'x')
   return new Fleet('Road wheels', kit, 307, false, far)
 }
@@ -804,7 +809,7 @@ export class TireTravel {
 // leave a small visible gap even when the ideal tire is exactly tangent.
 const bottom = new T.Vector3()
 export function tireGap(matrix: T.Matrix4, spin: number, detailed: boolean) {
-  const step = (2 * Math.PI) / (detailed ? 22 : 10)
+  const step = (2 * Math.PI) / (detailed ? nearSides : farSides)
   const angle = Math.round((Math.PI / 2 - spin) / step) * step
   bottom
     .set(detailed ? -offset : -0.011, -axle * Math.sin(angle), axle * Math.cos(angle))

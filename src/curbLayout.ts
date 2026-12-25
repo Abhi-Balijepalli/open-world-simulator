@@ -17,11 +17,10 @@ type Leg = {
   halfWidth: number
   lift: number
   length: number
-  at: (d: number, side: number) => Point
+  at: (d: number, side: number) => Point & { dx: number; dz: number }
 }
 
 export const walkWidth = 3.1
-const radius = walkWidth + 0.7
 
 export function rampHeight(before: number) {
   return 0.008 + 0.112 * Math.min(1, Math.max(0, before / 1.42))
@@ -41,10 +40,25 @@ function connect(p: Point, a: Leg, b: Leg) {
   if (theta < 0.68 || theta > 3.3) return
   const straight = theta > 2.84
   const cosine = Math.cos(theta)
+  let radius = walkWidth + 0.7
   const distance = (u: number, v: number) =>
     straight ? 3 : ((u + radius) * cosine + v + radius) / Math.sin(theta)
-  const cutA = distance(a.halfWidth, b.halfWidth),
+  let cutA = distance(a.halfWidth, b.halfWidth),
     cutB = distance(b.halfWidth, a.halfWidth)
+  // A short, acute junction can run out of room for the usual return.
+  // At Denny and 4th W a square sidewalk end would then cross a live lane.
+  // Fit a tighter arc to the actual road tangents at the available limits.
+  if (cosine > 0 && (cutA > a.length / 2 || cutB > b.length / 2)) {
+    radius = walkWidth + 0.05
+    const u = a.at(a.length / 2, a.halfWidth + radius)
+    const v = b.at(b.length / 2, -b.halfWidth - radius)
+    const det = u.dx * v.dz - u.dz * v.dx
+    if (det < 0.5) return
+    const x = v.x - u.x,
+      z = v.z - u.z
+    cutA = a.length / 2 + (x * v.dz - z * v.dx) / det
+    cutB = b.length / 2 + (x * u.dz - z * u.dx) / det
+  }
   if (cutA < 0 || cutB < 0 || cutA > a.length / 2 || cutB > b.length / 2) return
   const from = a.at(cutA, a.halfWidth + radius),
     to = b.at(cutB, -b.halfWidth - radius)
@@ -85,12 +99,15 @@ export function fitCurbs(roads: Road[]) {
     for (const sign of [1, -1]) {
       const end = sign === 1 ? r.begin : r.end
       if (!end.name) continue
-      const at = (d: number, side: number) => r.frame(sign === 1 ? d : r.length - d, sign * side)
+      const at = (d: number, side: number) => {
+        const p = r.frame(sign === 1 ? d : r.length - d, sign * side)
+        return { x: p.x, z: p.z, dx: sign * p.dx, dz: sign * p.dz }
+      }
       const point = at(0, 0)
       const key = [Math.round(point.x * 10), Math.round(point.z * 10)].join(',')
       if (!groups.has(key)) groups.set(key, { point, legs: [] })
       groups.get(key)!.legs.push({
-        angle: Math.atan2(sign * point.dz, sign * point.dx),
+        angle: Math.atan2(point.dz, point.dx),
         at,
         end,
         lift: 0.028 + r.width * 0.0004,
