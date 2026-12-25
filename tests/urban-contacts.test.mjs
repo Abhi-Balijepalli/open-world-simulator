@@ -55,6 +55,7 @@ test('tires and walkers emit bounded contacts on the actual Seattle paving only 
   const { pavement, pavementHeight, pavementKind } = await vite.ssrLoadModule('/src/urbanSurface.ts')
   const { cityTraffic, trafficCameraDistance, trafficContacts } =
     await vite.ssrLoadModule('/src/urbanTraffic.ts')
+  const { districtMotors } = await vite.ssrLoadModule('/src/flightAudio.ts')
   const { vehiclePose, mountWheels, TireTravel } = await vite.ssrLoadModule('/src/urbanVehicles.ts')
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera()
@@ -139,6 +140,8 @@ test('tires and walkers emit bounded contacts on the actual Seattle paving only 
     assert.equal(hits.foot + hits.tire, count)
   }
   assert.ok(hits.foot > 0 && hits.tire > 0)
+  assert.ok(districtMotors.cars.some((car) => car.speed > 0))
+  assert.ok(districtMotors.cars.every((car) => car.id > 0 && car.range2 < 65 ** 2))
   const gaps = trafficContacts()
   assert.ok(gaps.feet > 0 && gaps.tires > 0)
   assert.ok(worstFoot < 0.01 && worstTire < 0.02)
@@ -146,5 +149,6 @@ test('tires and walkers emit bounded contacts on the actual Seattle paving only 
   camera.position.y += 100
   for (let f = 91; f <= 120; f++) update(f / 30, camera, 2)
   assert.deepEqual(hits, before)
+  assert.equal(districtMotors.cars.length, 0)
   assert.deepEqual(trafficContacts(), { feet: 0, tires: 0, maxFootGap: 0, maxTireGap: 0 })
 })

@@ -56,6 +56,7 @@ test('the moving fleet follows grade with four grounded tires per car and sleeps
   })
   t.after(() => vite.close())
   const { ballardTraffic, tickBallardTraffic } = await vite.ssrLoadModule('/src/ballardTraffic.ts')
+  const { bridgeMotors } = await vite.ssrLoadModule('/src/flightAudio.ts')
   const scene = new T.Scene()
   ballardTraffic(scene, frame, from, to, height)
   const vehicles = scene.children.filter((m) => m.name.endsWith('District traffic'))
@@ -86,6 +87,12 @@ test('the moving fleet follows grade with four grounded tires per car and sleeps
       })
     const start = centers().filter((p) => p.distanceTo(eye) < 120)
     assert.ok(start.length > 3)
+    assert.ok(bridgeMotors.cars.length > 0)
+    for (const car of bridgeMotors.cars) {
+      const source = eye.clone().add(new T.Vector3(car.x, car.y - 0.55 + 0.028, car.z))
+      assert.ok(start.some((center) => center.distanceTo(source) < 0.001))
+      assert.ok(car.id < 0 && (car.speed === 10.7 || car.speed === 13.3))
+    }
     tickBallardTraffic(87.125, eye)
     const end = centers()
     for (const p of start) {
@@ -94,5 +101,6 @@ test('the moving fleet follows grade with four grounded tires per car and sleeps
     }
   }
   tickBallardTraffic(89, eye.copy(spawn()))
+  assert.equal(bridgeMotors.cars.length, 0)
   assert.ok(scene.children.every((m) => !m.visible))
 })

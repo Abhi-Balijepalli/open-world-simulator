@@ -38,6 +38,7 @@ import { passingOffset } from './urbanPassing'
 import { curbPassing } from './curbPassing'
 import type { Patch } from './curbClutter'
 import { reactions, braceFoot } from './pedestrianReaction'
+import { districtMotors } from './flightAudio'
 
 const tire = 0x17191d
 // Tapered cloth profiles keep cuffs, hems and backpack straps distinct
@@ -524,6 +525,7 @@ export function cityTraffic(
       route,
       car,
       range: farRoutes.has(route) ? 211 : 343,
+      soundId: order + 1,
       ...motorists.choose(car.paint, order++),
       pos: new T.Vector3(),
       chassis: new T.Matrix4(),
@@ -612,11 +614,13 @@ export function cityTraffic(
       if (near(a[12], item.shadow.elements[13], a[14], 301))
         shadow.setMatrixAt(shadow.count++, item.shadow)
     }
+    districtMotors.clear()
     for (const item of moving) {
       const { pos, car } = item
       if (!near(pos.x, 22, pos.z, item.range)) continue
       const m = chassis(item)
       item.body.move(m, undefined, item.dye)
+      districtMotors.record(item.soundId, camera.position, m, item.travel.speed, item.kind)
       // Tangents a wheelbase apart give the steering angle on bends.
       const { route, travel } = item
       route.curve.getTangentAt(((car.at + wheelbase) % route.length) / route.length, dir)

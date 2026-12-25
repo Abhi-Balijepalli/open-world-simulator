@@ -2,6 +2,7 @@ import * as T from 'three'
 import { automobile, rollingWheel, vehiclePose, mountWheels } from './urbanVehicles'
 import { northRoute } from './northTraffic.ts'
 import { random } from './world.ts'
+import { bridgeMotors } from './flightAudio'
 
 let update: ((time: number, eye: T.Vector3) => void) | undefined
 export function tickBallardTraffic(time: number, eye: T.Vector3) {
@@ -53,6 +54,7 @@ export function ballardTraffic(
   const tires = rollingWheel()
   const route = northRoute(frame, from, to, height)
   const { length, surface } = route
+  let soundId = 0
   const lanes = [-4.8, -1.6, 1.6, 4.8].flatMap((x) => {
     const outside = Math.abs(x) > 2
     const n = Math.round(length / (outside ? 80 : 103))
@@ -60,6 +62,7 @@ export function ballardTraffic(
     return Array.from({ length: n }, (_, i) => ({
       x,
       speed,
+      soundId: --soundId,
       offset: ((i + 0.72 * rand()) * length) / n,
       body: cars[Math.floor(rand() * cars.length)],
     }))
@@ -81,6 +84,7 @@ export function ballardTraffic(
   const range = 640
   let visible = false
   update = (time, eye) => {
+    bridgeMotors.clear()
     const near = route.near(eye, range)
     if (near !== visible) {
       visible = near
@@ -97,6 +101,7 @@ export function ballardTraffic(
       if ((point.x - eye.x) ** 2 + (point.z - eye.z) ** 2 + eye.y ** 2 > range ** 2) continue
       vehiclePose(pose, point, Math.sign(car.x), surface)
       car.body.move(pose)
+      bridgeMotors.record(car.soundId, eye, pose, Math.abs(car.speed), 'sedan')
       mountWheels(tires, pose, -Math.abs(d) / 0.339, false, 0, undefined, undefined, surface)
       pose.elements[13] += 0.028
       shades.setMatrixAt(shades.count++, pose)
