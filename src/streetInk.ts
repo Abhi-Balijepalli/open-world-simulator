@@ -1,9 +1,12 @@
 import * as T from 'three'
-import { streetProfiles } from './streetProfiles.ts'
+import { streetKind, streetProfiles } from './streetProfiles.ts'
 import { asphaltTexture } from './streetTextures.ts'
 
 // The table and material texture are shared by the central and outer DEM.
 const data = streetProfiles()
+export function terrainStreetKind(x: number, z: number) {
+  return streetKind(data, x, z)
+}
 const cells = new T.DataTexture(
   data.ranges,
   data.side,

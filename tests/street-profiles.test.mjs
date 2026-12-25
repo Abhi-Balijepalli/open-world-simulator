@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { roadbeds } from '../src/distantStreets.ts'
-import { streetProfiles } from '../src/streetProfiles.ts'
+import { streetKind, streetProfiles } from '../src/streetProfiles.ts'
 
 const data = streetProfiles()
 // Read the packed shader input, including its 8-bit count and 24-bit offset.
@@ -68,4 +68,23 @@ test('crossing setbacks follow cross streets and stay off hairpin bends', () => 
   )
   assert.ok(downtown.begin > 7 && downtown.begin < 9)
   assert.ok(downtown.end > 7 && downtown.end < 9)
+})
+
+test('terrain road contacts use the rendered width and sidewalks without overriding intersecting asphalt', () => {
+  for (const { points, name } of roadbeds) {
+    for (const { x, z } of points) assert.equal(streetKind(data, x, z), 'asphalt', name)
+  }
+  const intersection = {
+    x: 0,
+    z: 0,
+    side: 1,
+    cell: 50,
+    ranges: new Uint32Array([2]),
+    profiles: new Float32Array([0, 15, 1, 0, 40, 5, 0, 0, 20, 0, 0, 1, 40, 4, 0, 0]),
+  }
+  assert.equal(streetKind(intersection, 10, 21), 'concrete')
+  assert.equal(streetKind(intersection, 10, 23.11), 'ground')
+  assert.equal(streetKind(intersection, 20, 21), 'asphalt')
+  assert.equal(streetKind(intersection, -1, 15), 'ground')
+  assert.equal(streetKind(intersection, 43, 15), 'asphalt')
 })

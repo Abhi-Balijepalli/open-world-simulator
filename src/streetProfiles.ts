@@ -110,3 +110,29 @@ export function streetProfiles() {
   })
   return { ranges, profiles, rows, recordsPerRow, side, cell, margin, x: sheet.x, z: sheet.z }
 }
+
+// Measure the same union as detailStreet. This is a material query. The
+// terrain shader draws these roads directly on the DEM without raising it.
+export function streetKind(data: ReturnType<typeof streetProfiles>, x: number, z: number) {
+  const column = Math.floor((x - data.x) / data.cell)
+  const row = Math.floor((z - data.z) / data.cell)
+  if (column < 0 || column >= data.side || row < 0 || row >= data.side) return 'ground'
+  const range = data.ranges[row * data.side + column],
+    p = data.profiles
+  const first = range >>> 8,
+    limit = first + (range & 255)
+  let walk = false
+  for (let j = first; j < limit; j++) {
+    const i = j * 8,
+      dx = x - p[i],
+      dz = z - p[i + 1],
+      tx = p[i + 2],
+      tz = p[i + 3]
+    const along = Math.min(p[i + 4], Math.max(0, dx * tx + dz * tz))
+    const distance = (dx - along * tx) ** 2 + (dz - along * tz) ** 2
+    const half = p[i + 5]
+    if (distance <= half * half) return 'asphalt'
+    if (distance <= (half + 3.1) ** 2) walk = true
+  }
+  return walk ? 'concrete' : 'ground'
+}

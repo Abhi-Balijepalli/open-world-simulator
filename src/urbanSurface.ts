@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { terrainStreetKind } from './streetInk.ts'
 import { pavementIndex } from './sidewalkContact.ts'
 import { cos30, eastScale, southScale, grids } from './elevation'
 import { type Corner, rampHeight, walkWidth } from './curbLayout.ts'
@@ -468,7 +469,7 @@ export function pavementHeight(x: number, z: number) {
 /** Highest supporting material. Terrain-only streets have no separate mesh. */
 export function pavementKind(x: number, z: number): PavingKind {
   pavementHeight(x, z)
-  return last.kind
+  return last.kind === 'ground' ? terrainStreetKind(x, z) : last.kind
 }
 
 export function pavement(scene: T.Scene, roads: Road[], walks: Road[]) {
