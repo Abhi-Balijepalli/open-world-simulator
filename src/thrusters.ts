@@ -6,7 +6,8 @@ type Drive = { airPower: number; cruise: number; sprint: number }
 type Motion = Pick<SuitFrame, 'y' | 'speed' | 'vy' | 'braking' | 'wet'>
 
 // Both renderers trace the same short ray through a closed, nozzle-local
-// volume. The gas flows along -Y. Drive = seconds, light, load, boost.
+// volume. Flow follows -Y. Drive = seconds, light, load, boost.
+// A negative boost selects water instead of combustion on both paths.
 export const exhaustLight = /* glsl */ `
   // A camera can enter the jet when a wall pushes the chase view forward.
   // Only integrate the entrance face, or the exit face when already inside.
@@ -16,7 +17,8 @@ export const exhaustLight = /* glsl */ `
   vec3 ray = normalize((point-eye) * vec3(1.,-1.,1.));
   float clock = drive.x;
   float load = drive.z;
-  float boost = drive.w;
+  bool immersed = drive.w<0.;
+  float boost = max(0.,drive.w);
 
   // Isotropic distance to the throat, independent of jet length. The core
   // and the annular lip stay round when looking straight up the nozzle.
@@ -28,7 +30,10 @@ export const exhaustLight = /* glsl */ `
   float ring = exp(-lip*lip)*smoothstep(.27,.97,-view.y);
   float throat = exp(-dist*dist*270.)*(1.64+.58*load) + ring*(.37+.23*load);
   float bloom = exp(-dist*dist*27.)*.21 + exp(-dist*dist*7.8)*(.037+.017*boost);
-  vec3 nozzle = vec3(1.,.88,.67)*throat*(1.-smoothstep(.08,.98,view.y)) + vec3(.058,.42,1.)*bloom;
+  float underwater = step(.5,-drive.w);
+  vec3 coreTint = mix(vec3(1.,.88,.67),vec3(.37,.95,1.),underwater);
+  vec3 haloTint = mix(vec3(.058,.42,1.),vec3(.035,.68,.87),underwater);
+  vec3 nozzle = coreTint*throat*(1.-smoothstep(.08,.98,view.y)) + haloTint*bloom;
 
   // Intersect the supporting cylinder with the near and far caps. Clamp
   // both denominators so exact side and axial views have finite limits.
@@ -49,6 +54,23 @@ export const exhaustLight = /* glsl */ `
   for (int i=0; i<12; i++) {
     vec3 q = p+ray*(enter+(float(i)+.5)*stride);
     float v = q.y;
+    // The submerged core breaks up into a widening, turbulent column
+    // of entrained water as the flow slows.
+    if (immersed) {
+      float flow = 18.*v - clock*(16.+13.*load);
+      vec2 eddy = vec2(sin(flow+q.z*8.),cos(.79*flow-q.x*7.));
+      vec2 delta = q.xz+eddy*(.015+.083*v)*v;
+      float rWater = length(delta);
+      float spread = .105+v*(.23+.046*sin(flow+13.*q.x));
+      float film = (rWater/spread-.78)*4.;
+      float flecks = .54+.27*sin(82.*delta.x+flow)*cos(54.*delta.y-1.3*flow)
+                           +.18*sin(69.*rWater-flow*1.7);
+      float froth = (exp(-film*film)*.75+exp(-rWater*rWater/(spread*spread)))*flecks;
+      float stem = exp(-rWater*rWater*122.)*exp(-8.*v);
+      glow += (vec3(.28,.83,1.)*stem+vec3(.09,.62,.76)*froth*.46)
+             *(1.-smoothstep(.1,.81,v));
+      continue;
+    }
     // Pressure cells stay nearly stationary. The turbulent mixing layer
     // streams through them and starts breaking into filaments downstream.
     float travel = v*(23.+18.*load)-clock*(38.+17.*boost);
@@ -172,9 +194,10 @@ export function jets(floor: Receiver) {
         const t = time + phase
         const pulse = 1 + 0.045 * Math.sin(37 * t) + 0.023 * Math.sin(61 * t)
         const light = levels ? 0.97 * (1 - Math.exp(-1.53 * level)) : level
-        drive.set(t, light * pulse, load, boost)
+        drive.set(t, light * pulse * (p.wet ? 0.69 : 1), load, p.wet ? -1 : boost)
         spill?.(jet.visible && !p.wet ? drive.y * (1 + load * 0.55) : 0)
-        jet.scale.set(width, Math.max(0.001, level * length * pulse * (1 + 0.16 * thin)), width)
+        const reach = p.wet ? 0.93 - 0.12 * load : 1 + 0.16 * thin
+        jet.scale.set(width, Math.max(0.001, level * length * pulse * reach), width)
       }
     },
   }
