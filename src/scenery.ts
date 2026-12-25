@@ -3,6 +3,8 @@ import { skyline } from './buildings'
 import { landscape } from './terrain'
 import * as T from 'three'
 import { waterfront } from './waterfront'
+import { ballardBridge } from './ballardBridge'
+import { ballardTraffic } from './ballardTraffic'
 
 export function part(
   parent: T.Object3D,
@@ -46,6 +48,8 @@ export function city(scene: T.Scene, local?: import('./local').Outlines) {
   drawCampus(scene)
   const buildings = skyline(scene, local)
   waterfront(scene, buildings)
+  const bridge = ballardBridge(scene)
+  ballardTraffic(scene, bridge.root.matrix, bridge.from, bridge.to, bridge.height)
   scene.traverse((obj) => {
     if (
       obj instanceof T.Mesh &&
@@ -62,6 +66,8 @@ export function city(scene: T.Scene, local?: import('./local').Outlines) {
 // Batches retain stable face indices through a strike or repair. Suppress
 // small facade details outside their visual range while keeping tower crowns.
 export function detailLevel(scene: T.Scene) {
+  const bridge = scene.getObjectByName('Ballard Bridge')
+  const railings = bridge?.children.find((o) => o.userData.bridgeTrim)
   const districts = scene.children
     .filter((o): o is T.Mesh => o.userData.district)
     .map((tile) => {
@@ -82,6 +88,11 @@ export function detailLevel(scene: T.Scene) {
     for (const tile of terrain) tile.userData.updateTerrain(eye, quality)
     const range = [2100, 3200, 4600, 7800][quality]
     const fine = [320, 660, 1160, 2200][quality]
+    if (bridge && railings) {
+      const distance = eye.distanceTo(bridge.position)
+      bridge.visible = distance < range + 700 || eye.y > 1500
+      railings.visible = distance < fine + 700
+    }
     for (const { tile, full, coarse, end } of districts) {
       const g = tile.geometry
       const { center, radius } = g.boundingSphere!
