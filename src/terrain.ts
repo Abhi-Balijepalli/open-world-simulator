@@ -3,11 +3,11 @@ import { paintStreets } from './distantStreets'
 import { terrainIndices, terrainStride } from './terrainLod'
 import grassURL from '../assets/materials/leafy_grass_diff_1k.jpg'
 import { concreteTexture } from './streetTextures'
-import { footprints } from './footprints'
+import { footprints, northFootprints } from './footprints'
 import { skyUniforms } from './climate'
 import * as T from 'three'
 import { cos30, eastScale, grids, southScale, type Region } from './elevation'
-import { terrainHeight, lake, mainland, type Point } from './world'
+import { terrainHeight, shorelines, type Point } from './world'
 
 const maps = import.meta.glob<string>('../assets/environment/*.jpg', {
   eager: true,
@@ -28,9 +28,11 @@ function detailMap(src: string) {
 const grass = detailMap(grassURL),
   paving = concreteTexture()
 
+const urbanGrid = (g: Region) => g.name === 'city' || g.name === 'north'
+
 function ambientMap(g: Region) {
   const canvas = document.createElement('canvas')
-  const side = g.name === 'city' ? 3072 : 1536
+  const side = urbanGrid(g) ? 3072 : 1536
   canvas.width = canvas.height = side
   const c = canvas.getContext('2d')!
   c.fillStyle = '#ff0000'
@@ -41,7 +43,7 @@ function ambientMap(g: Region) {
   c.globalCompositeOperation = 'multiply'
   c.fillStyle = '#b4b4b4'
   c.beginPath()
-  for (const [, ring] of footprints) {
+  for (const [, ring] of footprints.concat(northFootprints)) {
     const east = (ring[0][1] + 122.3493) * 75000,
       south = (47.6205 - ring[0][0]) * 111200
     if (east < g.x - 150 || east > g.right + 150 || south < g.z - 150 || south > g.bottom + 150)
@@ -50,7 +52,7 @@ function ambientMap(g: Region) {
     for (const [lat, lon] of ring) c.lineTo((lon + 122.3493) * 75000, (47.6205 - lat) * 111200)
     c.closePath()
   }
-  c.shadowBlur = g.name === 'city' ? 6 : 8
+  c.shadowBlur = urbanGrid(g) ? 6 : 8
   c.shadowColor = '#000b'
   c.fill()
   const map = new T.CanvasTexture(canvas)
@@ -59,7 +61,7 @@ function ambientMap(g: Region) {
 }
 function streetDetail(mat: T.MeshLambertMaterial, g: Region) {
   const ao = ambientMap(g)
-  mat.userData.terrainSurface = { grass, paving, contact: ao }
+  mat.userData.terrainSurface = { grass, paving, contact: ao, region: g.name }
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, {
       ...streetUniforms,
@@ -111,9 +113,16 @@ function streetDetail(mat: T.MeshLambertMaterial, g: Region) {
         vec2 st=worldP.xz;
         float macro=texture2D(paving,st/26.).g;
         float small=texture2D(paving,st/3.6).g;
-        float blade=texture2D(grass,st/2.).g;
+        vec3 blade=texture2D(grass,st/1.53).rgb;
+        float fold=texture2D(grass,mat2(.8,-.6,.6,.8)*st/.83).g;
         grain=.66+macro*.77+small*.55;
-        base=mix(base,soil,closeUp*.72)*mix(grain,.49+blade*4.5,coverage);
+        base=mix(base,soil,closeUp*.72)*mix(grain,.49+blade.g*4.5,coverage);
+        // Broken stems reveal warm thatch below the greener ends. Rotate
+        // the second scan to break up rows on the long Seattle Center lawns.
+        float dry=clamp(.38+(macro-.23)*2.8+(small-.23)*1.1+blade.r*.23,0.,1.);
+        float fibre=clamp(.07+blade.g*2.72+fold*1.34,.33,1.86);
+        vec3 turf=mix(vec3(.086,.174,.057),vec3(.223,.234,.085),dry)*fibre;
+        base=mix(base,turf,closeUp*coverage*.91);
       }
       vec3 roadColor=mix(vec3(.9,.95,1.04),vec3(1.,.98,.92),smoothstep(.15,.32,reflectance));
       vec3 surface=mix(base,roadColor*reflectance*grain,road);
@@ -134,6 +143,7 @@ function streetDetail(mat: T.MeshLambertMaterial, g: Region) {
         // Cool light reflected from neighbouring surfaces and warm, localized
         // evening illumination. Leave the near campus lighting pass intact.
         outgoingLight+=diffuseColor.rgb*vec3(.035,.048,.065)*(.35+.65*road);
+        outgoingLight+=diffuseColor.rgb*vec3(.069,.084,.098)*closeUp*coverage*(1.-road);
         outgoingLight+=vec3(1.,.54,.22)*(1.-field.a)*(.023+diffuseColor.rgb*.66);
         // Faint grazing sky sheen over the dry road, attenuated near walls.
         float angle=1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.);
@@ -180,10 +190,10 @@ function material(g: Region) {
         )
     }
   }
-  if (g.name === 'city' || g.name === 'corridor') {
+  if (urbanGrid(g) || g.name === 'corridor') {
     // Match the vector shoreline rather than making a stepped coast from DEM cells.
     const edge = document.createElement('canvas')
-    edge.width = edge.height = g.name === 'city' ? 2048 : 1024
+    edge.width = edge.height = g.name === 'north' ? 4096 : g.name === 'city' ? 2048 : 1024
     const ctx = edge.getContext('2d')!
     ctx.fillStyle = 'black'
     ctx.fillRect(0, 0, edge.width, edge.height)
@@ -192,7 +202,7 @@ function material(g: Region) {
     ctx.scale(1 / eastScale, 1 / southScale)
     ctx.rotate(-Math.PI / 6)
     ctx.beginPath()
-    for (const ring of [mainland, lake]) {
+    for (const ring of shorelines) {
       ctx.moveTo(ring[0].x, ring[0].z)
       for (const p of ring) ctx.lineTo(p.x, p.z)
       ctx.closePath()
@@ -201,7 +211,7 @@ function material(g: Region) {
     ctx.fill('evenodd')
     mat.alphaMap = new T.CanvasTexture(edge)
     mat.alphaTest = 0.5
-    streetDetail(mat, g)
+    if (map) streetDetail(mat, g)
   }
   return mat
 }
@@ -262,8 +272,8 @@ function gridMesh(scene: T.Scene, g: Region, inner?: Region) {
         // flight. The normal buffer always comes from the full DEM above.
         const original = geo.index!
         const vertices = pos.array as Float32Array
-        const half = terrainIndices(nx, nz, indices, vertices, 2, g.name === 'city')
-        const quarter = terrainIndices(nx, nz, indices, vertices, 4, g.name === 'city')
+        const half = terrainIndices(nx, nz, indices, vertices, 2, urbanGrid(g))
+        const quarter = terrainIndices(nx, nz, indices, vertices, 4, urbanGrid(g))
         const fineCount = original.count,
           halfCount = half.length,
           quarterCount = quarter.length
@@ -280,7 +290,7 @@ function gridMesh(scene: T.Scene, g: Region, inner?: Region) {
           else geo.setDrawRange(fineCount + halfCount, quarterCount)
         }
       }
-      m.receiveShadow = !inner || g.name === 'city'
+      m.receiveShadow = !inner || urbanGrid(g)
       scene.add(m)
     }
 }
@@ -314,6 +324,5 @@ function seawall(scene: T.Scene, ring: Point[]) {
 }
 export function landscape(scene: T.Scene) {
   grids.forEach((g, i) => gridMesh(scene, g, grids[i - 1]))
-  seawall(scene, mainland)
-  seawall(scene, lake)
+  for (const ring of shorelines) seawall(scene, ring)
 }

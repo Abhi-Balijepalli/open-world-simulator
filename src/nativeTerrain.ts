@@ -1,4 +1,5 @@
 import { contactShadow } from './nativePilot'
+import { nativeBlades } from './nativeBlades'
 import type * as T from 'three'
 import { MeshLambertNodeMaterial } from 'three/webgpu'
 import {
@@ -10,6 +11,7 @@ import {
   sampler,
   uniform,
   uv,
+  vec2,
   vec3,
   wgslFn,
 } from 'three/tsl'
@@ -25,7 +27,8 @@ const cellSize = Math.ceil(sheet.size / cells.image.width)
 // coverage in blue and the inverse of the lamp field in alpha.
 const ground = wgslFn(/* wgsl */ `
 fn streetGround(p:vec2f, photo:vec3f, field:vec4f, footprint:vec2f,
-  grain:f32, blades:f32, distanceToEye:f32, quality:f32, cells:texture_2d<u32>,
+  grain:f32, blade:vec3f, fold:f32, broadTone:f32, stoneTone:f32, plants:f32, closeUp:f32,
+  distanceToEye:f32, quality:f32, cells:texture_2d<u32>, refs:texture_2d<u32>,
   profiles:texture_2d<f32>, scan:texture_2d<f32>, smp:sampler) -> vec4f {
   let sharp=1.-smoothstep(.24,.86,max(footprint.x,footprint.y));
   let coverage=clamp(field.b/max(.05,field.r),0.,1.);
@@ -33,13 +36,14 @@ fn streetGround(p:vec2f, photo:vec3f, field:vec4f, footprint:vec2f,
   let raw=field.g/max(.01,field.b);
   let tone=.115+.30*smoothstep(.24,.31,raw)+.11*smoothstep(.163,.205,raw);
   let reflectance=mix(raw,tone,.72*sharp);
-  let green=photo.g-dot(photo.rb,vec2f(.55,.45));
-  let plants=smoothstep(.025,.29,green/(.025+photo.g));
   let soil=mix(vec3f(.188,.184,.177),vec3f(.076,.121,.045),plants);
   var base=mix(soil,photo,.46);
   if(quality>.5){
-    let closeUp=1.-smoothstep(38.,224.,distanceToEye);
-    base=mix(base,soil,closeUp*.72)*mix(grain,.49+blades*4.5,plants);
+    base=mix(base,soil,closeUp*.72)*mix(grain,.49+blade.g*4.5,plants);
+    let dry=clamp(.38+(broadTone-.23)*2.8+(stoneTone-.23)*1.1+blade.r*.23,0.,1.);
+    let fibre=clamp(.07+blade.g*2.72+fold*1.34,.33,1.86);
+    let turf=mix(vec3f(.086,.174,.057),vec3f(.223,.234,.085),dry)*fibre;
+    base=mix(base,turf,closeUp*plants*.91);
   }
   let color=mix(vec3f(.9,.95,1.04),vec3f(1.,.98,.92),smoothstep(.15,.32,reflectance));
   var surface=mix(base,color*reflectance*grain,road);
@@ -48,7 +52,7 @@ fn streetGround(p:vec2f, photo:vec3f, field:vec4f, footprint:vec2f,
   let radius=select(select(760.,390.,quality<1.5),185.,quality<.5);
   let detail=1.-smoothstep(radius*.58,radius,distanceToEye);
   if(detail>0.){
-    let closeStreet=detailStreet(p,dx,dz,grain,quality,cells,profiles,scan,smp);
+    let closeStreet=detailStreet(p,dx,dz,grain,quality,cells,refs,profiles,scan,smp);
     road=mix(road,closeStreet.a,detail);
     surface=mix(surface,mix(base,closeStreet.rgb,closeStreet.a),detail);
   }
@@ -86,7 +90,7 @@ fn aggregate(p:vec2f, dx:vec2f, dz:vec2f, scan:texture_2d<f32>, smp:sampler) -> 
 
 // The shared SDOT index packs a 24-bit offset and an 8-bit count per cell.
 // Keep the edge and along-road coordinates in metres through turns and joins.
-fn detailStreet(p:vec2f, dx:vec2f, dz:vec2f, grain:f32, quality:f32, cells:texture_2d<u32>,
+fn detailStreet(p:vec2f, dx:vec2f, dz:vec2f, grain:f32, quality:f32, cells:texture_2d<u32>, refs:texture_2d<u32>,
   profiles:texture_2d<f32>, scan:texture_2d<f32>, smp:sampler) -> vec4f {
   let cell=vec2i(floor((p-vec2f(${sheet.x}.,${sheet.z}.))/${cellSize}.));
   if(any(cell<vec2i(0)) || any(cell>=vec2i(textureDimensions(cells,0)))){return vec4f(0.);}
@@ -101,7 +105,8 @@ fn detailStreet(p:vec2f, dx:vec2f, dz:vec2f, grain:f32, quality:f32, cells:textu
   var reach=0.;
   var turn=0.;
   for(var i=first;i<first+count;i++){
-    let addr=vec2u((i%stride)*2u,i/stride);
+    let id=textureLoad(refs,vec2u(i%1024u,i/1024u),0).r;
+    let addr=vec2u((id%stride)*2u,id/stride);
     let axis=textureLoad(profiles,addr,0);
     let link=textureLoad(profiles,addr+vec2u(1u,0u),0);
     let delta=p-axis.xy;
@@ -183,6 +188,7 @@ fn detailStreet(p:vec2f, dx:vec2f, dz:vec2f, grain:f32, quality:f32, cells:textu
 
 export function nativeTerrain(mat: T.MeshLambertMaterial): T.Material {
   const surface = mat.userData.terrainSurface
+  if (surface?.wind) return nativeBlades(surface.wind)
   if (!surface || !mat.map) return mat
   const material = new MeshLambertNodeMaterial({
     map: mat.map,
@@ -191,22 +197,34 @@ export function nativeTerrain(mat: T.MeshLambertMaterial): T.Material {
   })
   const p = positionWorld.xz
   const field = texture(surface.contact)
-  const grain = texture(surface.paving, p.div(26))
-    .g.mul(0.77)
-    .add(texture(surface.paving, p.div(3.6)).g.mul(0.55))
-    .add(0.66)
+  const broadTone = texture(surface.paving, p.div(26)).g
+  const stoneTone = texture(surface.paving, p.div(3.6)).g
+  const grain = broadTone.mul(0.77).add(stoneTone.mul(0.55)).add(0.66)
+  const photo = texture(mat.map).rgb.mul(attribute('color', 'vec3'))
+  const plants = photo.g
+    .sub(photo.rb.dot(vec2(0.55, 0.45)))
+    .div(photo.g.add(0.025))
+    .smoothstep(0.025, 0.29)
+  const closeUp = positionView.length().smoothstep(38, 224).oneMinus()
+  const grainUV = vec2(p.dot(vec2(0.8, 0.6)), p.dot(vec2(-0.6, 0.8))).div(0.83)
   const scan = texture(streetUniforms.asphalt.value)
   const result = ground({
     cells: textureLoad(cells),
+    refs: textureLoad(streetUniforms.streetRefs.value),
     profiles: textureLoad(streetUniforms.streetProfiles.value),
     scan,
     smp: sampler(scan),
     p,
-    photo: texture(mat.map).rgb.mul(attribute('color', 'vec3')),
+    photo,
     field,
     footprint: uv().fwidth().mul(surface.contact.image.width),
     grain,
-    blades: texture(surface.grass, p.div(2)).g,
+    broadTone,
+    stoneTone,
+    plants,
+    closeUp,
+    blade: texture(surface.grass, p.div(1.53)).rgb,
+    fold: texture(surface.grass, grainUV).g,
     distanceToEye: positionView.length(),
     quality: uniform(2).onRenderUpdate(() => skyUniforms.highDetail.value),
   })
@@ -215,7 +233,12 @@ export function nativeTerrain(mat: T.MeshLambertMaterial): T.Material {
   const warm = vec3(1, 0.54, 0.22).mul(field.a.oneMinus()).mul(result.rgb.mul(0.66).add(0.023))
   // Three reads emissiveNode in NodeMaterial.setupLighting. The Lambert
   // declarations in this release omit that optional node.
-  Object.assign(material, { emissiveNode: ambient.add(warm) })
+  const bounce = result.rgb
+    .mul(vec3(0.069, 0.084, 0.098))
+    .mul(closeUp)
+    .mul(plants)
+    .mul(result.a.oneMinus())
+  Object.assign(material, { emissiveNode: ambient.add(warm).add(bounce) })
   material.outputNode = contactShadow()
   return material
 }
