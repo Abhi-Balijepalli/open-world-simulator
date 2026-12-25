@@ -2,6 +2,7 @@
 // the Play gesture, long before the renderer and the flight mixer load.
 import latchUrl from '../assets/audio/servo.mp3'
 import voiceUrl from '../assets/audio/welcome.mp3'
+import weaponsUrl from '../assets/audio/weapons.mp3'
 
 const slider = document.querySelector<HTMLInputElement>('#volume')!
 const volumeKey = 'emerald.volume'
@@ -21,7 +22,15 @@ function makeBus() {
   environment.connect(master)
   master.connect(context.destination)
   master.gain.value = 0
-  return { context, environment, master }
+  return {
+    context,
+    environment,
+    master,
+    weapons: decode(context, weaponsUrl),
+    get muted() {
+      return silent || document.hidden || slider.valueAsNumber === 0
+    },
+  }
 }
 type Bus = ReturnType<typeof makeBus>
 let bus: Bus | undefined

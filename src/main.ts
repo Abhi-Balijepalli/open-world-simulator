@@ -1,6 +1,7 @@
 import { prepare } from './startup'
 import { audioBus, pauseSound, unlockSound } from './audioSession'
 import { flightAudio } from './flightAudio'
+import { weaponAudio } from './weaponAudio'
 import { cinema } from './cinema'
 import { texturesReady } from './worldTextures'
 import { coreBeam } from './coreBeam'
@@ -127,9 +128,10 @@ const fog = new T.FogExp2(0xffd5b6, 0.00026)
 scene.fog = fog
 const lighting = daylight(renderer, scene, sun, fill, fog)
 const weather = environment(scene)
+const armory = weaponAudio(camera, audioBus)
 const buildings = city(scene, localLayer?.buildings),
   lod = detailLevel(scene),
-  physics = damage(scene, buildings, sun)
+  physics = damage(scene, buildings, sun, armory.cue)
 const pilotSky = renderer instanceof T.WebGLRenderer ? pilotProbe(renderer, scene) : undefined
 await prepare('streets')
 const canopy = vegetation(scene, buildings)
@@ -142,10 +144,10 @@ const streetscape = urban(scene, particles.emit, buildings)
 const cleanup = streetCleanup(scene, camera, streetscape.baskets, streetscape.lots, physics, say)
 const mist = cityLight(scene, buildings)
 const lift = flightToggle(pavementHeight)
-const weapons = pilotWeapons(scene, camera, physics, say)
+const weapons = pilotWeapons(scene, camera, physics, say, armory.cue)
 const melee = closeCombat(physics, particles, say)
 
-const reactor = coreBeam(scene, camera, physics, say)
+const reactor = coreBeam(scene, camera, physics, say, armory.cue)
 // Include the two persistent reactor lights in both cameras. Changing the
 // number of lights between passes invalidates the cached depth shaders.
 const reflections = renderer instanceof T.WebGLRenderer ? shoreline(renderer, scene) : undefined
@@ -266,6 +268,7 @@ function say(message: string, location = false) {
 let priorHud = false
 let freshView = false
 function clearWake() {
+  armory.reset()
   physics.clearWater()
   particles.clearWater()
   freshView = true
@@ -318,6 +321,7 @@ function playClip() {
   if (first) view()
   sceneryCamera(false)
   if (!actor.previewing) controls.orbit = Math.PI + 0.28
+  armory.reset()
   melee.reset()
   weapons.reset()
   reactor.reset()
@@ -396,6 +400,7 @@ function home() {
 function openPage(title: string) {
   intro.end()
   pauseSound(true)
+  armory.reset()
   melee.reset()
   reactor.cancel()
   drag = undefined
@@ -645,6 +650,7 @@ window.onkeyup = (e) => {
   keys.delete(e.code)
 }
 window.onblur = () => {
+  armory.charge(0)
   melee.reset()
   keys.clear()
   drag = undefined
@@ -863,6 +869,7 @@ function tick(now: number, preparing = false) {
     say('Core beam disabled underwater')
   }
   const cost = reactor.prepare(actor, dt, p.speed)
+  armory.charge(reactor.state.charging ? reactor.state.amount : 0)
   charge -= cost
   const focus =
     controls.shake && actor && !controls.orbit && !scenic && !wet ? melee.combo.focus : 0

@@ -28,6 +28,7 @@ import {
   rubbleGeometry,
 } from './fracture'
 import { particleScale, particleHalfHeight, restOn, type SecondaryContact } from './particles'
+import type { WeaponCue } from './weaponAudio'
 
 // Successive shots excavate the floor of the same recess. Build one
 // larger opening on that face so the old back wall cannot cap a new cut.
@@ -60,7 +61,12 @@ function openings(b: Building, hits: Strike[]) {
   return cuts
 }
 
-export function damage(scene: T.Scene, buildings: Building[], sun: T.DirectionalLight) {
+export function damage(
+  scene: T.Scene,
+  buildings: Building[],
+  sun: T.DirectionalLight,
+  cue?: WeaponCue,
+) {
   const landmarks = landmarkCollision(scene)
   const fx = particles(scene)
   const journal = damageJournal(() => localStorage)
@@ -211,6 +217,11 @@ export function damage(scene: T.Scene, buildings: Building[], sun: T.Directional
     journal.events.set(keys[i], hits)
     fracture(i, hits)
     h.failed = b.hp === 0
+    if (h.failed) {
+      // The same free-fall time as crush(). Restoring a saved pile bypasses impact.
+      const seconds = Math.sqrt(Math.max(0, b.h - rubbleHeight(b)) / 4.905)
+      cue?.('collapse', Math.min(seconds / 5, 1), h)
+    }
     journal.flush()
     fx.breach(i, h, fractureRadius(h.joules, h.charge), impactNormal(b, h), b)
     return b.hp
@@ -356,6 +367,20 @@ export function damage(scene: T.Scene, buildings: Building[], sun: T.Directional
     return firstSurface(range)
   }
 
+  // Report only confirmed contacts. The ray and its endpoint are reused for
+  // later shots, so copy the coordinates for the delayed sound.
+  function weaponContact(
+    target: NonNullable<ReturnType<typeof trace>>,
+    point: T.Vector3,
+    joules: number,
+  ) {
+    const { x, y, z } = point
+    const water = !target.name && target.index < 0 && Math.abs(y) < 0.001 && !land(x, z)
+    // Compress the energy range relative to a fully charged core beam.
+    cue?.(water ? 'water' : 'impact', (joules / 6300000) ** 0.25, { x, y, z })
+    return water
+  }
+
   return {
     range,
     splash: fx.splash,
@@ -410,15 +435,16 @@ export function damage(scene: T.Scene, buildings: Building[], sun: T.Directional
       const target = firstSurface(range)
       ray.at(target?.distance ?? range, endpoint)
       if (!target) return miss
+      const charge = clamp(strength, 0, 1)
+      const joules = 700000 + 5600000 * charge ** 2
+      const water = weaponContact(target, endpoint, joules)
       if (target.name) return target.name + ' • Protected'
       if (target.index < 0) {
-        if (Math.abs(endpoint.y) < 0.001 && !land(endpoint.x, endpoint.z))
-          fx.emit('spray', endpoint.x, 0.08, endpoint.z, 65, 19)
+        if (water) fx.emit('spray', endpoint.x, 0.08, endpoint.z, 65, 19)
         return miss
       }
-      const charge = clamp(strength, 0, 1)
       const { x, y, z } = endpoint
-      return impact(target.index, { x, y, z, charge, joules: 700000 + 5600000 * charge ** 2 })
+      return impact(target.index, { x, y, z, charge, joules })
     },
     projectile(origin: T.Vector3, direction: T.Vector3, distance: number) {
       if (
@@ -438,9 +464,11 @@ export function damage(scene: T.Scene, buildings: Building[], sun: T.Directional
       const target = trace(index, t * limit, true)
       if (!target) return false
       const { x, y, z } = ray.at(target.distance, contact)
+      const joules = 450000
+      const water = weaponContact(target, contact, joules)
       if (target.index >= 0 && buildings[target.index].hp) {
-        impact(target.index, { x, y, z, joules: 450000 })
-      } else if (!target.name && target.index < 0 && !land(x, z) && Math.abs(y) < 0.001) {
+        impact(target.index, { x, y, z, joules })
+      } else if (water) {
         fx.emit('spray', x, 0.08, z, 48, 14)
       } else if (y >= 0) {
         fx.emit('spark', x, y, z, 19, 21)
@@ -450,7 +478,7 @@ export function damage(scene: T.Scene, buildings: Building[], sun: T.Directional
     },
     use(camera: T.Camera, tool: number, endpoint?: T.Vector3) {
       const target = sight(camera)
-      if (endpoint) ray.at(target?.distance ?? 220, endpoint)
+      const point = ray.at(target?.distance ?? 220, endpoint ?? contact)
       if (tool === 2 && ray.origin.y < 0) {
         if (!target) return 'Open water'
         const surface = 'surface' in target ? target.surface : target.name || 'Structure'
@@ -458,6 +486,8 @@ export function damage(scene: T.Scene, buildings: Building[], sun: T.Directional
       }
       if (!target) return 'No structure in range'
       const { distance, index, name } = target
+      const joules = tool === 1 ? 2200000 : 450000
+      if (tool !== 2) weaponContact(target, point, joules)
       if (name)
         return tool === 2 ? name + ' • ' + Math.round(distance) + ' m' : name + ' • Protected'
       if (index < 0) return 'No structure in range'
@@ -472,8 +502,8 @@ export function damage(scene: T.Scene, buildings: Building[], sun: T.Directional
           Math.round((buildings[index].hp / 3) * 100) +
           '% intact'
         )
-      const { x, y, z } = ray.at(distance, contact)
-      return impact(index, { x, y, z, joules: tool === 1 ? 2200000 : 450000 })
+      const { x, y, z } = point
+      return impact(index, { x, y, z, joules })
     },
     collide(p: Player, previous: T.Vector3) {
       player = p

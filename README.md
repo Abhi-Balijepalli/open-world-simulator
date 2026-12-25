@@ -29,6 +29,8 @@ Press **Esc** to skip the opening at any point. **Space** also skips the live sh
 
 **P → Settings → Sound volume** changes the mix. Set it to zero to mute. The browser remembers the setting. The suit, wind and water respond to flight, and the closest three moving vehicles within 65 m pan past the camera. Pausing the game or hiding the tab silences the mix.
 
+Try **Tower approach** in the map menu. Press **1** or **2** and then **Enter** to compare the pulse cannon with the heavier impact wave. Listen for the delay between firing and the sound returning from the wall. Hold **X** to hear the charge build, then release to fire. With a compatible pilot, **J** fires each shoulder launcher in turn. Boost past the Space Needle with **Shift + W** and brake with **B** to see the jets flare as thrust shifts to the palms.
+
 Add `?intro=0` to go straight from Play to flight, or `?autoplay` to skip the title too. Autoplay can require a keypress or click to start audio. A `?start=…` link preserves your destination through Play. Street inspections and section links launch directly. Automatic openings respect reduced motion and the in-game Camera motion preference.
 
 The default flight starts in a hover at Seattle Center. Click the landscape to lock the pointer. Aim with the mouse or arrow keys and press Escape to release the pointer. With the pointer free, drag the landscape to aim and press Enter to fire.
@@ -110,6 +112,8 @@ Run `python3 tests/startup.py http://127.0.0.1:5173/ --webgpu` to check the titl
 Run `python3 tests/opening.py http://127.0.0.1:5173/ --webgpu` to check the loading film, audio output, live flight, replay, skipping during a delayed load, mute persistence and reduced motion. Add `--linked` to check the personal intro or greeting on the development server.
 
 Run `python3 tests/core_beam.py http://127.0.0.1:5173/ --webgpu` for the [tower approach](docs/vertical-slice.md#tower-approach) in an isolated profile. Omit `--webgpu` for WebGL 2. Add `--manual` to test without the optional local character.
+
+Run `python3 tests/weapon_audio.py http://127.0.0.1:5173/ --webgpu` to check weapon playback, impact timing, pause, mute and collapse in a fresh browser profile. Add `--linked` for paired palm shots with the local pilot.
 
 Run `python3 tests/melee.py http://127.0.0.1:5173/ --webgpu` to walk up Broad Street, switch cameras during a combination and check that the pedestrian gets back up. The same renderer and model options apply.
 

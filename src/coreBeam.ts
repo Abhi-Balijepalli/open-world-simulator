@@ -4,6 +4,7 @@ import type { damage } from './damage'
 import type { localSuit } from './localSuit'
 import { coreCharge } from './coreCharge'
 import { reactorLight } from './reactorLight'
+import type { WeaponCue } from './weaponAudio'
 
 type Actor = ReturnType<ReturnType<typeof localSuit>['active']>
 
@@ -14,6 +15,7 @@ export function coreBeam(
   camera: T.PerspectiveCamera,
   physics: ReturnType<typeof damage>,
   say: (s: string) => void,
+  cue?: WeaponCue,
 ) {
   const state = coreCharge(),
     fx = reactorLight(scene)
@@ -68,6 +70,7 @@ export function coreBeam(
     if (fired) {
       const target = physics.aim(camera)
       dir.subVectors(target, source).normalize()
+      cue?.('core', state.power)
       const msg = physics.breach(source, dir, state.power, end)
       const distance = end.distanceTo(source)
       impact = distance > 0.1 && distance < physics.range - 0.01

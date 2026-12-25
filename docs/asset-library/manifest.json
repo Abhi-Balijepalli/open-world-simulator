@@ -856,6 +856,23 @@
       "textureResolution": null
     },
     {
+      "file": "assets/audio/weapons.mp3",
+      "name": "Powered suit weapon and impact sounds",
+      "category": "Audio",
+      "source": "Original effects generated with OpenAI Sound, edited and mixed for the game",
+      "creator": "Open World project",
+      "license": "Apache-2.0",
+      "originalUrl": "https://github.com/Abhi-Balijepalli/open-world/tree/feat/photorealistic-seattle-center/assets/audio",
+      "requiredAttribution": "See project license",
+      "collision": "None",
+      "lod": "Six effects in one 48 kHz mono MP3",
+      "status": "Bundled",
+      "fileSizeBytes": 154172,
+      "sha256": "fdf1a27131d7dede038e0987b1446a527d615277a996f2c5655527e57f4945f1",
+      "polygonCount": null,
+      "textureResolution": null
+    },
+    {
       "file": "assets/architecture/shop_interiors.webp",
       "name": "Seattle display interiors",
       "category": "Building finishes",

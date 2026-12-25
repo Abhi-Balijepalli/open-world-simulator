@@ -1,11 +1,11 @@
 # Seattle Center asset inventory
 
-See the [vertical slice guide](../vertical-slice.md) for gameplay and the [performance report](../performance/README.md) for browser measurements. The [manifest](manifest.json) records 46 public source files totaling 42,041,148 bytes at the 2026-12-25 check. Transfer size varies with bundling, compression, caching, font support and optional features.
+See the [vertical slice guide](../vertical-slice.md) for gameplay and the [performance report](../performance/README.md) for browser measurements. The [manifest](manifest.json) records 47 public source files totaling 42,195,320 bytes at the 2026-12-25 check. Transfer size varies with bundling, compression, caching, font support and optional features.
 
 | Source group | Files | Contents |
 | --- | ---: | --- |
 | Title and loading screen | 2 | [Seattle Center at dusk](emerald-dusk.webp) and the silent [Elliott Bay approach](../../assets/environment/elliott-bay.webm) captured in the game without a pilot |
-| Opening audio | 2 | Original spoken greeting and latch sound created with OpenAI Sound. The engine synthesizes flight and vehicle effects during play. |
+| Audio | 3 | Original greeting, latch and weapon effects created with OpenAI Sound. The engine synthesizes flight, vehicle, scanner and charging sounds during play. |
 | Shop displays | 1 | Eight interiors rendered in Blender for the street-level atlas |
 | Environment and surface detail | 13 | Poly Haven sunset HDR, turf color, five road maps, three Red Brick 03 maps, siding, concrete and roof tiles |
 | Aerial imagery and vegetation | 6 | Four NAIP orthophotos and two tree crown estimates |
@@ -16,7 +16,9 @@ See the [vertical slice guide](../vertical-slice.md) for gameplay and the [perfo
 
 The public flight is a 12-second, 30 fps VP9 recording rendered through WebGPU at Ultra quality. It follows a ferry toward the waterfront and ends above Elliott Bay. The browser requests the recording on Play when the opening is enabled. The public build hands off to the live camera as soon as rendering is ready.
 
-The optional personal flight, intro audio, synchronized second clip and greeting use the same loopback and same-origin checks as the pilot. Keep personal clips, raw scene recordings and any gameplay captures that use them outside Git and release assets. The production build contains the silent public flight and the two public MP3 files listed in the manifest.
+The optional personal flight, intro audio, synchronized second clip and greeting use the same loopback and same-origin checks as the pilot. Keep personal clips, raw scene recordings and any gameplay captures that use them outside Git and release assets. The production build contains the silent public flight and the three public MP3 files listed in the manifest.
+
+[Weapon audio](../../src/weaponAudio.ts) plays six cuts from one mono file. The game decodes it once when sound starts. A short synthesized transient keeps the first shot audible during decoding. Left and right emitters pan separately. Contact sounds travel back from the hit point and lose high frequencies with distance. A collapse starts only when the structure fails.
 
 ## Private DeltaPilot character
 

@@ -2,6 +2,7 @@ import * as T from 'three'
 import { shoulderJets } from './shoulderJets'
 import type { damage } from './damage'
 import type { localSuit } from './localSuit'
+import type { WeaponCue } from './weaponAudio'
 
 type Pilot = ReturnType<ReturnType<typeof localSuit>['active']>
 const axis = new T.Vector3(0, 0, 1)
@@ -17,6 +18,20 @@ function beams(camera: T.PerspectiveCamera) {
     toneMapped: false,
   })
   const halo = core.clone()
+  // From directly behind, the forearms hide most of the beams. A brief
+  // depth-tested corona spills past the fingers at the real muzzle position.
+  const corona = new T.RingGeometry(0, 0.5, 32, 10)
+  const colors = []
+  const points = corona.getAttribute('position')
+  for (let i = 0; i < points.count; i++) {
+    const r = 2 * Math.hypot(points.getX(i), points.getY(i))
+    const light = (1 - r) * (1.8 * Math.exp(-23 * r * r) + 0.47 * Math.exp(-3.5 * r * r))
+    colors.push(light, light, light)
+  }
+  corona.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+  const flash = core.clone()
+  flash.vertexColors = true
+  flash.fog = false
   const pair = [-1, 1].map((side) => {
     const g = new T.Group()
     g.name = side < 0 ? 'Left palm pulse' : 'Right palm pulse'
@@ -24,8 +39,10 @@ function beams(camera: T.PerspectiveCamera) {
     const glow = new T.Mesh(tube, halo)
     glow.scale.set(3.6, 3.6, 1)
     g.add(glow, new T.Mesh(tube, core))
-    camera.add(g)
-    return g
+    const flare = new T.Mesh(corona, flash)
+    flare.visible = false
+    camera.add(g, flare)
+    return { beam: g, flare }
   })
   const end = new T.Vector3(),
     origin = new T.Vector3(),
@@ -38,12 +55,17 @@ function beams(camera: T.PerspectiveCamera) {
     core.opacity = strength
     halo.opacity = 0.22 * strength
     camera.worldToLocal(end.copy(hit))
-    pair.forEach((beam, i) => {
+    flash.color.copy(halo.color).lerp(core.color, 0.29).multiplyScalar(1.8)
+    flash.opacity = strength * strength
+    pair.forEach(({ beam, flare }, i) => {
       beam.visible = life > 0 && end.z < -0.1 && (actor?.dual || i === (actor?.activePalm ?? 1))
+      flare.visible = beam.visible && !!actor && !helmet
       if (!beam.visible) return
       if (!actor) origin.set(0.34, -0.23, -0.9)
       else if (helmet) origin.copy(actor.muzzles[i])
       else camera.worldToLocal(origin.copy(actor.palms[i]))
+      flare.position.copy(origin)
+      flare.scale.setScalar((tool === 1 ? 0.92 : 0.7) * (1.22 - 0.22 * strength))
       beam.position.lerpVectors(origin, end, 0.5)
       beam.scale.set(radius, radius, dir.subVectors(end, origin).length())
       beam.quaternion.setFromUnitVectors(axis, dir.normalize())
@@ -56,9 +78,10 @@ export function pilotWeapons(
   camera: T.PerspectiveCamera,
   physics: ReturnType<typeof damage>,
   say: (message: string) => void,
+  cue?: WeaponCue,
 ) {
   const draw = beams(camera),
-    launchers = shoulderJets(scene)
+    launchers = shoulderJets(scene, cue)
   const target = new T.Vector3()
   let cooldown = 0,
     windup = 0,
@@ -81,6 +104,7 @@ export function pilotWeapons(
     track(actor)
     if (tool === 2) {
       cooldown = 0.3
+      cue?.('scanner', 1)
       say(physics.use(camera, tool))
       return
     }
@@ -114,6 +138,12 @@ export function pilotWeapons(
       windup = Math.max(0, windup - dt)
       if (!windup) {
         flash = 0.21
+        const shot = equipped === 1 ? 'blast' : 'pulse'
+        // The paired emitters share one target and one damage event.
+        if (actor?.dual) {
+          cue?.(shot, 0.7, undefined, -1)
+          cue?.(shot, 0.7, undefined, 1)
+        } else cue?.(shot, 1, undefined, actor?.activePalm === 0 ? -1 : 1)
         say(physics.use(camera, equipped, target))
       }
     }

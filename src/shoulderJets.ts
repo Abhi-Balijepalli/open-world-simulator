@@ -1,4 +1,5 @@
 import * as T from 'three'
+import type { WeaponCue } from './weaponAudio'
 
 type Impact = (origin: T.Vector3, direction: T.Vector3, remaining: number) => boolean
 const cycle = 2.3
@@ -128,7 +129,7 @@ function exhaust(material: T.Material) {
   return { trail, update }
 }
 
-export function shoulderJets(scene: T.Scene) {
+export function shoulderJets(scene: T.Scene, cue?: WeaponCue) {
   const shell = fuselage(),
     wings = airfoils()
   const finish = new T.MeshStandardMaterial({
@@ -222,6 +223,8 @@ export function shoulderJets(scene: T.Scene) {
     j.age = 0
     j.duration = T.MathUtils.clamp(0.38 + 0.022 * range, 0.46, 1.45)
     body.visible = j.wake.trail.visible = true
+    // The right shoulder is on the negative X side in rig space.
+    cue?.('rocket', 1, undefined, -j.sign)
   }
   function fly(j: Jet, impact: Impact) {
     const { body, path, duration } = j
