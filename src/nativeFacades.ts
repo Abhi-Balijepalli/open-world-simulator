@@ -1,3 +1,4 @@
+import { eveningWGSL } from './eveningGlass'
 import { roomFurniture } from './roomFurniture'
 import { apertures, roomWGSL, planSize, windowPlan } from './windowRooms'
 import { bayCounts, floorPitch } from './wallLayout'
@@ -35,6 +36,7 @@ import { skyUniforms } from './climate'
 import { lampResponse } from './nativeLamp'
 
 const rooms = wgslFn(roomWGSL)
+const eveningGlass = wgslFn(eveningWGSL)
 
 // Walk the existing roof-height atlas. Its contents change on destruction
 // and repair. Distances are world metres, mip levels grow with ray length.
@@ -42,16 +44,8 @@ const surroundings = wgslFn(/* wgsl */ `
 fn district(pt:vec3f, face:vec3f, view:vec3f, sun:vec3f, glass:f32,
   quality:f32, atlas:vec4f, roofs:texture_2d<f32>, smp:sampler)->vec4f {
   let distanceM=length(view);
-  if(quality<.5 || distanceM>2150.){return vec4f(0.,0.,1.,1.);}
+  if(quality<.5 || distanceM>4600.){return vec4f(0.,0.,1.,1.);}
   let origin=pt+face*2.6;
-  let tangent=vec2f(-face.z,face.x);
-  let near=face.xz*11.;
-  let mid=face.xz*25.;
-  let far=face.xz*54.;
-  let shade=.21*blocked(origin,near,1.,atlas,roofs,smp)
-           +.24*blocked(origin,mid+tangent*15.,1.6,atlas,roofs,smp)
-           +.24*blocked(origin,mid-tangent*15.,1.6,atlas,roofs,smp)
-           +.31*blocked(origin,far,2.,atlas,roofs,smp);
   var shadow=0.;
   if(dot(face,sun)>.035){
     for(var i=0;i<6;i++){
@@ -62,6 +56,19 @@ fn district(pt:vec3f, face:vec3f, view:vec3f, sun:vec3f, glass:f32,
       if(shadow>.99){break;}
     }
   }
+  // Beyond the detailed reflection field, keep the low sun occluded
+  // behind towers instead of lighting every west face through the block.
+  let light=1.-smoothstep(3300.,4600.,distanceM);
+  let warmth=1.-light*shadow*mix(.35,.81,smoothstep(205.,820.,distanceM));
+  if(distanceM>2150.){return vec4f(0.,0.,1.,warmth);}
+  let tangent=vec2f(-face.z,face.x);
+  let near=face.xz*11.;
+  let mid=face.xz*25.;
+  let far=face.xz*54.;
+  let shade=.21*blocked(origin,near,1.,atlas,roofs,smp)
+           +.24*blocked(origin,mid+tangent*15.,1.6,atlas,roofs,smp)
+           +.24*blocked(origin,mid-tangent*15.,1.6,atlas,roofs,smp)
+           +.31*blocked(origin,far,2.,atlas,roofs,smp);
   var sky=0.;
   var neighbor=0.;
   var obstruction=0.;
@@ -69,7 +76,7 @@ fn district(pt:vec3f, face:vec3f, view:vec3f, sun:vec3f, glass:f32,
     let direction=normalize(view);
     let ray=reflect(direction,face);
     let angle=1.-clamp(-dot(face,direction),0.,1.);
-    let reflection=.216+.43*angle*angle*angle;
+    let reflection=.143+.52*angle*angle*angle*angle*angle;
     if(quality>1.5) {
       // Find a roof along the mirror ray. Encode its lower windows and
       // cornice as reflected radiance, masked by its actual elevation.
@@ -107,7 +114,6 @@ fn district(pt:vec3f, face:vec3f, view:vec3f, sun:vec3f, glass:f32,
   }
   let fade=1.-smoothstep(1450.,2150.,distanceM);
   let shelter=1.-fade*(.51*shade+.22*glass*obstruction);
-  let warmth=1.-fade*shadow*mix(.35,.74,smoothstep(205.,820.,distanceM));
   return vec4f(sky*fade,neighbor*fade,shelter,warmth);
 }
 fn roofAt(p:vec2f, lod:f32, atlas:vec4f, roofs:texture_2d<f32>, smp:sampler)->f32 {
@@ -178,7 +184,19 @@ function districtLighting(
     )
     material.aoNode = district.z
     material.colorNode = color.mul(district.w)
-    material.emissiveNode = emission.add(sky.mul(district.x)).add(opposite.mul(district.y))
+    const horizon = eveningGlass({
+      view,
+      face: normalWorldGeometry,
+      sun,
+      height: positionWorld.y,
+      mist,
+      pane: mask,
+      transmission: district.w,
+    })
+    material.emissiveNode = emission
+      .add(sky.mul(district.x))
+      .add(opposite.mul(district.y))
+      .add(horizon)
   } else {
     material.colorNode = color
     material.emissiveNode = emission

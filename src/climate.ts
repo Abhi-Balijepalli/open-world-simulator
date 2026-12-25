@@ -9,11 +9,11 @@ import skyURL from '../assets/environment/belfast_sunset_puresky_2k.hdr?url'
 const sunset = {
   az: -2.55,
   el: 0.052,
-  tint: 0xffab6b,
-  sun: 2.28,
-  ambient: 0.9,
+  tint: 0xffb05e,
+  sun: 4.56,
+  ambient: 1.04,
   haze: 0x647a91,
-  density: 0.000184,
+  density: 0.000157,
   cloud: 0,
   night: 0.57,
 }
@@ -71,8 +71,8 @@ export function daylight(
       sun.color.set(cfg.tint)
       sun.intensity = cfg.sun
       fill.intensity = cfg.ambient
-      fill.color.set(0xc3cdec)
-      fill.groundColor.set(0xaa9c91)
+      fill.color.set(0xb7ceef)
+      fill.groundColor.set(0xa89f99)
       scene.environmentRotation.y = 0.688 - cfg.az
       const size = [512, 1024, 2048, 4096][quality]
       if (size !== sun.shadow.mapSize.x) {

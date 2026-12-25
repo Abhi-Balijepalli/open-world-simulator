@@ -40,6 +40,9 @@ SCENES = [
     ("market", "NW Market Street · masonry and glass", "Market Street"),
     ("fifth", "Fifth Avenue · twilight", "Fifth Avenue"),
     ("shops", "Ballard Avenue · window lighting", "Ballard Avenue"),
+    ("queen-anne", "Queen Anne · ridge and broadcast towers", "Queen Anne Hill"),
+    ("counterbalance", "Queen Anne Avenue N · uphill grade", "Queen Anne climb"),
+    ("kerry", "Kerry Park · sunset on the skyline", "Kerry Park"),
 ]
 
 

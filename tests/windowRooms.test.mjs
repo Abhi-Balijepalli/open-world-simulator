@@ -47,3 +47,27 @@ test('a single nearest-filtered room plan keeps neighbouring light states distin
   assert.ok(warm > total * 0.2 && cool > total * 0.2)
   assert.ok(open > total * 0.09 && closed > total * 0.09)
 })
+
+test('suite occupancy converges to the distant lighting average without lighting whole floors', () => {
+  const plan = roomPlan()
+  const occupied = (index, extra) => {
+    const t = Math.min(1, Math.max(0, (plan[index] / 255 + extra - 0.574) / (0.72 - 0.574)))
+    return t * t * (3 - 2 * t)
+  }
+  for (const home of [0, 1])
+    for (const lobby of [0, 1]) {
+      const extra = home * 0.046 + lobby * 0.166
+      let light = 0,
+        adjacent = 0,
+        upstairs = 0
+      for (let i = 0; i < plan.length; i += 4) {
+        const on = occupied(i, extra)
+        light += on
+        adjacent += on * occupied((i + 4) % plan.length, extra)
+        upstairs += on * occupied((i + 4 * planSize) % plan.length, extra)
+      }
+      const unresolved = 0.24 + home * 0.08 + lobby * 0.3
+      assert.ok(Math.abs(light / planSize ** 2 - unresolved) < 0.01)
+      assert.ok((adjacent - upstairs) / light > 0.14)
+    }
+})

@@ -16,14 +16,14 @@ export function roomPlan() {
       temperature = 0
     for (let x = 0; x < planSize; x++) {
       if (!remaining) {
-        remaining = 1 + Math.floor(rng() * 4)
+        remaining = 2 + Math.floor(rng() * 6)
         suite = rng()
         temperature = rng()
       }
       remaining--
       const i = (y * planSize + x) * 4
-      data[i] = 255 * (suite * 0.52 + floor * 0.19 + rng() * 0.29)
-      data[i + 1] = 255 * (temperature * 0.77 + rng() * 0.23)
+      data[i] = 255 * (suite * 0.52 + floor * 0.34 + rng() * 0.14)
+      data[i + 1] = 255 * (temperature * 0.87 + rng() * 0.13)
       data[i + 2] = 255 * rng()
       data[i + 3] = 255 * rng()
     }
@@ -61,15 +61,20 @@ const body = /* glsl */ `
   if (glass<.005) { return vec4(1.,0.,0.,0.); }
   float home = step(2.4,span.x);
   float ground = step(0.,st.y)*(1.-step(span.y,st.y));
-  float activity = plan.r + .077*home + .10*ground;
-  float occupied = smoothstep(.462,.595,activity);
-  float cool = smoothstep(.32,.68,plan.g-.16*home);
+  // Offices switch on in suites. Apartments skew warmer, while the
+  // first floor and lobby stay active earlier in the evening.
+  float activity = plan.r + .046*home + .166*ground;
+  float occupied = smoothstep(.574,.72,activity);
+  float cool = mix(.48,.035,home)+.47*smoothstep(.18,.82,plan.g);
   float privacy = plan.b;
   float bright = plan.a;
   float distanceM = length(view);
   float detailM = distanceM*mix(1.55,1.,step(1.5,quality));
   float fade = smoothstep(74.,285.,detailM);
-  float distant = smoothstep(320.,1900.,distanceM);
+  // As the projected bay shrinks below a pixel, integrate its expected
+  // light instead of flashing individual fixtures on each camera move.
+  vec2 bays = footprint/span;
+  float unresolved = smoothstep(.29,1.36,max(bays.x,bays.y));
   float screened = 0.;
   float matte = 0.;
   float intensity = .56;
@@ -196,10 +201,16 @@ const body = /* glsl */ `
     matte = max(screened,.77*silhouette)*(1.-fade);
     screened *= 1.-fade;
   }
-  float lit = mix(occupied,.21,distant*.56);
-  float lamp = (.53+bright*1.24+.25*ground)*intensity*lit;
-  float clothLight = (.029+.073*intensity)*screened*(1.-lit);
-  return vec4(ambient,lamp+clothLight,mix(cool,.72,screened*(1.-lit)),matte);
+  // Integrated over the repeating room plan, 24% of office lights are on.
+  // Apartments add eight percentage points and street floors add thirty.
+  float lit = mix(occupied,.24+.08*home+.30*ground,unresolved);
+  // Keep ceiling fixtures and curtains legible nearby. A distant floor
+  // reads as the area average of walls, desks and a few light sources.
+  float level = mix(.60+bright*.94,1.07,unresolved);
+  float lamp = (level+.27*ground)*intensity*lit*mix(.90,.44,fade);
+  float clothLight = (.024+.051*intensity)*screened*(1.-lit);
+  cool = mix(cool,.71-.44*home,unresolved);
+  return vec4(mix(ambient,.95,unresolved),lamp+clothLight,mix(cool,.72,screened*(1.-lit)),matte);
 `
 
 // This arithmetic uses only built-ins shared by both shader languages.

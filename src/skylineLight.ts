@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { eveningGLSL } from './eveningGlass'
 import { skyUniforms } from './climate'
 import type { Building } from './buildings'
 
@@ -82,14 +83,34 @@ const uniforms = `
 `
 
 const shelter = `
-  if(districtTier>.5 && length(vViewPosition)<2150.){
-    float districtFade=1.-smoothstep(1450.,2150.,length(vViewPosition));
-    vec3 worldDir=(vec4(-vViewPosition,0.)*viewMatrix).xyz;
-    vec3 pt=cameraPosition+worldDir;
-    vec3 N=inverseTransformDirection(nonPerturbedNormal,viewMatrix);
+  float districtDistance=length(vViewPosition);
+  float sunTransmission=1.;
+  vec3 worldDir=(vec4(-vViewPosition,0.)*viewMatrix).xyz;
+  vec3 pt=cameraPosition+worldDir;
+  vec3 N=inverseTransformDirection(nonPerturbedNormal,viewMatrix);
+  vec3 start=pt+N*2.6;
+  if(districtTier>.5 && districtDistance<4600.){
+    // The fine PCF map follows the player. Farther away, sample the low
+    // sun's path through city blocks at increasingly broad footprints.
+    float shade=0.;
+    if(dot(N,districtSun)>.035){
+      for(int k=0;k<6;k++){
+        float stepM=15.*exp2(.91*float(k));
+        vec3 p=start+districtSun*stepM;
+        float delta=roofAt(p.xz,.65+.36*float(k))-p.y;
+        shade=max(shade,smoothstep(.4,7.+.048*stepM,delta));
+        if(shade>.99) break;
+      }
+      float light=1.-smoothstep(3300.,4600.,districtDistance);
+      sunTransmission=1.-light*shade*mix(.46,.83,smoothstep(205.,820.,districtDistance));
+      reflectedLight.directDiffuse*=sunTransmission;
+      reflectedLight.directSpecular*=sunTransmission;
+    }
+  }
+  if(districtTier>.5 && districtDistance<2150.){
+    float districtFade=1.-smoothstep(1450.,2150.,districtDistance);
     vec2 facing=N.xz;
     vec2 tangent=vec2(-facing.y,facing.x);
-    vec3 start=pt+N*2.6;
     float occlusion;
     if(abs(N.y)>.72){
       occlusion=.25*(blocked(start,vec2(19.,12.),2.0)+blocked(start,vec2(-12.,19.),2.0)+
@@ -103,21 +124,6 @@ const shelter = `
     occlusion*=districtFade;
     reflectedLight.indirectDiffuse*=1.-.64*occlusion;
     reflectedLight.indirectSpecular*=1.-.57*occlusion;
-    // The fine PCF map follows the player. Farther away, sample the low
-    // sun's path through city blocks at increasingly broad footprints.
-    float shade=0.;
-    if(dot(N,districtSun)>.035){
-      for(int k=0;k<6;k++){
-        float stepM=15.*exp2(.91*float(k));
-        vec3 p=start+districtSun*stepM;
-        float delta=roofAt(p.xz,.65+.36*float(k))-p.y;
-        shade=max(shade,smoothstep(.4,7.+.048*stepM,delta));
-        if(shade>.99) break;
-      }
-      float attenuation=1.-districtFade*shade*mix(.46,.83,smoothstep(205.,820.,length(worldDir)));
-      reflectedLight.directDiffuse*=attenuation;
-      reflectedLight.directSpecular*=attenuation;
-    }
 `
 
 const pane = `
@@ -154,7 +160,7 @@ const pane = `
       vec3 sunset=mix(vec3(.175,.254,.395),vec3(.89,.31,.124),pow(max(0.,dot(ray,districtSun)),4.));
       vec3 sky=mix(sunset,vec3(.32,.36,.41),districtMist)*(.305+1.2*min(vec3(1.7),clouds));
       float incidence=clamp(-dot(N,normalize(worldDir)),0.,1.);
-      float reflection=(.216+.43*pow(1.-incidence,3.))*glazing*districtFade;
+      float reflection=(.143+.52*pow(1.-incidence,5.))*glazing*districtFade;
       float roofline=(1.-obstruction)*smoothstep(-.27,.07,ray.y);
       neighbor=reflection*(neighbor*obstruction+.061*(1.-smoothstep(-.32,.12,ray.y)));
       vec3 opposite=mix(vec3(.47,.515,.61),vec3(.85,.482,.25),smoothstep(.043,.12,neighbor));
@@ -218,11 +224,17 @@ export function districtLighting(materials: T.Material[], buildings: Building[])
             'float metalnessFactor=mix(metalness,.35,glazing);',
           )
       }
+      const distant = windowed
+        ? `
+          reflectedLight.indirectSpecular += eveningGlass(worldDir,N,districtSun,pt.y,districtMist,glazing,sunTransmission);
+          `
+        : ''
       s.fragmentShader =
+        (windowed ? eveningGLSL : '') +
         uniforms +
         s.fragmentShader.replace(
           '#include <aomap_fragment>',
-          '#include <aomap_fragment>\n' + shelter + (windowed ? pane : '') + '\n}',
+          '#include <aomap_fragment>\n' + shelter + (windowed ? pane : '') + '\n}' + distant,
         )
     }
   })
