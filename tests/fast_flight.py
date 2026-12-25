@@ -1,6 +1,6 @@
 """Measure the first and repeat Mach passes with the linked local pilot.
 
-    python3 tests/fast_flight.py http://127.0.0.1:5173/ [--webgpu] [--retina] [--long]
+    python3 tests/fast_flight.py http://127.0.0.1:5173/ [--webgpu] [--retina] [--ultra] [--long]
 
 No screenshots, fixed frame rate or changes to the user's browser profile.
 Use --reference on older revisions without the new camera or lens.
@@ -34,7 +34,7 @@ def measure(page, label, end_z, reference):
             function sample() {
                 if (!collecting) return
                 samples.push([performance.now(), p.z, p.speed, r.info.render.triangles,
-                    r.info.programs?.length, sim.lens?.strength, r.domElement.width])
+                    r.info.programs?.length, sim.lens?.strength, r.domElement.width, r.domElement.height])
                 requestAnimationFrame(sample)
             }
             requestAnimationFrame(sample)
@@ -69,7 +69,7 @@ def measure(page, label, end_z, reference):
     )
     if not reference:
         assert added in (None, 0), "A WebGL shader was compiled in flight"
-        assert len({f[6] for f in frames}) == 1, "Changed resolution during measurement"
+        assert len({tuple(f[6:]) for f in frames}) == 1, "Changed resolution during measurement"
         assert any(f[2] > 350 and f[5] > 0.35 for f in frames)
         assert frames[-1][5] == 0, "Blur persisted after braking"
 
@@ -102,8 +102,9 @@ def street(page):
 
 def run(page, args):
     backend = "webgpu" if args.webgpu else "webgl"
+    quality = 3 if args.ultra else 2
     page.add_init_script(
-        """localStorage.setItem('emerald.settings','[2,5,false,0,"sunset",true]')"""
+        f"""localStorage.setItem('emerald.settings','[{quality},5,false,0,"sunset",true]')"""
     )
     url = urlsplit(args.url)
     page.goto(url._replace(query=f"qa&start=needle-flyby&renderer={backend}", fragment="").geturl())
@@ -121,7 +122,10 @@ def run(page, args):
         }"""
     )
     print(f"{backend} • {driver} • {tier} • {w} × {h}", flush=True)
-    assert gpu == args.webgpu and tier == "Realistic"
+    assert gpu == args.webgpu and tier.startswith("Ultra" if args.ultra else "Realistic")
+    if not args.reference:
+        ratio = (2 if args.retina else 1.5) if args.ultra else (1.35 if args.retina else 1)
+        assert (w, h) == (round(1440 * ratio), round(900 * ratio))
     # QA bypasses Play. Give Web Audio the same activation it would receive
     # from Play, before the first timed keypress. This key has no movement.
     page.keyboard.press("ControlRight")
@@ -134,12 +138,14 @@ def run(page, args):
         measure(page, "4 km crossing", 2400, args.reference)
     if not args.reference:
         street(page)
+        if not gpu:
+            assert page.evaluate("sim.renderer.getContext().getError()") == 0, "WebGL error"
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("url", nargs="?", default="http://127.0.0.1:5173/")
-    for option in ("webgpu", "retina", "reference", "long"):
+    for option in ("webgpu", "retina", "ultra", "reference", "long"):
         parser.add_argument("--" + option, action="store_true")
     args = parser.parse_args()
     url = urlsplit(args.url)
