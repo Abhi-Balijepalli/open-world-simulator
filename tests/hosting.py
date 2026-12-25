@@ -86,6 +86,7 @@ def check(page, site, folder):
     requests.clear()
     page.click("#play")
     expect(page.locator("#arrival")).to_have_count(0, timeout=90000)
+    expect(page.locator("#quality")).to_have_value("Ultra · Photorealistic")
     expect(page.locator("#characterStatus")).to_contain_text("19 motions • included suit")
     expect(page.locator("#view span")).to_have_text("Third person")
     assert len([p for p in requests if p.endswith("/DeltaPilot.glb")]) == 1

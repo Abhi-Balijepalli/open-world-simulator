@@ -4,7 +4,7 @@ See the [vertical slice guide](../vertical-slice.md) for gameplay and the [perfo
 
 | Source group | Files | Contents |
 | --- | ---: | --- |
-| Title and loading screen | 2 | [Seattle Center at dusk](emerald-dusk.webp) and the silent [Elliott Bay approach](../../assets/environment/elliott-bay.webm) captured in the game without a pilot |
+| Title and opening flight | 2 | [Seattle Center at dusk](emerald-dusk.webp) and the silent [Elliott Bay approach](../../assets/environment/elliott-bay.webm) captured in the game without a pilot |
 | Audio | 3 | Original greeting, latch and weapon effects created with OpenAI Sound. The engine synthesizes flight, vehicle, scanner and charging sounds during play. |
 | Shop displays | 1 | Eight interiors rendered in Blender for the street-level atlas |
 | Environment and surface detail | 13 | Poly Haven sunset HDR, turf color, five road maps, three Red Brick 03 maps, siding, concrete and roof tiles |
@@ -14,7 +14,7 @@ See the [vertical slice guide](../vertical-slice.md) for gameplay and the [perfo
 
 ## Opening media
 
-The public flight is a 12-second, 30 fps VP9 recording rendered through WebGPU at Ultra quality. It follows a ferry toward the waterfront and ends above Elliott Bay. The browser requests the recording on Play when the opening is enabled. The public build hands off to the live camera as soon as rendering is ready.
+The public flight is a 12-second, 30 fps VP9 recording rendered through WebGPU at Ultra quality. It follows a ferry toward the waterfront and ends above Elliott Bay. The browser requests the recording on Play when the opening is enabled. After the GPU completes its first frame, the game plays the 12-second recording in 6.059 seconds and hands off to the live camera.
 
 The optional personal flight, intro audio, synchronized second clip and greeting use the same loopback and same-origin checks as the pilot. Keep clips, raw recordings and personal captures outside Git. The [Firebase edition](../firebase-hosting.md) adds the specific media in its [separate inventory](../../tools/hosting/pack.mjs). The default Vite build contains the silent public flight and the three public MP3 files listed in the manifest.
 

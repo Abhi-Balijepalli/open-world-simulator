@@ -167,6 +167,9 @@ let first = false,
   noticeUntil = 0
 const panel = el('panel') as HTMLDialogElement
 const pref = el('quality') as HTMLSelectElement
+// Every Play starts in Ultra, even in a browser that restores form values.
+// Players can still turn the quality down for this session.
+pref.selectedIndex = 3
 const climate = el('climate') as HTMLSelectElement
 conditions.forEach((cfg) => climate.add(new Option(cfg.name)))
 const sensitivity = el('sensitivity') as HTMLInputElement
@@ -241,8 +244,9 @@ try {
   const settings = JSON.parse(localStorage.getItem('emerald.settings') || 'null')
   if (Array.isArray(settings)) {
     const [quality, look, show, sky = 0] = settings
-    // Original saves predate Balanced, which sits between Performance and Realistic.
-    pref.selectedIndex = clamp(settings.length === 3 && quality > 0 ? quality + 1 : quality, 0, 3)
+    // The development benchmark harness preselects a tier for matched runs.
+    if (import.meta.env.DEV && launch.has('qa') && Number.isInteger(quality))
+      pref.selectedIndex = clamp(settings.length === 3 && quality > 0 ? quality + 1 : quality, 0, 3)
     climate.selectedIndex = settings[4] === 'sunset' && sky === 1 ? 1 : 0
     sensitivity.value = look
     hints.checked = show
@@ -250,6 +254,7 @@ try {
   }
 } catch {}
 preferences()
+el('activeApi').textContent = `${backend.name} · ${pref.options[pref.selectedIndex].text.split(' · ')[0]}`
 for (const input of [climate, pref, sensitivity, hints, cameraMotion]) input.onchange = preferences
 window.onresize = resize
 check.onclick = () => {
@@ -1015,7 +1020,7 @@ function draw() {
 // the GPU wait out of the physics clock and do not expose a half-ready sim.
 await prepare('assets')
 await Promise.all([texturesReady(), personal.ready])
-if (el('arrival').dataset.opening) intro.begin()
+if (el('arrival').dataset.opening) intro.prime()
 await prepare('shaders')
 tick(last + 1000 / 120, true)
 scene.updateMatrixWorld()
@@ -1037,7 +1042,11 @@ await prepare('frame')
 draw()
 await firstFrame(backend)
 await new Promise(requestAnimationFrame)
-if (!el('arrival').dataset.opening) intro.end()
+// Shader compilation includes the extra reflection and lens passes. The
+// first-frame fence also covers lazy compilation and texture uploads.
+performance.mark('emerald:ready')
+if (el('arrival').dataset.opening) intro.begin()
+else intro.end()
 last = performance.now()
 if (import.meta.env.DEV && new URLSearchParams(location.search).has('qa')) {
   Object.assign(window, {

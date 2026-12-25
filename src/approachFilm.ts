@@ -1,18 +1,26 @@
-import { localMedia } from './audioSession'
+import { localMedia, openingLead } from './audioSession'
 
-// The film can outlive the loading UI by a few seconds. Keep its decoder
-// running across the transition, until the camera is ready to take over.
 const film = document.querySelector<HTMLVideoElement>('#bayApproach')!
 
-export function showFilm() {
+export function preloadFilm() {
   if (!film.canPlayType('video/webm; codecs="vp9"')) return
+  film.preload = 'auto'
+  film.muted = true
   film.src =
     localMedia('flight') || new URL('../assets/environment/elliott-bay.webm', import.meta.url).href
-  film.muted = true
-  film.hidden = false
+}
+
+export function showFilm() {
+  if (!film.hasAttribute('src')) preloadFilm()
+  if (!film.hasAttribute('src') || film.error) return
+  // Both inbound captures cover twelve seconds. Present the entire path in
+  // the prelude, ending just before the live camera reaches the same point.
+  film.playbackRate = 12 / openingLead
+  // The live flight is already running underneath. Don't cover it with
+  // an empty frame if the network or video decoder is still catching up.
   void film.play().then(
     () => {
-      if (!film.hidden) document.getElementById('arrival')?.classList.add('inbound')
+      if (!film.paused) film.hidden = false
     },
     () => {
       if (film.error || film.paused) hideFilm()
@@ -21,7 +29,7 @@ export function showFilm() {
 }
 
 export function hideFilm() {
-  if (film.hidden) return
+  if (!film.hasAttribute('src')) return
   film.hidden = true
   film.pause()
   film.removeAttribute('src')

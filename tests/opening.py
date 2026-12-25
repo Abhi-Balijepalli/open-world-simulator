@@ -19,7 +19,28 @@ def play(page, args):
           window.lines = []
           window.cues = []
           window.film = { cuts: [] }
-          const loading = () => !!document.querySelector('#arrival:not(.ready)')
+          const marked = name => performance.getEntriesByName('emerald:' + name).length > 0
+          const loading = () => !marked('ready')
+          // Hold the GPU acknowledgement on the first Play. Neither the
+          // score nor the movie can start just because compilation returned.
+          if (performance.getEntriesByType('navigation')[0]?.type !== 'reload') {
+            let hold = true, release
+            const done = new Promise(resolve => release = resolve)
+            window.releaseGPU = () => { hold = false; release() }
+            const paused = () => hold && marked('frame') && (film.gpuHeld = true)
+            const gl = WebGL2RenderingContext.prototype
+            const wait = gl.clientWaitSync
+            gl.clientWaitSync = function(...args) {
+              return paused() ? this.TIMEOUT_EXPIRED : wait.apply(this, args)
+            }
+            if (window.GPUQueue) {
+              const submit = GPUQueue.prototype.onSubmittedWorkDone
+              GPUQueue.prototype.onSubmittedWorkDone = function(...args) {
+                const work = submit.apply(this, args)
+                return paused() ? work.then(() => done) : work
+              }
+            }
+          }
           document.addEventListener('playing', ({target}) => {
             if (target.id !== 'bayApproach' || film.url) return
             film.url = target.currentSrc
@@ -57,7 +78,7 @@ def play(page, args):
         }"""
     )
     if args.delay_intro:
-        # A slow CDN response should still play under the loading film. Hold
+        # A slow CDN response should still play with the inbound film. Hold
         # the sky too, so even a fast machine is preparing the renderer.
         page.add_init_script(
             """if (performance.getEntriesByType('navigation')[0]?.type !== 'reload') {
@@ -97,14 +118,27 @@ def play(page, args):
     scored = scene and linked("score")
     pilot_film = linked("flight")
     page.click("#play")
+    page.wait_for_function("film.gpuHeld", timeout=90000)
+    expect(page.locator("#arrivalStatus")).to_have_text("Rendering first frame")
+    expect(page.locator("#activeApi")).to_contain_text("Ultra")
+    expect(page.locator("#hud")).to_be_hidden()
+    expect(page.locator("#cinema")).to_be_hidden()
+    expect(page.locator("#openingDialogue")).to_be_hidden()
+    expect(page.locator("#bayApproach")).to_be_hidden()
+    assert page.evaluate("bayApproach.paused && !bayApproach.currentTime && !film.url")
+    assert page.evaluate("lines.length === 0 && peak() === 0")
+    assert page.evaluate("!performance.getEntriesByName('emerald:ready').length")
+    page.evaluate("releaseGPU()")
     expect(page.locator("#arrival")).to_have_count(0, timeout=90000)
     expect(page.locator("#cinema")).to_be_visible()
+    expect(page.locator("#hud")).to_be_hidden()
+    page.wait_for_function("film.at > .15")
     film = page.evaluate("film")
-    assert film.get("loading") and film["muted"] and film.get("at", 0) > 0.15, film
+    assert not film["loading"] and film["muted"], film
     assert ("flight.webm" if pilot_film else "elliott-bay") in film["url"], film
     assert page.evaluate("output.context.state") == "running"
     if scene:
-        assert film.get("audioDuringLoad"), film
+        assert not film["audioDuringLoad"], film
         expect(page.locator("#greeting")).to_be_empty()
         if scored:
             page.wait_for_function("film.cuts.length === 1 && cues.length === 2")
@@ -117,7 +151,7 @@ def play(page, args):
             if args.linked
             else "Welcome, sir. Your suit is in good condition."
         )
-        expect(page.locator("#greeting")).to_have_text(line)
+        expect(page.locator("#greeting")).to_have_text(line, timeout=12000)
         page.wait_for_function("peak() > .025", timeout=3800)
         durations = page.evaluate("lines")
         assert len(durations) == 2 and 1.8 < durations[0] < 2.1, durations
@@ -125,7 +159,9 @@ def play(page, args):
             assert 0.75 < durations[1] < 1.4
         else:
             assert 3.7 < durations[1] < 4.1
-    expect(page.locator("#preflight")).to_be_visible(timeout=12000)
+    expect(page.locator("#preflight")).to_be_visible(timeout=16000)
+    expect(page.locator("#hud")).to_be_hidden()
+    assert page.evaluate("film.at") > 11, page.evaluate("film")
     expect(page.locator("#cinema")).to_be_hidden(timeout=20000)
     assert page.evaluate("lines") == durations, "Duplicate greeting"
     expect(page.locator("#alt")).to_have_text("185")
@@ -157,7 +193,8 @@ def play(page, args):
     expect(page.locator("#arrivalStatus")).to_have_text(
         "Loading textures and pilot", timeout=60000
     )
-    expect(page.locator("#bayApproach")).to_be_visible()
+    expect(page.locator("#bayApproach")).to_be_hidden()
+    expect(page.locator("#skipApproach")).to_be_visible()
     key("Escape")
     expect(page.locator("#bayApproach")).to_be_hidden()
     expect(page.locator("#openingDialogue")).to_be_hidden()
@@ -167,7 +204,7 @@ def play(page, args):
     expect(page.locator("#arrival")).to_have_count(0, timeout=90000)
     expect(page.locator("#cinema")).to_be_hidden()
     expect(page.locator("#alt")).to_have_text("185")
-    assert page.evaluate("lines") == (durations[:1] if scene else [])
+    assert page.evaluate("lines.length === 0 && !film.url")
     key("p")
     page.click('[data-page="Settings"]')
     slider = page.locator("#volume")
@@ -190,9 +227,7 @@ def play(page, args):
     assert not errors, errors[:3]
     print(
         engine,
-        "Loading flight",
-        round(film["at"], 2),
-        "s, audio",
+        "GPU gate, bay film and audio",
         durations,
         "handoff, pause, replay, skip, mute, movement, reduced motion passed",
     )

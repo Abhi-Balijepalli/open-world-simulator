@@ -223,7 +223,7 @@ body {
   margin: 12px 18px;
 }
 @media (max-height: 650px) and (min-aspect-ratio: 4/5) and (min-width: 560px) {
-  #arrival:not(.inbound) .launchControls {
+  #arrival .launchControls {
     position: relative;
   }
   #arrival #watchTrailer {
@@ -464,23 +464,9 @@ body {
   }
 }
 
-/* The browser decodes an in-game flight while the CPU builds the map. */
-#arrival,
 #bayApproach,
 #openingDialogue {
   --bar: clamp(42px, 6.2vh, 86px);
-}
-#arrival.inbound {
-  background: transparent;
-  box-shadow:
-    inset 0 var(--bar) #02060b,
-    inset 0 calc(-1 * var(--bar)) #02060b;
-  opacity: 1;
-  padding: 0;
-  transition-duration: 140ms;
-}
-#arrival.inbound.ready {
-  opacity: 0;
 }
 #bayApproach {
   position: fixed;
@@ -493,59 +479,11 @@ body {
   width: 100%;
   object-fit: cover;
 }
-#arrival.inbound #gameTitle,
-#arrival.inbound .mapCredit,
-#arrival.inbound .launchLocation {
+#skipApproach:not([hidden]) + .launchLocation {
   display: none;
 }
-#arrival.inbound .intro {
-  display: contents;
-  animation: none;
-}
-#arrival.inbound .flightLabel,
-#arrival.inbound .launchFooter {
-  position: absolute;
-  top: 0;
-  bottom: auto;
-  height: var(--bar);
-  font-size: 11px;
-  left: var(--gutter);
-  animation: none;
-}
-#arrival.inbound .flightLabel svg {
-  font-size: 2em;
-}
-#arrival.inbound .launchFooter {
-  left: auto;
-  right: var(--gutter);
-}
-#arrival.inbound .launchControls {
-  position: absolute;
-  bottom: var(--bar);
-  width: 100%;
-  height: clamp(100px, 16vh, 180px);
-  background: linear-gradient(transparent, #02060b9e);
-}
-#arrival.inbound #launchProgress {
-  position: absolute;
-  left: var(--gutter);
-  right: var(--gutter);
-  bottom: clamp(14px, 3.6vh, 48px);
-  width: auto;
-}
-#arrival.inbound .stepLabel {
-  font-size: clamp(14px, 1.18vw, 21px);
-  letter-spacing: 0.01em;
-}
-#arrival.inbound .stepTrack {
-  height: 2px;
-  margin-top: 10px;
-}
 #arrival #skipApproach {
-  position: absolute;
-  bottom: 0;
-  height: var(--bar);
-  right: clamp(20px, 2.65vw, 52px);
+  height: 44px;
   padding: 0 4px;
   color: #c2d1d9;
   font-size: 14px;
@@ -575,7 +513,7 @@ body {
     500 clamp(13px, 1.23vw, 24px) 'Space Grotesk',
     sans-serif;
 }
-/* Composite captions even during synchronous compilation on the main thread. */
+/* Captions follow the two lines of the opening recording. */
 #openingDialogue span {
   display: grid;
   place-items: center;
@@ -602,10 +540,9 @@ body {
     justify-items: start;
     left: 20px;
   }
-  #arrival.inbound .flightLabel {
-    font-size: 9px;
-  }
-  #arrival.inbound #activeApi {
-    font-size: 10px;
+}
+@media (max-width: 480px) {
+  #skipApproach kbd {
+    display: none;
   }
 }

@@ -69,6 +69,7 @@ def check_atmosphere(page: Page) -> None:
         page.reload()
         play(page)
         expect(climate).to_have_value("Puget Sound sunset")
+        expect(page.locator("#quality")).to_have_value("Ultra · Photorealistic")
         expect(page.locator("#sensitivity")).to_have_value("7")
         expect(page.locator("#showHints")).not_to_be_checked()
     page.locator("#settings").click()
@@ -208,7 +209,9 @@ def exercise(page: Page, url: str) -> None:
 
     page.locator("#settings").click()
     quality = page.locator("#quality")
-    expect(quality).to_have_value("Performance")
+    expect(quality).to_have_value("Ultra · Photorealistic")
+    assert page.locator("#world").evaluate("canvas => canvas.width === Math.floor(innerWidth * 1.5)")
+    quality.select_option(index=0)
     width = page.locator("#world").evaluate("canvas => canvas.width")
     expect(page.locator("#clipPreview")).to_be_hidden()
     expect(page.locator("#check")).to_be_hidden()

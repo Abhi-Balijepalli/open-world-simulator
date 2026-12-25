@@ -14,7 +14,7 @@ Original code and procedural assets are licensed under Apache-2.0. Dependencies 
 
 ## Run locally
 
-Use Node.js 24, npm and a hardware-accelerated desktop browser. WebGL 2 is the default. Select **WebGPU** on the title screen or add `?renderer=webgpu` to the URL. You can also switch from **P → Settings** during play.
+Use Node.js 24, npm and a hardware-accelerated desktop browser. WebGL 2 is the default. Select **WebGPU** on the title screen or add `?renderer=webgpu` to the URL. You can also switch from **P → Settings → Graphics tools** during play.
 
 ```sh
 git clone https://github.com/Abhi-Balijepalli/open-world.git
@@ -25,7 +25,9 @@ npm run dev
 
 Open the URL printed by Vite. Click **Play** or press **Enter**. Seattle starts loading when you launch. Seven steps cover engine startup, graphics, city geometry, street life, textures and the optional pilot, shader compilation and the first frame. If the browser cannot start WebGPU, the game tries WebGL 2.
 
-A flight over Elliott Bay plays while the game builds Seattle. The browser decodes a silent in-game recording alongside the loading steps. Once the scene is ready, the live camera crosses the waterfront toward the Space Needle. With a linked pilot, it circles the suit for a sunset hover and settles into chase view. Without a pilot, it follows the skyline. If video playback is unavailable, the loading screen still shows progress.
+Each launch starts in **Ultra · Photorealistic**. Use **P → Settings → Graphics this session** to change the preset until the next page load. Sound, camera motion and other preferences persist.
+
+Play preloads the Elliott Bay film and audio silently. The game compiles the scene and postprocessing shaders, draws the first frame and waits for the GPU to finish. Then the opening plays. The bay shot lasts about six seconds and leads into a 10.8-second live flight toward the Space Needle. With a linked pilot the camera circles the suit at sunset and settles into chase view. Without a pilot it follows the skyline. If the film is unavailable the live camera covers the bay crossing. Flight controls and instruments appear when the sequence ends.
 
 Press **Esc** to skip the opening at any point. **Space** also skips the live shot. **P → Replay opening flight** repeats the approach and opening audio, preserving building damage.
 
@@ -87,9 +89,9 @@ In a local checkout, the visible pilot and helmet hands require a compatible GLB
 
 Optional personal media goes in `.tools/local-suits/` beside the pilot. Reload the local Vite page after changing a file. Use `?manual` to test without the linked media. The standard static build uses the bundled skyline film and original greeting.
 
-- `flight.webm` replaces the loading flight. Use a silent VP9 capture and end on a shot that can hold if loading runs long.
-- `intro.mp3` starts on **Play**. The current edit runs 6.589 seconds, with dialogue captions at 2.11 and 3.67 seconds. The flight audio rises after the second line.
-- `inbound.mp3` continues the personal recording. Cut at a quiet point 3.42 seconds before the accent you want to hear as the camera sweeps past the Space Needle. The game starts this file 0.53 seconds into live flight and uses the audio clock to time the camera. A fast load keeps the bay shot moving until the cut. A slower load lets the first clip finish and holds the second until the city is ready. Replay uses the same timing.
+- `flight.webm` replaces the opening film. Use a silent 12-second VP9 capture that ends at the start of the live approach. The player fits the whole path into the 6.059-second prelude.
+- `intro.mp3` starts after the first frame completes. The current edit runs 6.589 seconds, with dialogue captions at 2.11 and 3.67 seconds. The flight audio rises after the second line.
+- `inbound.mp3` continues the recording. Cut at a quiet point 3.42 seconds before the accent you want as the camera sweeps past the Space Needle. The game starts this file 0.53 seconds into live flight and uses the audio clock to time the camera. Replay uses the same timing. If the score is late, the flight continues without it.
 - `welcome-home.mp3` provides the short “Welcome home, sir” greeting when the full intro is absent. Keep the line about one second long to match the caption.
 
 In Settings, benchmark each preset on your computer. Ultra adds cloud and water detail plus supersampling. It is an experimental rendering preset. Photorealism remains a goal. The benchmark measures the paused scene, so assess performance during flight and destruction too.
@@ -113,7 +115,7 @@ Optional end-to-end checks use Python Playwright and installed Chromium. In a se
 
 Run `python3 tests/startup.py http://127.0.0.1:5173/ --webgpu` to check the title, deferred downloads, loading order, input during compilation, a delayed sky texture and recovery after a graphics failure. Omit `--webgpu` to exercise WebGL 2. The same test runs against the production preview.
 
-Run `python3 tests/opening.py http://127.0.0.1:5173/ --webgpu` to check the loading film, audio output, live flight, replay, skipping during a delayed load, mute persistence and reduced motion. Add `--linked` to check the personal intro or greeting on the development server.
+Run `python3 tests/opening.py http://127.0.0.1:5173/ --webgpu` to hold the GPU completion signal and check silent loading, film and audio timing, live flight, replay, skipping during a delayed load, mute persistence and reduced motion. Add `--linked` to check the personal intro or greeting on the development server.
 
 Run `python3 tests/core_beam.py http://127.0.0.1:5173/ --webgpu` for the [tower approach](docs/vertical-slice.md#tower-approach) in an isolated profile. Omit `--webgpu` for WebGL 2. Add `--manual` to test without the optional local character.
 

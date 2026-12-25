@@ -99,21 +99,29 @@ export function audioBus() {
 }
 
 // The accent 3.42 s into the optional second clip meets the turn at 3.95 s.
-// On a slow load the first clip ends in a quiet gap and the second waits
-// until the renderer is ready. On a fast load both clips play back to back.
+// Muted playback and the bundled greeting use the same inbound duration.
 const splice = 3.95 - 3.42
+export const openingLead = 6.589 - splice
 const dialogue = document.getElementById('openingDialogue')!
 let recording: Promise<AudioBuffer | undefined> | undefined
 let music: Promise<AudioBuffer | undefined> | undefined
 let scene: { late(): boolean; time(next: number): number; fade(): void; stop(): void } | undefined
 
-export function startOpeningClip() {
+export function preloadOpeningClip() {
   const url = localMedia('intro')
   if (!bus || !url || scene || slider.valueAsNumber === 0) return
+  recording ??= decode(bus.context, url, 'high')
+  const second = localMedia('score')
+  if (second) music ??= decode(bus.context, second, 'high')
+  return recording
+}
+
+export function startOpeningClip() {
+  const clip = preloadOpeningClip()
+  if (!bus || !clip) return
   const { context, master, environment } = bus
   const source = context.createBufferSource()
-  const second = localMedia('score')
-  let score = second ? context.createBufferSource() : undefined
+  let score = music ? context.createBufferSource() : undefined
   const gain = context.createGain()
   let deadline: number | undefined
   let started = 0
@@ -129,12 +137,12 @@ export function startOpeningClip() {
     },
     time(next: number) {
       if (context.state !== 'running') return next
-      if (!source.buffer) return 0
+      if (!source.buffer) return -openingLead
       if (!score) return next
       if (liveAt === undefined) {
         const cut = started + source.buffer.duration - splice
         if (!score.buffer) {
-          if (context.currentTime < cut) return 0
+          if (context.currentTime < cut) return context.currentTime - cut
           // A late score must not delay flight or start over gameplay.
           score = undefined
           return next
@@ -168,9 +176,7 @@ export function startOpeningClip() {
   }
   scene = run
   pauseSound(false)
-  recording ??= decode(context, url, 'high')
-  if (second) {
-    music ??= decode(context, second, 'high')
+  if (music) {
     void music.then((backing) => {
       if (scene !== run || !score) return
       if (backing) score.buffer = backing
@@ -180,7 +186,7 @@ export function startOpeningClip() {
       }
     })
   }
-  void recording.then((audio) => {
+  void clip.then((audio) => {
     if (scene !== run) return
     if (!audio || (deadline !== undefined && context.currentTime > deadline)) {
       scene = undefined

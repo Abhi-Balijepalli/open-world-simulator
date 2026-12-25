@@ -1,7 +1,7 @@
 import { prepare } from './startup'
-import { pauseSound, startOpeningClip, stopOpeningClip, unlockSound } from './audioSession'
+import { pauseSound, preloadOpeningClip, stopOpeningClip, unlockSound } from './audioSession'
 import { shouldOpen } from './openingPolicy'
-import { hideFilm, showFilm } from './approachFilm'
+import { hideFilm, preloadFilm } from './approachFilm'
 import { preloadPilot, releaseMedia } from './releaseMedia'
 
 const cover = document.getElementById('arrival')!
@@ -45,21 +45,22 @@ if (trailerUrl) {
   }
 }
 
-function showApproach() {
+function prepareApproach() {
   let motion = true
   try {
     motion = JSON.parse(localStorage.getItem('emerald.settings') ?? 'null')?.[5] !== false
   } catch {}
   if (!shouldOpen(query, !motion || matchMedia('(prefers-reduced-motion: reduce)').matches)) return
   cover.dataset.opening = 'true'
-  startOpeningClip()
   skip.hidden = false
-  showFilm()
+  // A Play gesture unlocks Web Audio. Only the first completed GPU frame
+  // may start the clocks for the music, captions and opening camera.
+  preloadOpeningClip()
+  preloadFilm()
 }
 
 function stopApproach() {
   skip.hidden = true
-  cover.classList.remove('inbound')
   hideFilm()
 }
 
@@ -133,12 +134,12 @@ async function start() {
   document.getElementById('apiChoice')!.hidden = true
   document.getElementById('activeApi')!.hidden = false
   document.getElementById('launchProgress')!.hidden = false
-  showApproach()
+  prepareApproach()
   preloadPilot()
   try {
     await prepare('engine', native ? 'WebGPU' : 'WebGL 2')
     await import('./main')
-    performance.mark('emerald:ready')
+    skip.hidden = true
     document.getElementById('hud')!.inert = false
     window.removeEventListener('keydown', keys, true)
     cover.classList.add('ready')

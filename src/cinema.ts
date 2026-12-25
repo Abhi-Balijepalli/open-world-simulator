@@ -2,6 +2,7 @@ import type { PerspectiveCamera } from 'three'
 import {
   fadeOpeningClip,
   localMedia,
+  openingLead,
   openingTime,
   playGreeting,
   startOpeningClip,
@@ -24,20 +25,24 @@ export function cinema(camera: PerspectiveCamera, player: Player) {
   let sceneDialogue = false
   let cancel: undefined | (() => void)
 
-  function begin(replay = false) {
-    if (replay) {
-      startOpeningClip()
-      if (localMedia('score') && useOpeningClip()) showFilm()
-    }
+  // Compile the live handoff pose under the loading screen. The film,
+  // audio and camera all wait for the first completed GPU frame.
+  function prime() {
     active = true
     elapsed = 0
     cancel = undefined
     linked = !!localMedia('greeting')
     hud.classList.add('opening')
-    root.hidden = false
     text.textContent = ''
     status.hidden = true
     approach(player, 0)
+  }
+  function begin(replay = false) {
+    if (replay) prime()
+    elapsed = -openingLead
+    root.hidden = false
+    startOpeningClip()
+    approach(player, elapsed)
   }
   function end() {
     if (!active) return
@@ -53,13 +58,18 @@ export function cinema(camera: PerspectiveCamera, player: Player) {
   }
   function advance(dt: number) {
     if (!active) return
-    if (!elapsed) sceneDialogue = useOpeningClip()
-    if (!sceneDialogue && !cancel)
-      cancel = playGreeting((local) => {
-        linked = local
-      })
+    if (elapsed <= 0) sceneDialogue = useOpeningClip()
     const next = openingTime(elapsed + dt)
-    if (elapsed <= 0 && next > 0) hideFilm()
+    // A pending voice line can hold the clock briefly. Keep the film in
+    // sync even if the response arrives just after the GPU finishes.
+    if (elapsed <= -openingLead && next > -openingLead) showFilm()
+    if (elapsed <= 0 && next > 0) {
+      hideFilm()
+      if (!sceneDialogue)
+        cancel = playGreeting((local) => {
+          linked = local
+        })
+    }
     // Let the jets take over during the last camera move.
     const fade = duration - 0.75
     if (elapsed < fade && next >= fade) fadeOpeningClip()
@@ -73,6 +83,7 @@ export function cinema(camera: PerspectiveCamera, player: Player) {
   }
   document.getElementById('skipIntro')!.onclick = end
   return {
+    prime,
     begin,
     advance,
     end,
