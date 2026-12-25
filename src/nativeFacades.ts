@@ -7,6 +7,8 @@ import * as T from 'three'
 import { MeshStandardNodeMaterial } from 'three/webgpu'
 import {
   attribute,
+  Fn,
+  If,
   equirectUV,
   reflectVector,
   float,
@@ -78,18 +80,21 @@ fn district(pt:vec3f, face:vec3f, view:vec3f, sun:vec3f, glass:f32,
         let rise=sample.r*atlas.w-p.y;
         let cover=smoothstep(.01,2.4+stepM*.018,rise);
         if(cover>obstruction){
-          let u=dot(p.xz,tangent);
-          let floorY=(p.y-sample.g*255.)*.271;
-          // Interpolated material IDs must never scale world positions.
-          // At the Ship Canal even a 1% change moves the reflected
-          // fenestration dozens of metres at a roof boundary.
-          let uv=vec2f(u*.415,p.y*.271);
-          let frame=abs(fract(uv)-.5);
-          let window=(1.-smoothstep(.29,.455,frame.x))*(1.-smoothstep(.246,.39,frame.y));
-          let occupied=step(.76,fract(sin(dot(floor(uv),vec2f(2.21,7.97)))*437.53));
-          let storey=smoothstep(-.06,.23,floorY)*(1.-smoothstep(.72,1.,floorY));
-          let glint=window*(occupied*.46+storey*.27-.088)*smoothstep(-.19,.2,floorY);
+          // Beyond the existing fade the cornice and material still
+          // contribute, but the procedural window grid contributes zero.
           let detail=1.-smoothstep(31.,107.,stepM+distanceM*.7);
+          var glint=0.;
+          if(detail>0.){
+            let u=dot(p.xz,tangent);
+            let floorY=(p.y-sample.g*255.)*.271;
+            // Keep positions independent of interpolated material IDs.
+            let uv=vec2f(u*.415,p.y*.271);
+            let frame=abs(fract(uv)-.5);
+            let window=(1.-smoothstep(.29,.455,frame.x))*(1.-smoothstep(.246,.39,frame.y));
+            let occupied=step(.76,fract(sin(dot(floor(uv),vec2f(2.21,7.97)))*437.53));
+            let storey=smoothstep(-.06,.23,floorY)*(1.-smoothstep(.72,1.,floorY));
+            glint=window*(occupied*.46+storey*.27-.088)*smoothstep(-.19,.2,floorY);
+          }
           let value=.084+.072*sample.b+glint*detail+.095*(1.-smoothstep(0.,1.85,rise));
           neighbor=mix(neighbor,value,(cover-obstruction)/max(.001,1.-obstruction));
           obstruction=cover;
@@ -143,20 +148,29 @@ function districtLighting(
       roofs,
       smp: sampler(roofs),
     })
-    // Sample the same sunset panorama and azimuth as the sky. Fade
-    // warm reflections with the marine layer, leaving room lights on.
-    const panorama = equirectUV(reflectVector)
-    const yaw = sun.z.atan(sun.x).mul(1 / (Math.PI * 2))
-    const skyUV = vec2(panorama.x.add(0.109375).sub(yaw).fract(), panorama.y.max(0.502))
-    const clouds = texture(overcast, skyUV)
-      .level(float(0))
-      .onRenderUpdate(() => skyUniforms.skyMap.value ?? overcast)
-    const west = reflectVector.dot(sun).max(0).pow(4)
     const mist = uniform(0).onRenderUpdate(() => skyUniforms.storm.value)
-    const sunset = mix(vec3(0.175, 0.254, 0.395), vec3(0.89, 0.31, 0.124), west)
-    const sky = mix(sunset, vec3(0.32, 0.36, 0.41), mist).mul(
-      clouds.rgb.min(1.7).mul(1.2).add(0.305),
-    )
+    const sky = Fn(() => {
+      // Resolve normals (including screen derivatives) before branching.
+      // Opaque trim and obstructed glass skip the panorama projection and
+      // explicit-LOD fetch. Reflected buildings and lit rooms stay active.
+      const ray = vec3(0).toVar()
+      ray.assign(reflectVector)
+      const light = vec3(0).toVar()
+      If(district.x.greaterThan(0), () => {
+        const panorama = equirectUV(ray)
+        const yaw = sun.z.atan(sun.x).mul(1 / (Math.PI * 2))
+        const skyUV = vec2(panorama.x.add(0.109375).sub(yaw).fract(), panorama.y.max(0.502))
+        const clouds = texture(overcast, skyUV)
+          .level(float(0))
+          .onRenderUpdate(() => skyUniforms.skyMap.value ?? overcast)
+        const west = ray.dot(sun).max(0).pow(4)
+        const sunset = mix(vec3(0.175, 0.254, 0.395), vec3(0.89, 0.31, 0.124), west)
+        light.assign(
+          mix(sunset, vec3(0.32, 0.36, 0.41), mist).mul(clouds.rgb.min(1.7).mul(1.2).add(0.305)),
+        )
+      })
+      return light
+    })()
     const opposite = mix(
       vec3(0.47, 0.515, 0.61),
       vec3(0.85, 0.482, 0.25),
@@ -203,7 +217,10 @@ function storefront(source: T.MeshStandardMaterial) {
     .mul(view.w)
   if (source.userData.pools) {
     const direct = lampResponse(source.userData.pools, mix(0.38, 0.91, view.z))
-    const bounce = color.mul(attribute('color', 'vec3')).mul(direct.x).mul(mix(0.93, 0.12, view.z))
+    const bounce = color
+      .mul(attribute('color', 'vec3'))
+      .mul(direct.x)
+      .mul(mix(0.93, 0.12, view.z))
     const shine = direct.y.mul(mix(0.093, 1.18, view.z))
     emission = emission.add(vec3(1, 0.626, 0.337).mul(bounce.add(shine)))
   }

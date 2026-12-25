@@ -129,12 +129,19 @@ fn detailStreet(p:vec2f, dx:vec2f, dz:vec2f, grain:f32, quality:f32, cells:textu
   let across=vec2f(-forward.y,forward.x);
   let px=clamp(abs(dot(across,dx))+abs(dot(across,dz)),.0025,1.5);
   let py=max(.0025,abs(dot(forward,dx))+abs(dot(forward,dz)));
+  // Keep markings relative to the original centerline. Only the curb
+  // and the final concrete/road blend use the rounded edge.
+  let corner=max(0.,3.-(adjacent-edge));
+  let curb=edge-corner*corner/12.;
+  let coverage=clamp(.5+(3.1-curb)/px,0.,1.);
+  if(coverage==0.){return vec4f(0.);}
+  let sidewalk=clamp(.5+curb/px,0.,1.);
   let side=edge+reach;
   let end=min(along.x,along.y);
   let t=along.x;
   let detail=1.-smoothstep(.035,.21,max(px,py));
   var sand=.11;
-  if(detail>0. && quality>.5){sand=mix(sand,aggregate(p,dx,dz,scan,smp),detail);}
+  if(sidewalk<1. && detail>0. && quality>.5){sand=mix(sand,aggregate(p,dx,dz,scan,smp),detail);}
   let tracks=abs((fract((side+.27*(grain-1.))/3.35)-.5)*3.35);
   let wear=clamp((.37+3.7*sand)*(.48+.49*grain),.28,.96);
   let stripeWear=1.-.24*stripe(tracks-.8,.27,px+.36)*smoothstep(-1.,4.,end);
@@ -153,8 +160,7 @@ fn detailStreet(p:vec2f, dx:vec2f, dz:vec2f, grain:f32, quality:f32, cells:textu
   asphalt=mix(asphalt,vec3f(.86,.44,.036),yellow*openLane*wear);
   let studs=stripe(side,.051,px)*repeatMark(t,9.,.126,py)*arterial*openLane;
   asphalt=mix(asphalt,vec3f(1.6,.95,.11),studs);
-  let corner=max(0.,3.-(adjacent-edge));
-  edge-=corner*corner/12.;
+  edge=curb;
   var concrete=vec3f(.34,.328,.308)*grain;
   let crack=repeatMark(t,1.85,.022,py);
   let joint=stripe(edge-1.78,.009,px);
@@ -184,9 +190,9 @@ fn detailStreet(p:vec2f, dx:vec2f, dz:vec2f, grain:f32, quality:f32, cells:textu
       asphalt=mix(asphalt,vec3f(1.,.95,.89)*metal*grain,detail*stripe(r,.421,size));
     }
   }
-  let albedo=mix(asphalt,concrete,clamp(.5+edge/px,0.,1.));
+  let albedo=mix(asphalt,concrete,sidewalk);
   let color=mix(albedo,vec3f(.45,.438,.42)*grain,lip);
-  return vec4f(color*occlusion,clamp(.5+(3.1-edge)/px,0.,1.));
+  return vec4f(color*occlusion,coverage);
 }
 `)
 
