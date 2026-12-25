@@ -1,3 +1,4 @@
+import { apertures, roomWGSL, planSize, windowPlan } from './windowRooms'
 import { bayCounts, floorPitch } from './wallLayout'
 import type { ShaderNodeObject } from 'three/src/nodes/tsl/TSLCore.js'
 import type { Node } from 'three/webgpu'
@@ -29,71 +30,7 @@ import {
 } from 'three/tsl'
 import { skyUniforms } from './climate'
 
-// Match the room grid and occupancy distribution in facades.ts. Compute
-// once per fragment for the diffuse, emissive and roughness nodes.
-const rooms = wgslFn(/* wgsl */ `
-fn rooms(st:vec2f, span:vec2f, tint:vec3f, glass:f32, view:vec3f, face:vec3f, quality:f32)->vec4f {
-  let cell=floor(st/span);
-  let pane=fract(st/span);
-  let lot=floor(tint.rg*86.);
-  let suite=floor(cell*vec2f(.4,1.))+lot;
-  let bright=roomNoise(cell+floor(tint.gb*43.));
-  let floorLight=roomNoise(vec2f(cell.y,lot.x+lot.y));
-  let shop=select(0.,1.,cell.y==0.);
-  let occupied=smoothstep(.662,.731,roomNoise(suite)*.53+roomNoise(cell+lot)*.32+floorLight*.15+shop*.223);
-  let distanceM=length(view);
-  let far=smoothstep(280.,1850.,distanceM);
-  let fade=smoothstep(34.,200.,distanceM);
-  let lit=mix(occupied,.018+.037*floorLight,far*.46);
-  let cold=smoothstep(.71,.92,roomNoise(suite+123.4));
-  var interior=.55;
-  var tintScale=.80+.30*bright;
-  if(fade<1. && quality>.5 && glass>.015){
-    // Intersect the viewing ray with the back wall, ceiling or reveals.
-    // Working in wall-local metres keeps the room fixed during a flyby.
-    let direction=normalize(view);
-    let along=vec3f(face.z,0.,-face.x);
-    let ray=vec3f(dot(direction,along),direction.y,max(.04,-dot(direction,face)))
-      / vec3f(span,3.6+bright*2.);
-    let origin=vec3f(pane,0.);
-    let travel=(step(vec3f(0.),ray)-origin)/select(min(ray,vec3f(-.000001)),max(ray,vec3f(.000001)),ray>=vec3f(0.));
-    let hit=clamp(origin+ray*min(travel.x,min(travel.y,travel.z)),vec3f(0.),vec3f(1.));
-    let lightPanel=(1.-smoothstep(.073,.095,abs(hit.x-.5)))*step(.19,hit.z)*step(hit.z,.83);
-    var shade=mix(.61,1.,step(.999,hit.z))*(.5+.5*hit.y);
-    shade=mix(shade,.32+1.73*lightPanel,step(.999,hit.y));
-    shade=mix(.077,shade,step(.001,hit.y));
-    let desk=step(hit.y,.315)*step(.26,hit.x)*step(hit.x,.8)*step(.24,hit.z);
-    let shelf=step(.51,hit.y)*step(hit.y,.58)*step(.09,hit.z);
-    let divider=step(.043,fract(hit.x*3.+.2))*step(.07,fract(hit.z*5.+.3));
-    shade*=1.-shop*(shelf*.79+.17*(1.-divider));
-    // A recessed light pool and small fittings break up the blank side
-    // walls at street level. Keep them in room space through parallax.
-    let wall=step(.001,hit.y)*step(hit.y,.999);
-    let u=select(hit.z,hit.x,hit.z>.999);
-    let pool=1.-smoothstep(.02,.55,length(vec2f(u-.38-bright*.21,hit.y-.78)));
-    let panel=abs(vec2f(u-.41-bright*.17,hit.y-.55));
-    let frameEdge=max(panel.x-.18,panel.y-.116);
-    let picture=1.-smoothstep(-.005,.005,frameEdge);
-    let art=select(.62,.12,frameEdge>-.013);
-    shade*=1.+wall*(.52*pool-.16);
-    shade*=1.-picture*(1.-art)*step(.38,bright);
-    let roller=step(.48,bright)*smoothstep(1.08-bright*.54,1.10-bright*.54,pane.y);
-    let frame=smoothstep(.015,.095,min(pane.x,1.-pane.x));
-    shade=mix(shade*(1.-desk*.8)*frame,.69+.12*cos(pane.y*93.),roller);
-    interior=mix(shade,.55,fade);
-    tintScale*=mix(.24+shade*.68,1.,fade);
-  }
-  let blind=smoothstep(.16,.22,pane.y+bright*.53);
-  let emission=(.71+bright*.76+shop*.31)*interior*mix(.59,1.,blind)*lit;
-  let roughness=select(.82,.115+.063*bright+.12*fade,quality>.5);
-  return vec4f(tintScale,emission,cold,roughness);
-}
-fn roomNoise(p:vec2f)->f32 {
-  var v=fract(p.xyx*vec3f(.1031,.103,.0973));
-  v+=vec3f(dot(v,v.yzx+33.33));
-  return fract((v.x+v.y)*v.z);
-}
-`)
+const rooms = wgslFn(roomWGSL)
 
 // Walk the existing roof-height atlas. Its contents change on destruction
 // and repair. Distances are world metres, mip levels grow with ray length.
@@ -293,18 +230,29 @@ function frontage(source: T.Material): T.Material {
   const quality = uniform(2).onRenderUpdate(() => skyUniforms.highDetail.value)
   const night = uniform(0.57).onRenderUpdate(() => skyUniforms.darkness.value)
   const view = positionWorld.sub(cameraPosition)
-  // The continuous vertex tint shades the building. Its flat counterpart
-  // seeds the rooms without interpolating through different occupancy states.
+  // Flat chromaticity and the plane offset are constant at all four
+  // corners, regardless of which vertex provokes a flat interpolation.
+  const tone = attribute('color', 'vec3')
+  const plane = attribute('position', 'vec3').xz.dot(attribute('normal', 'vec3').xz)
+  const address = vec2(0.178, 0.513)
+    .mul(plane)
+    .add(tone.rg.mul(123.7).div(tone.b.max(0.01)))
+    .floor()
+  const lot = varying(address, 'roomLot').setInterpolation('flat')
+  const span = vec2(width / bayCounts[style], floorPitch(style))
+  const planUV = uv().div(span).floor().add(lot).add(0.5).div(planSize)
+  const opening = apertures[style]
   const room = rooms({
     st: uv(),
-    span: vec2(width / bayCounts[style], floorPitch(style)),
-    tint: varying(attribute('color', 'vec3'), 'lotTone').setInterpolation('flat'),
+    span,
+    apertureSize: vec4(opening[0], opening[1], opening[2], opening[3]),
+    plan: texture(windowPlan(), planUV).level(float(0)),
     glass: mask,
     view,
     face: normalWorldGeometry,
     quality,
   })
-  const tint = mix(vec3(1, 0.585, 0.264), vec3(0.69, 0.82, 1), room.z)
+  const tint = mix(vec3(1, 0.535, 0.215), vec3(0.61, 0.806, 1), room.z)
   const grain = texture(mineral, uv().mul(brick ? 1 : 0.38)).rgb
   const finish = brick ? texture(brick.finish, uv()) : undefined
   const surface = finish
@@ -318,10 +266,14 @@ function frontage(source: T.Material): T.Material {
     material.normalNode = normalMap(mix(vec3(0.5, 0.5, 1), detail, wall.mul(0.74)))
   }
   const matte = finish ? mix(0.69, finish.g, wall) : mix(0.58, 0.86, wall)
-  material.roughnessNode = mix(matte, room.w, mask)
+  material.roughnessNode = mix(
+    matte,
+    room.w.mul(0.225).add(0.139),
+    mask.mul(quality.greaterThan(0.5).select(float(1), float(0))),
+  )
   material.metalnessNode = mix(0.01, style === 0 ? 0.65 : 0.38, mask)
   const emission = tint.mul(room.y).mul(mask).mul(night)
-  districtLighting(source, material, mask, emission, color)
+  districtLighting(source, material, mask.mul(room.w.mul(-0.52).add(1)), emission, color)
   return material
 }
 

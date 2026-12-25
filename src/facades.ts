@@ -1,3 +1,4 @@
+import { apertures, roomGLSL, planSize, windowPlan } from './windowRooms'
 import { bayCounts, floorPitch } from './wallLayout'
 import { skyUniforms } from './climate'
 import * as T from 'three'
@@ -72,28 +73,26 @@ function tile(width: number, seed: number) {
     mat.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, {
         glassMask: { value: glass },
+        roomMap: { value: windowPlan() },
         mineralMap: { value: mineral },
         ...(brick ? { brickFinish: { value: brick.finish } } : {}),
         nightLight: skyUniforms.darkness,
         detailTier: skyUniforms.highDetail,
       })
       shader.vertexShader =
-        'flat out vec3 lotTone;\n' +
+        'flat out vec2 roomLot;\n' +
         shader.vertexShader.replace(
           '#include <begin_vertex>',
-          '#include <begin_vertex>\nlotTone=color;',
+          `#include <begin_vertex>
+          roomLot=floor(vec2(.178,.513)*dot(position.xz,normal.xz)+123.7*color.rg/max(color.b,.01));`,
         )
       shader.fragmentShader =
         `
-        uniform sampler2D glassMask, mineralMap;
+        uniform sampler2D glassMask, mineralMap, roomMap;
         ${brick ? 'uniform sampler2D brickFinish;' : ''}
         uniform float nightLight,detailTier;
-        flat in vec3 lotTone;
-        float roomRandom(vec2 p){
-          vec3 v=fract(vec3(p.xyx)*vec3(.1031,.103,.0973));
-          v += dot(v,v.yzx+33.33);
-          return fract((v.x+v.y)*v.z);
-        }
+        flat in vec2 roomLot;
+        ${roomGLSL}
       ` +
         shader.fragmentShader
           .replace(
@@ -123,61 +122,16 @@ function tile(width: number, seed: number) {
           roughnessFactor=mix(.58,.86,wall);
         `
         }
-        vec2 cell=floor(vMapUv*vec2(${bayCounts[style]}.0,${width / floorPitch(style)}.0));
-        vec2 paneUV=fract(vMapUv*vec2(${bayCounts[style]}.0,${width / floorPitch(style)}.0));
-        // Several adjacent panes often share an office or apartment. Group
-        // their illumination while retaining individual blinds and curtains.
-        vec2 lot=floor(lotTone.rg*86.);
-        float group=roomRandom(floor(cell*vec2(.4,1.))+lot);
-        float occ=roomRandom(cell+lot);
-        float bright=roomRandom(cell+floor(lotTone.gb*43.));
-        float floorLight=roomRandom(vec2(cell.y,lot.x+lot.y));
-        float aa=smoothstep(34.,200.,length(vViewPosition));
-        float farView=smoothstep(280.,1850.,length(vViewPosition));
-        float shop=step(-.1,cell.y)*(1.-step(.5,cell.y));
-        float activeRoom=smoothstep(.662,.731,group*.53+occ*.32+floorLight*.15+shop*.223);
-        float lit=glazing*nightLight*mix(activeRoom,.018+.037*floorLight,farView*.46);
-        float blind=smoothstep(.16,.22,paneUV.y+bright*.53);
-        vec3 windowTint=mix(vec3(1.,.585,.264),vec3(.69,.82,1.),smoothstep(.71,.92,roomRandom(lot+floor(cell*vec2(.4,1.))+123.4)));
-        float interior=.55;
-        if(aa<1. && detailTier>.5 && glazing>.015){
-          // Trace from the aperture into a box in the local frame of each
-          // wall. The room remains continuous as the observer moves past it.
-          vec3 direction=(vec4(-normalize(vViewPosition),0.)*viewMatrix).xyz;
-          vec3 face=inverseTransformDirection(normalize(vNormal),viewMatrix);
-          vec3 along=vec3(face.z,0.,-face.x);
-          vec3 ray=vec3(dot(direction,along),direction.y,max(.04,-dot(direction,face)));
-          ray/=vec3(${(width / bayCounts[style]).toFixed(5)},${floorPitch(style).toFixed(1)},3.6+bright*2.);
-          vec3 room=vec3(paneUV,0.);
-          vec3 travel=(step(vec3(0.),ray)-room)/(ray+vec3(.000001));
-          float depth=min(travel.x,min(travel.y,travel.z));
-          vec3 hit=clamp(room+ray*depth,0.,1.);
-          float ceiling=step(.999,hit.y);
-          float floorPanel=1.-step(.001,hit.y);
-          float back=step(.999,hit.z);
-          float surface=mix(.61,1.,back)*(.50+.50*hit.y);
-          float soffit=(1.-smoothstep(.073,.095,abs(hit.x-.5)))*step(.19,hit.z)*step(hit.z,.83);
-          surface=mix(surface,.32+soffit*1.73,ceiling);
-          surface=mix(surface,.077,floorPanel);
-          // Recessed mullions, furniture silhouettes, rolled shades and thin blinds.
-          float shade=step(.48,bright)*smoothstep(1.08-bright*.54,1.1-bright*.54,paneUV.y);
-          float frame=smoothstep(.015,.095,min(paneUV.x,1.-paneUV.x));
-          float desk=step(hit.y,.315)*step(.26,hit.x)*step(hit.x,.8)*step(.24,hit.z);
-          float folds=.69+.12*cos(paneUV.y*93.);
-          float shelf=step(.51,hit.y)*step(hit.y,.58)*step(.09,hit.z);
-          float shelving=step(hit.y,.59)*step(.1,hit.z)*step(.5,bright);
-          float divider=step(.043,fract(hit.x*3.+.2))*step(.07,fract(hit.z*5.+.3));
-          surface*=1.-shop*(shelf*.79+shelving*.15+.17*(1.-divider));
-          surface=mix(surface*(1.-desk*.8)*frame,folds,shade);
-          interior=mix(surface,.55,aa);
-          diffuseColor.rgb*=mix(1.,.24+surface*.68,glazing*(1.-aa));
-        }
-        float emitter=(.71+bright*.76+shop*.31)*interior*mix(.59,1.,blind);
-        totalEmissiveRadiance+=windowTint*emitter*lit;
-        diffuseColor.rgb*=mix(1.,.80+.3*bright,glazing);
-        if(detailTier>.5){
-          roughnessFactor=mix(roughnessFactor,.115+.063*bright+.12*aa,glazing);
-        }
+        vec2 span=vec2(${(width / bayCounts[style]).toFixed(5)},${floorPitch(style).toFixed(1)});
+        vec2 roomUV=(floor(metres/span)+roomLot+.5)/${planSize}.;
+        vec4 state=texture2D(roomMap,roomUV);
+        vec3 viewRay=(vec4(-vViewPosition,0.)*viewMatrix).xyz;
+        vec3 roomFace=inverseTransformDirection(normalize(vNormal),viewMatrix);
+        vec4 room=windowRoom(metres,span,vec4(${apertures[style].join(',')}),state,glazing,viewRay,roomFace,detailTier);
+        vec3 windowTint=mix(vec3(1.,.535,.215),vec3(.61,.806,1.),room.z);
+        totalEmissiveRadiance+=windowTint*room.y*glazing*nightLight;
+        diffuseColor.rgb*=mix(1.,room.x,glazing);
+        if(detailTier>.5) roughnessFactor=mix(roughnessFactor,.139+.225*room.w,glazing);
       `,
           )
           .replace(
@@ -189,6 +143,7 @@ function tile(width: number, seed: number) {
             `
         #include <metalnessmap_fragment>
         metalnessFactor=mix(.01,${style === 0 ? '.65' : '.38'},glazing);
+        glazing*=1.-room.w*.52;
       `,
           )
     }
@@ -255,17 +210,6 @@ export function facade(style: number): T.MeshStandardMaterial {
       h,
     )
     fill(ramp(y, 0.22, '#0209149e', '#02091800'), x, y, w, 0.22)
-    if (rand() < 0.23) {
-      const extent = 0.12 + h * rand() * 0.62
-      fill('#b2aba091', x, y, w, extent)
-      for (let q = 0.02; q < extent; q += 0.055) fill('#28262344', x, y + q, w, 0.013)
-      metal(x, y + extent, w, 0.024, true)
-    }
-    if (housing || style === 3) {
-      const side = rand() > 0.5 ? x : x + w - 0.19
-      for (let i = 0; i < 7; i++)
-        fill(i % 2 ? '#ddd5bb3c' : '#dedfd264', side + i * 0.025, y, 0.024, h)
-    }
     // A fixed shadow in the recess, with a thin sky-catching sill.
     fill('#11182065', x + w - 0.042, y, 0.042, h)
     fill('#f4f8ff50', x - 0.023, y, 0.018, h)
