@@ -74,8 +74,25 @@ export function daylight(
       const size = [512, 1024, 2048, 4096][quality]
       if (size !== sun.shadow.mapSize.x) {
         sun.shadow.mapSize.set(size, size)
-        sun.shadow.map?.dispose()
-        sun.shadow.map = null
+        const map = sun.shadow.map
+        if (renderer instanceof T.WebGLRenderer) {
+          map?.dispose()
+          sun.shadow.map = null
+        } else if (quality === 0) {
+          // No shadow pass runs in Performance. Retire the large atlas now.
+          map?.setSize(size, size)
+        } else if (map && map.width !== size) {
+          // WebGPU's ShadowNode resizes its own target. Three r180 can
+          // reuse static meshes' bindings to the retired textures. Release
+          // those material bindings once, before the new atlas is drawn.
+          const receivers = new Set<T.Material>()
+          scene.traverse((mesh) => {
+            if (!(mesh instanceof T.Mesh) || !mesh.receiveShadow) return
+            if (Array.isArray(mesh.material)) mesh.material.forEach((m) => receivers.add(m))
+            else receivers.add(mesh.material)
+          })
+          for (const material of receivers) material.dispose()
+        }
       }
     }
     // Re-center the cached sun atlas as the pilot moves. Quantized steps
