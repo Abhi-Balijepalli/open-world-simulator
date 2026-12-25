@@ -5,23 +5,31 @@ import { clamp, land, sole, terrainHeight, type Player } from './world.ts'
 // assistance, move() receives zero steering and no boost, even for Shift+F.
 const liftHeight = 2.45
 const duration = 0.5
+const surfaceTolerance = 0.0001
+const stopped = 0.05
+const descentSpeed = 14
 
 export function flightToggle(surface = terrainHeight) {
   let mode: 'lift' | 'land' | 'heavy' | undefined
   let start = 0
   let elapsed = 0
-  let brakeTime = 0
+  let braking = false
 
   function reset() {
     mode = undefined
+    braking = false
   }
 
   function toggle(p: Player, heavy = false) {
-    if (p.y <= 0) return reset()
-    mode = p.grounded ? 'lift' : heavy ? 'heavy' : 'land'
+    if (p.y < 0) return reset()
+    // Water has no ground collider. Treat a settled surface hover like
+    // a landing for F without enabling walking on water.
+    const afloat =
+      p.y < surfaceTolerance && !land(p.x, p.z) && Math.hypot(p.vx, p.vy, p.vz) < stopped
+    mode = p.grounded || afloat ? 'lift' : heavy ? 'heavy' : 'land'
+    braking = mode !== 'lift' && (Math.hypot(p.vx, p.vz) > stopped || Math.abs(p.vy) > descentSpeed)
     start = p.y
     elapsed = 0
-    brakeTime = Math.min(0.52, Math.hypot(p.vx, p.vz) / 50)
   }
 
   function vertical(p: Player, dt: number) {
@@ -45,19 +53,25 @@ export function flightToggle(surface = terrainHeight) {
       return motor(clamp((y - p.y) / dt, u < 0.1 ? 0.5 : 0, 9))
     }
 
+    // Steering and vertical trim share one thrust budget. Arrest the
+    // actual lateral drift first, leaving full authority for the flare
+    // even after a boost just above the water.
+    if (braking) {
+      if (Math.hypot(p.vx, p.vy, p.vz) > stopped) return motor(0)
+      braking = false
+    }
     const heavy = mode === 'heavy'
-    const limit = heavy ? 41 : 14
+    const limit = heavy ? 41 : descentSpeed
     if (!land(p.x, p.z)) {
       // There is no solid collider at sea level. Reserve braking distance
       // and settle at the waterline without issuing a dive command.
-      if (p.y < 0.0001 && Math.abs(p.vy) < 0.05) {
+      if (p.y < surfaceTolerance && Math.abs(p.vy) < stopped) {
         reset()
         return motor(0)
       }
       return motor(-Math.min(limit, Math.sqrt(70 * p.y), p.y / (2 * dt)))
     }
 
-    if (elapsed < brakeTime) return motor(0)
     const clearance = Math.max(0, p.y - surface(p.x, p.z) - sole)
     // Remain below the 18 m/s hard-landing trigger even on an unexpected
     // roof. For a deliberate heavy landing cross that trigger from a hover.
@@ -70,6 +84,9 @@ export function flightToggle(surface = terrainHeight) {
     toggle,
     reset,
     vertical,
+    get braking() {
+      return braking
+    },
     get active() {
       return mode !== undefined
     },

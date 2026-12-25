@@ -23,7 +23,7 @@ function frame(lift, p, fps, contacts) {
     const previous = { ...p }
     const input = lift.vertical(p, dt)
     assert.ok(Math.abs(input) <= 1)
-    move(p, 0, 0, input, false, dt, false, false, pavement)
+    move(p, 0, 0, input, false, dt, lift.braking, false, pavement)
     contacts?.(previous)
   }
 }
@@ -161,7 +161,66 @@ test('reset releases control immediately and a submerged toggle stays inactive',
   assert.equal(lift.active, true)
   lift.reset()
   assert.equal(lift.vertical(p, 1 / 60), 0)
+  p.vx = 120
+  lift.toggle(p)
+  assert.ok(lift.braking)
+  lift.reset()
+  assert.ok(!lift.braking)
   p.y = -3
   lift.toggle(p, true)
   assert.equal(lift.active, false)
+})
+
+test('landing over water arrests lateral boost before either descent profile engages', () => {
+  for (const [x, z, y, yaw, side] of [
+    // Bay hover + Shift+D and Elliott Bay + Shift+A.
+    [-1200, 160, 1.74, -1.703, 1],
+    [-1330, 840, 7, -1.35, -1],
+  ]) {
+    for (const fps of [30, 120, 144]) {
+      for (const heavy of [false, true]) {
+        const p = { ...spawn(), x, y, z, yaw }
+        const lift = flightToggle()
+        for (let i = 0; i < 120 && p.speed < 350; i++) move(p, 0, side, 0, true, 1 / 120)
+        assert.ok(p.speed > 345)
+        lift.toggle(p, heavy)
+        assert.equal(lift.braking, true)
+        for (let i = 0; i < fps * 3 && lift.active; i++) {
+          frame(lift, p, fps)
+          assert.ok(p.y >= 0, 'Water landing triggered a dive')
+          if (Math.hypot(p.vx, p.vz) > 0.05) assert.equal(p.y, y)
+        }
+        assert.ok(p.y < 0.0001)
+        assert.equal(p.speed, 0)
+        assert.equal(lift.active, false)
+      }
+    }
+  }
+})
+
+test('F uses the powered brake on a descending boost and relaunches from a settled waterline', () => {
+  for (const heavy of [false, true]) {
+    const p = { ...spawn(), x: -1330, z: 840, y: 7, yaw: -1.35, pitch: 0.03 }
+    const lift = flightToggle()
+    for (let i = 0; i < 120 && p.speed < 350; i++) move(p, -1, 0, 0, true, 1 / 120)
+    assert.ok(p.vy < -10 && p.y < 4)
+    lift.toggle(p, heavy)
+    assert.ok(lift.braking)
+    for (let i = 0; i < 300 && lift.active; i++) {
+      frame(lift, p, 120)
+      assert.ok(p.y >= 0)
+    }
+    assert.ok(!lift.active && !lift.braking && p.y < 0.0001)
+    const surface = p.y
+    lift.toggle(p)
+    for (let i = 0; i < 120; i++) frame(lift, p, 120)
+    assert.ok(!p.grounded && !lift.active && Math.abs(p.y - surface - 2.45) < 0.002)
+    assert.equal(p.speed, 0)
+    p.y = 0
+    lift.toggle(p)
+    frame(lift, p, 120)
+    assert.ok(p.vy > 0 && !p.grounded)
+    lift.reset()
+    assert.ok(!lift.braking)
+  }
 })
