@@ -1,3 +1,4 @@
+import { margin } from './flightArea'
 import * as T from 'three'
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js'
 import skyURL from '../assets/environment/belfast_sunset_puresky_2k.hdr?url'
@@ -9,7 +10,7 @@ const sunset = {
   el: 0.052,
   tint: 0xffab6b,
   sun: 2.28,
-  ambient: 0.69,
+  ambient: 0.9,
   haze: 0x647a91,
   density: 0.000184,
   cloud: 0,
@@ -36,6 +37,7 @@ export function daylight(
   fill: T.HemisphereLight,
   fog: T.FogExp2,
 ) {
+  const bank = new T.Color(0x94a2ab)
   const u = skyUniforms
   new HDRLoader().load(skyURL, (map) => {
     map.mapping = T.EquirectangularReflectionMapping
@@ -68,8 +70,8 @@ export function daylight(
       sun.color.set(cfg.tint)
       sun.intensity = cfg.sun
       fill.intensity = cfg.ambient
-      fill.color.set(0xb1c9eb)
-      fill.groundColor.set(0xa69e96)
+      fill.color.set(0xc3cdec)
+      fill.groundColor.set(0xaa9c91)
       scene.environmentRotation.y = 0.688 - cfg.az
       const size = [512, 1024, 2048, 4096][quality]
       if (size !== sun.shadow.mapSize.x) {
@@ -122,8 +124,14 @@ export function daylight(
       (quality === 1 ? 0.38 : quality === 2 ? 0.49 : 0.52) *
       (0.53 - cfg.night * 0.5) *
       (1 - cfg.cloud * 0.58)
-    fog.color.set(wet ? 0x064957 : cfg.haze)
+    const edge = margin(eye).haze
+    // Suppress the outer imagery seam behind the same marine layer used
+    // by the sky and Sound, while leaving the user's weather setting intact.
+    u.storm.value = cfg.cloud + (0.76 - cfg.cloud) * edge
+    u.horizon.value.set(cfg.haze).lerp(bank, edge)
+    fog.color.copy(u.horizon.value)
+    if (wet) fog.color.set(0x064957)
     const above = Math.max(0, eye.y - 320)
-    fog.density = wet ? 0.016 : cfg.density / (1 + above * 0.0012)
+    fog.density = wet ? 0.016 : cfg.density / (1 + above * 0.0012) + edge * edge * 0.013
   }
 }

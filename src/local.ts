@@ -1,5 +1,5 @@
 import { streetNames } from './streets.ts'
-import { footprints } from './footprints.ts'
+import { footprints, northFootprints } from './footprints.ts'
 
 export type Outlines = [number, number[][]][]
 export type Layer = { name: string; buildings: Outlines }
@@ -70,8 +70,15 @@ export function localMenu(current: Layer | undefined) {
   const reset = el('restoreLayer') as HTMLButtonElement,
     apply = el('applyLayer') as HTMLButtonElement
   const active = current
-    ? current.name + ' • ' + current.buildings.length.toLocaleString() + ' outlines'
-    : 'Bundled Seattle • 6,540 outlines'
+    ? current.name +
+      ' • ' +
+      current.buildings.length.toLocaleString() +
+      ' core outlines + ' +
+      northFootprints.length.toLocaleString() +
+      ' northern outlines'
+    : 'Bundled Seattle • ' +
+      (footprints.length + northFootprints.length).toLocaleString() +
+      ' outlines'
   el('layerName').textContent = active
   el('activeLayer').textContent = active
   reset.hidden = !current

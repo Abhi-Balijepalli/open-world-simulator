@@ -1,10 +1,18 @@
 import { campus, campusSites } from './campus-sites.ts'
-import { sites, spawn, terrainHeight, sole } from './world.ts'
+import { sites, spawn, terrainHeight, sole, grid } from './world.ts'
+
+export const northSites = [
+  { name: 'Interbay', ...grid(47.6468, -122.3766), h: 6 },
+  { name: 'Ballard Bridge', ...grid(47.659812, -122.376219), h: 16 },
+  { name: 'Ballard', ...grid(47.6687, -122.3845), h: 12 },
+  { name: 'Ballard Locks', ...grid(47.66556, -122.39762), h: 5 },
+]
 
 // Keep established menu indices, replacing the early placeholder heights.
 export const destinations = [
   ...sites.map((site) => campusSites.find((s) => s.name === site.name) ?? site),
   ...campusSites.filter((s) => s !== campus.gallery && !sites.some((site) => s.name === site.name)),
+  ...northSites,
 ]
 export const mainDestinations = sites.length
 
@@ -85,4 +93,31 @@ export const viewpoints = [
     -1.899,
     -0.165,
   ),
+  pose('Seattle Center lawn', -72.7, terrainHeight(-72.7, 68.9) + sole, 68.9, -2.49, -0.39),
+  approach('Interbay', 47.64108, -122.37678, 139, 'Interbay', -0.185),
+  // Hold W at the initial heading for an uninterrupted crossing of Salmon Bay.
+  approach('Interbay to Ballard', 47.64108, -122.376219, 139, 'Ballard Bridge', 0),
+  pose('Ballard Bridge', 473.174, 41, -4682.631, 2.804, -0.173, 'Ballard Bridge'),
+  approach('Ballard', 47.67215, -122.38305, 130, 'Ballard', -0.26),
+  pose('Ballard Locks', -535.393, 84, -5995.152, 2.65089, -0.37755, 'Ballard Locks'),
 ]
+
+export function startingView(name: string | null) {
+  if (!name) return -1
+  return viewpoints.findIndex(
+    (v) => v.name.toLowerCase().replaceAll(' ', '-') === name.toLowerCase(),
+  )
+}
+
+function approach(
+  name: string,
+  lat: number,
+  lon: number,
+  y: number,
+  target: string,
+  pitch: number,
+) {
+  const { x, z } = grid(lat, lon)
+  const site = northSites.find((s) => s.name === target)!
+  return pose(name, x, y, z, Math.atan2(x - site.x, site.z - z), pitch, site.name)
+}

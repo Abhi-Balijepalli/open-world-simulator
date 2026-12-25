@@ -1,3 +1,5 @@
+import { grassland } from './grassland'
+import { districtName, margin } from './flightArea'
 import { inspection } from './inspection'
 import { flightToggle } from './flightToggle'
 import { pilotWeapons } from './pilotWeapons'
@@ -6,13 +8,14 @@ import { pilotProbe } from './pilotProbe'
 import { renderBackend } from './renderBackend'
 import { trafficCameraDistance, trafficContacts } from './urbanTraffic'
 import { optics } from './optics'
-import { viewpoints, destinations as sites } from './viewpoints'
+import { startingView, viewpoints, destinations as sites } from './viewpoints'
 import { cityLight } from './cityLight'
 import { shoreline } from './reflections'
 import { vegetation } from './vegetation'
 import { pavementHeight } from './urbanSurface'
 import { urban } from './urban'
 import { tickCampus } from './campus'
+import { tickBallardTraffic } from './ballardTraffic'
 import { tickWaterfront } from './waterfront'
 import { streetNames, nearby } from './streets'
 import { followStreet, streetTarget } from './navigation'
@@ -21,7 +24,9 @@ import pathData from '../data/paths.json' with { type: 'json' }
 import './style.css'
 import { stored, localMenu, resolveStreetName } from './local'
 import buildingData from '../data/buildings.json' with { type: 'json' }
+import { northFootprints } from './footprints'
 import roofData from '../data/roof-heights.json' with { type: 'json' }
+import shorelineData from '../data/shoreline.json' with { type: 'json' }
 import waterData from '../data/water.json' with { type: 'json' }
 import { visor } from './visor'
 import * as T from 'three'
@@ -101,6 +106,7 @@ const personal = localSuit(camera, scene, !!backend.device)
 const reflections = renderer instanceof T.WebGLRenderer ? shoreline(renderer, scene) : undefined
 const pilotSky = renderer instanceof T.WebGLRenderer ? pilotProbe(renderer, scene) : undefined
 const canopy = vegetation(scene, buildings)
+const lawn = grassland(scene, buildings)
 const particles = streetParticles(scene, backend.device)
 const streetscape = urban(scene, particles.emit)
 const mist = cityLight(scene)
@@ -409,12 +415,22 @@ el('streetGo').onclick = () => {
 for (const [id, data] of [
   ['dataDownload', pathData],
   ['buildingDownload', buildingData],
+  ['northDownload', northFootprints],
   ['waterDownload', waterData],
+  ['shoreDownload', shorelineData],
   ['heightDownload', roofData],
 ] as const) {
   const download = el(id) as HTMLAnchorElement
-  download.href = URL.createObjectURL(
-    new Blob([JSON.stringify(data)], { type: 'application/json' }),
+  // The combined outlines are large. Serialize only when the link is used.
+  download.href = '#'
+  download.addEventListener(
+    'click',
+    () => {
+      download.href = URL.createObjectURL(
+        new Blob([JSON.stringify(data)], { type: 'application/json' }),
+      )
+    },
+    { once: true },
   )
 }
 el('return').onclick = home
@@ -523,10 +539,15 @@ const key = (s: string) => Number(keys.has(s))
 let last = performance.now(),
   lastChart = -1
 const monitor = inspection(backend.name, canvas, el('device'), panel, particles)
-if (new URLSearchParams(location.search).has('inspect')) {
-  monitor.toggle()
-  starts.selectedIndex = viewpoints.findIndex((view) => view.name === 'Broad Street sidewalk')
+const launch = new URLSearchParams(location.search)
+const inspect = launch.has('inspect')
+const start = startingView(inspect ? 'broad-street-sidewalk' : launch.get('start'))
+if (start >= 0) {
+  starts.selectedIndex = start
   el('visit').click()
+}
+if (inspect) {
+  monitor.toggle()
   sceneryCamera(true)
 }
 function tick(now: number) {
@@ -551,7 +572,6 @@ function tick(now: number) {
   }
   elapsed += dt
   if (keys.has('Enter') || keys.has('Primary')) fire()
-  if (elapsed > noticeUntil) el('notice').textContent = ''
   const turn = (key('ArrowRight') - key('ArrowLeft')) * dt * 1.45
   if (personal.active()?.previewing) controls.orbit -= turn
   else p.yaw += turn
@@ -635,22 +655,21 @@ function tick(now: number) {
   monitor.sample(p, trafficContacts)
   tickCampus(elapsed)
   tickWaterfront(elapsed)
+  tickBallardTraffic(elapsed, camera.position)
   canopy(elapsed, camera, pref.selectedIndex)
+  lawn(elapsed, camera, pref.selectedIndex)
   charge = Math.min(100, charge + dt * 5)
   el('energy').textContent = Math.floor(charge) + '%'
   el('meter').style.setProperty('--amount', charge + '%')
   el('altLabel').textContent = wet ? 'DEPTH' : 'ALT'
   el('alt').textContent = Math.round(Math.abs(p.y)).toLocaleString()
   el('spd').textContent = String(Math.round(p.speed * 3.6))
-  el('district').textContent = !land(p.x, p.z)
-    ? p.x > 0
-      ? 'Lake Union'
-      : 'Elliott Bay'
-    : p.z < 550
-      ? 'Seattle Center'
-      : p.z < 1250
-        ? 'Belltown'
-        : 'Downtown'
+  const edge = margin(p)
+  el('district').textContent = districtName(p, land(p.x, p.z))
+  if (elapsed > noticeUntil) {
+    const message = edge.distance < 210 ? 'Map edge · turn ' + edge.direction : ''
+    if (el('notice').textContent !== message) el('notice').textContent = message
+  }
   visor(p, first, (p.y - oldY) / Math.max(0.001, dt))
   compass(p)
   track(camera, target)

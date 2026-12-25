@@ -1,3 +1,4 @@
+import { crossing, ferryZ } from './ferryRoute'
 import { waterView } from './reflections'
 import { skyUniforms } from './climate'
 import * as T from 'three'
@@ -112,6 +113,7 @@ function surface(sky: boolean, tex: T.Texture) {
       float belt=exp(-pow(abs(h-.094)*8.8,2.))*(1.-west)*(1.-storm);
       L+=vec3(.135,.049,.017)*belt*(.38+.88*rim+.20*silver);
       L+=vec3(1.,.50,.14)*(.28*pow(sun,23.)+.92*pow(sun,415.)+21.*smoothstep(.999946,.999979,sun))*(1.-storm);
+      L=mix(L,horizon,.92*smoothstep(.05,.39,storm)*(1.-smoothstep(.04,.38,h)));
       return mix(L,vec3(.009,.021,.067),alt*(.44+.54*smoothstep(.02,.45,h)));
     }
     void main(){
@@ -176,6 +178,9 @@ function surface(sky: boolean, tex: T.Texture) {
             ? ''
             : `
           float marineHaze=(1.-exp(-path*path*.00000077))*smoothstep(.01,.35,storm);
+          float bank=smoothstep(.39,.76,storm);
+          vec3 ray=pos-cameraPosition;
+          marineHaze=max(marineHaze,1.-exp(-dot(ray,ray)*.000169*bank*bank));
           gl_FragColor.rgb=mix(gl_FragColor.rgb,linearToOutputTexel(vec4(horizon,1.)).rgb,marineHaze);
         `
         }
@@ -269,7 +274,7 @@ export function environment(scene: T.Scene) {
 
   const boat = ferry(),
     plane = jet()
-  const ships = Array.from({ length: 7 }, () => boat.clone()),
+  const ships = Array.from({ length: crossing.lanes }, () => boat.clone()),
     jets = Array.from({ length: 4 }, () => plane.clone())
   for (const ship of ships) ship.name = 'Ferry'
   scene.add(...ships, ...jets)
@@ -280,9 +285,9 @@ export function environment(scene: T.Scene) {
     ships.forEach((g, i) => {
       const speed = 7.3 + ((i * 1.9) % 3.2)
       const sign = i % 2 ? -1 : 1
-      const z = 1050 + sign * (((t * speed + departures[i]) % 4500) - 2250)
+      const z = ferryZ(t, speed, departures[i], sign)
       ferries[i].set(z, sign)
-      g.position.set(-1250 - i * 190, 0.29 * Math.sin(t + i), z)
+      g.position.set(crossing.first - i * crossing.spacing, 0.29 * Math.sin(t + i), z)
       g.rotation.z = 0.022 * Math.sin(t * 0.83 + i)
     })
     jets.forEach((g, i) =>

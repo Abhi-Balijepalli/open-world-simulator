@@ -1,5 +1,6 @@
 import * as T from 'three'
 import crowns from '../assets/vegetation/crowns.json' with { type: 'json' }
+import northern from '../assets/vegetation/north-crowns.json' with { type: 'json' }
 import { landmarkFootprint } from './campus-sites'
 import type { Building } from './buildings'
 import { clamp, grid, inside, land, random, terrainHeight } from './world'
@@ -26,7 +27,7 @@ function grove(buildings: Building[]) {
       }
   }
   const result = []
-  for (const [e, s, dm, light] of crowns) {
+  for (const [e, s, dm, light] of [...crowns, ...northern]) {
     const point = grid(47.6205 - s / 111200, -122.3493 + e / 75000)
     const { x, z } = point
     if (!land(x, z) || landmarkFootprint(x, z)) continue
@@ -189,6 +190,16 @@ function foliageMaterial(time: { value: number }) {
 
 export function vegetation(scene: T.Scene, buildings: Building[] = []) {
   const stems = grove(buildings)
+  // Reject whole blocks before visiting individual trunks in a fast flyover.
+  const blocks = new Map<number, { x: number; z: number; trees: typeof stems }>()
+  const span = 384
+  for (const stem of stems) {
+    const i = Math.floor(stem.x / span),
+      j = Math.floor(stem.z / span)
+    const key = i * 1024 + j
+    if (!blocks.has(key)) blocks.set(key, { x: (i + 0.5) * span, z: (j + 0.5) * span, trees: [] })
+    blocks.get(key)!.trees.push(stem)
+  }
   const time = { value: 0 }
   const { material, depth } = foliageMaterial(time)
   const batches: T.InstancedMesh[] = []
@@ -241,32 +252,36 @@ export function vegetation(scene: T.Scene, buildings: Building[] = []) {
     const mid = [130, 220, 350, 480][quality] ** 2
     const far = [800, 1300, 1850, 2500][quality] ** 2
     for (const batch of batches) batch.count = 0
-    for (const { x, y, z, matrix, color, fir, height, width, plants, gap, deck } of stems) {
-      const center = y + height * 0.55
-      const dist = (x - pos.x) ** 2 + (center - pos.y) ** 2 + (z - pos.z) ** 2
-      if (dist >= far) continue
-      if (dist >= mid && !view.visible(x, center, z, Math.max(width, height), Math.sqrt(dist)))
-        continue
-      const mesh = trees[Number(fir)][dist < near ? 2 : dist < mid ? 1 : 0]
-      mesh.setMatrixAt(mesh.count, matrix)
-      mesh.setColorAt(mesh.count++, color)
-      if (dist >= mid) continue
-      const d = Math.min(gap < 3.1 ? 6 : 11, width * (fir ? 0.64 : 0.82))
-      pose.makeScale(d, 1, d).setPosition(x, y + (gap < 3.1 ? 0.185 : 0.047), z)
-      if (!deck) {
-        pose.elements[1] = (terrainHeight(x + 0.5, z) - terrainHeight(x - 0.5, z)) * d
-        pose.elements[9] = (terrainHeight(x, z + 0.5) - terrainHeight(x, z - 0.5)) * d
-      }
-      shade.setMatrixAt(shade.count++, pose)
-      if (plants && dist < near * 2) {
-        const scale = Math.min(1.6, width * 0.15)
-        pose
-          .makeRotationY(x * 0.19)
-          .scale(dimensions.set(scale, scale * 0.68, scale))
-          .setPosition(x, y + 0.05, z)
-        shrubs.setMatrixAt(shrubs.count, pose)
-        tint.setHex(0x729842).lerp(color, 0.53)
-        shrubs.setColorAt(shrubs.count++, tint)
+    const range = (Math.sqrt(far) + span * Math.SQRT1_2) ** 2
+    for (const block of blocks.values()) {
+      if ((block.x - pos.x) ** 2 + (block.z - pos.z) ** 2 > range) continue
+      for (const { x, y, z, matrix, color, fir, height, width, plants, gap, deck } of block.trees) {
+        const center = y + height * 0.55
+        const dist = (x - pos.x) ** 2 + (center - pos.y) ** 2 + (z - pos.z) ** 2
+        if (dist >= far) continue
+        if (dist >= mid && !view.visible(x, center, z, Math.max(width, height), Math.sqrt(dist)))
+          continue
+        const mesh = trees[Number(fir)][dist < near ? 2 : dist < mid ? 1 : 0]
+        mesh.setMatrixAt(mesh.count, matrix)
+        mesh.setColorAt(mesh.count++, color)
+        if (dist >= mid) continue
+        const d = Math.min(gap < 3.1 ? 6 : 11, width * (fir ? 0.64 : 0.82))
+        pose.makeScale(d, 1, d).setPosition(x, y + (gap < 3.1 ? 0.185 : 0.047), z)
+        if (!deck) {
+          pose.elements[1] = (terrainHeight(x + 0.5, z) - terrainHeight(x - 0.5, z)) * d
+          pose.elements[9] = (terrainHeight(x, z + 0.5) - terrainHeight(x, z - 0.5)) * d
+        }
+        shade.setMatrixAt(shade.count++, pose)
+        if (plants && dist < near * 2) {
+          const scale = Math.min(1.6, width * 0.15)
+          pose
+            .makeRotationY(x * 0.19)
+            .scale(dimensions.set(scale, scale * 0.68, scale))
+            .setPosition(x, y + 0.05, z)
+          shrubs.setMatrixAt(shrubs.count, pose)
+          tint.setHex(0x729842).lerp(color, 0.53)
+          shrubs.setColorAt(shrubs.count++, tint)
+        }
       }
     }
     for (const mesh of batches) {

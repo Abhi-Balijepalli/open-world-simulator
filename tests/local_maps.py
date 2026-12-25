@@ -35,11 +35,12 @@ def check(page, folder):
           webgl:!sim.renderer.getContext().isContextLost()
         })""")
         print(active, summary, flush=True)
-        assert summary['tallest'] > 250 and summary['aliases'] == 287 and summary['webgl']
+        assert summary['tallest'] > 250 and summary['aliases'] == 757 and summary['webgl']
         return active, summary
 
     start = layer()
-    assert 'Bundled Seattle' in start[0]
+    assert 'Bundled Seattle' in start[0] and '41,358' in start[0]
+    assert start[1]['count'] > 40_000
     info = page.locator('#mapStatus')
     page.locator('#mbtiles').set_input_files(folder / ARCHIVE)
     expect(page.locator('#mbtiles')).to_be_enabled(timeout=95_000)
@@ -56,6 +57,7 @@ def check(page, folder):
         page.locator('#applyLayer').click()
     applied = layer()
     assert OUTLINES in applied[0] and '5,189' in applied[0] and applied[1]['count'] < start[1]['count']
+    assert '34,818 northern outlines' in applied[0] and applied[1]['count'] > 39_000
     page.reload()
     assert layer() == applied
 

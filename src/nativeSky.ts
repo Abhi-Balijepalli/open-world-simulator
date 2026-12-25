@@ -154,7 +154,9 @@ fn elliottBay(p:vec3f, eye:vec3f, solar:vec3f, haze:vec3f, weather:vec4f,
   foam+=.6*(1.-smoothstep(4.,16.,x))*(1.-smoothstep(35.,150.,z));
   let churn=smoothstep(.19,.62,waves+.12*crosswave);
   col=mix(col,vec3f(.47,.53,.61),mix(.52,.064,smoothstep(700.,2400.,path))*churn*clamp(foam*smoothstep(-26.,11.,z),0.,1.));
-  let mist=(1.-exp(-path*path*.00000077))*smoothstep(.01,.35,storm);
+  let marine=(1.-exp(-path*path*.00000077))*smoothstep(.01,.35,storm);
+  let bank=smoothstep(.39,.76,storm);
+  let mist=max(marine,1.-exp(-dot(p-eye,p-eye)*.000169*bank*bank));
   return atHorizon(d,eye.y,mix(col,haze,mist),haze,solar,.012);
 }
 ${atmosphere}`)

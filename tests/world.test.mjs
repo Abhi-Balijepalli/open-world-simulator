@@ -1,6 +1,7 @@
+import { crossing, ferryZ } from '../src/ferryRoute.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { spawn, move, grid, terrainHeight, land, inside, mainland, lake } from '../src/world.ts'
+import { spawn, move, grid, terrainHeight, land, inside, shorelines } from '../src/world.ts'
 test('Needle anchors the grid and water boundaries agree with imported polygons', () => {
   assert.deepEqual(grid(47.6205, -122.3493), { x: 0, z: 0 })
   assert.ok(land(0, 0))
@@ -8,7 +9,10 @@ test('Needle anchors the grid and water boundaries agree with imported polygons'
   assert.ok(!land(1600, -500))
   for (let x = -1800; x < 1900; x += 65)
     for (let z = -1450; z < 2800; z += 55)
-      assert.equal(land(x, z), inside(mainland, { x, z }) && !inside(lake, { x, z }))
+      assert.equal(
+        land(x, z),
+        shorelines.reduce((dry, ring) => dry !== inside(ring, { x, z }), false),
+      )
 })
 test('high flight saturates at 18 km, dive stops on ground', () => {
   const p = spawn()
@@ -52,7 +56,14 @@ test('spray is bounded and bubbles expire at the surface', () => {
   }
 })
 test('ferry lanes stay offshore throughout the route', () => {
-  for (let z = -1200; z <= 3300; z += 10) assert.equal(land(-1250 + 9, z), false)
+  for (let lane = 0; lane < crossing.lanes; lane++) {
+    const x = crossing.first - lane * crossing.spacing
+    for (let z = crossing.start - 40; z <= crossing.end + 40; z += 3) {
+      for (const offset of [-13, 0, 13]) assert.ok(!land(x + offset, z), `lane ${lane}, z ${z}`)
+    }
+  }
+  assert.equal(ferryZ(10, 9, 10, 1), crossing.start + 100)
+  assert.equal(ferryZ(10, 9, 10, -1), crossing.end - 100)
 })
 
 test('3DEP samples preserve the grade from Seattle Center down Broad Street', () => {

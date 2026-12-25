@@ -1,7 +1,9 @@
-import { mainDestinations, destinations as sites } from './viewpoints'
+import { cos30 } from './elevation'
+import { bounds, margin, perimeterPoints } from './flightArea'
+import { mainDestinations, northSites, destinations as sites } from './viewpoints'
 import type { Building } from './buildings'
 import { sheet, surface, streets } from './streets'
-import { mainland, lake, terrainHeight, rad, type Player } from './world'
+import { shorelines, terrainHeight, rad, type Player } from './world'
 import * as T from 'three'
 
 const ctx = (id: string) => (document.getElementById(id) as HTMLCanvasElement).getContext('2d')!
@@ -37,7 +39,7 @@ export function followStreet(name: string, p: Player) {
       b = road.points.at(-1)!
     const x = (a.x + b.x) / 2,
       z = (a.z + b.z) / 2,
-      d = Math.hypot(x - p.x, z - p.z)
+      d = Math.hypot(x - p.x, z - p.z) + (margin({ x, z }).distance < 0 ? 20000 : 0)
     if (d < best) {
       best = d
       streetTarget = { name, x, z, h: 0 }
@@ -77,20 +79,56 @@ function labelRoads(c: CanvasRenderingContext2D, scale: number, rotation: number
     c.restore()
   }
 }
+const east = (bounds.east + bounds.west) / 2,
+  south = (bounds.north + bounds.south) / 2
+const center = { x: east * cos30 - south * 0.5, z: east * 0.5 + south * cos30 }
+const width = bounds.east - bounds.west,
+  height = bounds.south - bounds.north
+const keySites = new Set(['Space Needle', 'Great Wheel', 'Columbia Center'])
+
+function perimeter(c: CanvasRenderingContext2D, scale: number, overview: boolean) {
+  c.save()
+  c.rotate(Math.PI / 6)
+  // In survey coordinates the reachable part of the city is axis aligned.
+  c.beginPath()
+  c.rect(-28000, -28000, 56000, 56000)
+  c.moveTo(perimeterPoints[0][0], perimeterPoints[0][1])
+  for (const [e, s] of perimeterPoints) c.lineTo(e, s)
+  c.closePath()
+  c.fillStyle = '#081c25b0'
+  c.fill('evenodd')
+  c.strokeStyle = '#a6d6d6a8'
+  c.lineWidth = 2 / scale
+  c.setLineDash([9 / scale, 10 / scale])
+  c.stroke()
+  if (overview) {
+    c.fillStyle = '#a0ced2'
+    c.textAlign = 'center'
+    c.font = 'italic 260px sans-serif'
+    c.fillText('Elliott Bay', -2650, 1530)
+  }
+  c.restore()
+}
 export function chart(p: Player, buildings: Building[], target: number, large = false) {
-  const c = ctx(large ? 'bigMap' : 'mini'),
-    scale = large ? (streetTarget ? 1.15 : 0.29) : 0.245
+  const c = ctx(large ? 'bigMap' : 'mini')
+  const overview = large && !streetTarget
   const cx = c.canvas.width / 2,
     cy = c.canvas.height / 2
+  const scale = overview
+    ? Math.min((cx * 2 - 140) / width, (cy * 2 - 130) / height)
+    : large
+      ? 1.15
+      : 0.245
+  const focus = large ? (streetTarget ?? center) : p
   c.fillStyle = '#094252'
   c.fillRect(0, 0, cx * 2, cy * 2)
   c.save()
   c.translate(cx, cy)
   c.rotate(large ? -Math.PI / 6 : Math.PI - p.yaw)
   c.scale(scale, scale)
-  c.translate(large ? -(streetTarget?.x ?? 0) : -p.x, large ? -(streetTarget?.z ?? 1000) : -p.z)
+  c.translate(-focus.x, -focus.z)
   c.beginPath()
-  for (const ring of [mainland, lake]) {
+  for (const ring of shorelines) {
     c.moveTo(ring[0].x, ring[0].z)
     for (const pt of ring) c.lineTo(pt.x, pt.z)
     c.closePath()
@@ -110,13 +148,14 @@ export function chart(p: Player, buildings: Building[], target: number, large = 
   c.drawImage(cached, sheet.x, sheet.z, sheet.size, sheet.size)
   c.fillStyle = '#8caaa936'
   for (const b of buildings) {
-    if (!b.hp || (!large && (Math.abs(p.x - b.x) > 1200 || Math.abs(p.z - b.z) > 1200))) continue
+    if (!b.hp || (!overview && (Math.abs(focus.x - b.x) > 1200 || Math.abs(focus.z - b.z) > 1200)))
+      continue
     c.beginPath()
     for (const pt of b.ring) c.lineTo(pt.x, pt.z)
     c.closePath()
     c.fill()
   }
-  if (large) labelRoads(c, scale, -Math.PI / 6)
+  if (large && streetTarget) labelRoads(c, scale, -Math.PI / 6)
   if (streetTarget) {
     c.strokeStyle = '#76ffdc'
     c.lineWidth = 7 / scale
@@ -141,23 +180,43 @@ export function chart(p: Player, buildings: Building[], target: number, large = 
     }
   }
   c.restore()
+  perimeter(c, scale, overview)
+  const selected = sites[target]
   sites.forEach((s, i) => {
-    // Label only the selected campus stop when the overview is zoomed out.
-    if (i >= mainDestinations && target !== i) return
-    if (target >= mainDestinations && (i === 0 || i === 4)) return
+    const northern = i >= sites.length - northSites.length
+    if (overview) {
+      if (
+        target !== i &&
+        !northern &&
+        (!keySites.has(s.name) || Math.hypot(selected.x - s.x, selected.z - s.z) * scale < 72)
+      )
+        return
+    } else {
+      if (i >= mainDestinations && !northern && target !== i) return
+      if (
+        target >= mainDestinations &&
+        target < sites.length - northSites.length &&
+        (i === 0 || i === 4)
+      )
+        return
+    }
     c.save()
     c.translate(s.x, s.z)
+    c.scale(1 / scale, 1 / scale)
     c.rotate(Math.PI / 4)
-    c.scale(0.29 / scale, 0.29 / scale)
     c.fillStyle = target === i ? '#6effd9' : '#f6f7f5'
-    c.fillRect(-16, -16, 32, 32)
+    c.fillRect(-5, -5, 10, 10)
     if (large) {
       c.rotate(-Math.PI / 12)
-      c.font = 'bold 78px sans-serif'
-      c.textAlign = 'left'
-      c.shadowColor = 'black'
-      c.shadowBlur = 7
-      c.fillText(s.name, 34, 15)
+      const left = s.name === 'Ballard Locks' || s.name === 'Great Wheel'
+      c.font = 'bold 27px sans-serif'
+      c.textAlign = left ? 'right' : 'left'
+      c.strokeStyle = '#081c25'
+      c.lineWidth = 7
+      c.lineJoin = 'round'
+      const offset = (left ? -1 : 1) * (Math.hypot(s.x - p.x, s.z - p.z) * scale < 30 ? 30 : 15)
+      c.strokeText(s.name, offset, 8)
+      c.fillText(s.name, offset, 8)
     }
     c.restore()
   })

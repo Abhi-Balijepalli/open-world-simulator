@@ -1,5 +1,6 @@
 import { elevation } from './elevation.ts'
-import water from '../data/water.json' with { type: 'json' }
+import coastlines from '../data/shoreline.json' with { type: 'json' }
+import { constrain } from './flightArea.ts'
 // Local meters. Grid south follows the approximate downtown avenue bearing.
 export const rad = Math.PI / 180
 export const clamp = (x: number, low: number, high: number) => Math.max(low, Math.min(high, x))
@@ -29,17 +30,11 @@ export function terrainHeight(x: number, z: number) {
   return Math.max(1.6, elevation(x, z))
 }
 export const ground = terrainHeight(0, 0)
-// Open the clip edges into an offshore background beyond the surveyed rectangle.
-const coast = water[0].map(([lat, lon]) => grid(lat, lon))
-export const mainland = [
-  { x: -2200, z: -3400 },
-  coast.at(-1)!,
-  ...coast.slice(0, -2),
-  { x: -1180, z: 5800 },
-  { x: 4900, z: 5800 },
-  { x: 4900, z: -3400 },
-]
-export const lake = water[1].map(([lat, lon]) => grid(lat, lon))
+// Land exteriors and their holes share one parity rule between physics,
+// the terrain alpha mask and the navigation chart. Lake Union now connects
+// through the Ship Canal and Salmon Bay in the same shoreline.
+export const shorelines = coastlines.map((ring) => ring.map(([lat, lon]) => grid(lat, lon)))
+export const mainland = shorelines[0]
 export type Point = { x: number; z: number }
 export function inside(ring: Point[], p: Point) {
   let inside = false
@@ -53,7 +48,7 @@ export function inside(ring: Point[], p: Point) {
 }
 // Store only edges crossing each 50m band for fast water contact checks.
 const edges = new Map<number, [Point, Point][]>()
-for (const ring of [mainland, lake])
+for (const ring of shorelines)
   for (let i = 0; i < ring.length; i++) {
     const a = ring[i],
       b = ring[(i + 1) % ring.length]
@@ -136,8 +131,9 @@ export function move(
     p.vy += (dy * scale - p.vy) * thrust
     p.vz += (dz * scale - p.vz) * thrust
   }
-  const x = clamp(p.x + p.vx * dt, -5000, 4750)
-  const z = clamp(p.z + p.vz * dt, -3200, 5500)
+  constrain(p, dt)
+  const x = p.x + p.vx * dt
+  const z = p.z + p.vz * dt
   const nextLand = land(x, z)
   const crossedWall = nextLand && !land(p.x, p.z) && p.y < surfaceHeight(x, z) + sole
   if (!crossedWall) {

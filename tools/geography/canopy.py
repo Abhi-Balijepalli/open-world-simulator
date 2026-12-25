@@ -54,6 +54,10 @@ def detect(raw, cache):
     east, south = (lon+122.3493)*75000, (47.6205-lat)*111200
     candidates = np.concatenate([evidence(name, cache, lon, lat, east, south, p[:, 2])
                                  for name in ('city', 'corridor')])
+    return peaks(candidates)
+
+
+def peaks(candidates):
     centers = candidates[:, :2]
     tree = cKDTree(centers)
     suppressed = np.zeros(len(centers), bool)

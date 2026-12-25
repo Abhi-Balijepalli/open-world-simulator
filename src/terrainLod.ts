@@ -77,6 +77,7 @@ export function terrainStride(region: string, distance: number, quality: number)
     if (distance < [1100, 1900, 3100, 5200][quality]) return 1
     return quality < 2 ? 4 : 2
   }
-  if (region !== 'city' || distance < [760, 1180, 1610, 2600][quality]) return 1
+  if ((region !== 'city' && region !== 'north') || distance < [760, 1180, 1610, 2600][quality])
+    return 1
   return quality === 0 && distance > 2200 ? 4 : 2
 }
