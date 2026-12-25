@@ -837,6 +837,26 @@
       "sha256": "9413a29561a18c9331927b567ce9407905678b4972abf30792e94be7b6b754ea",
       "polygonCount": null,
       "textureResolution": null
+    },
+    {
+      "file": "assets/architecture/shop_interiors.webp",
+      "name": "Seattle display interiors",
+      "category": "Building finishes",
+      "source": "Original Blender Cycles bake from tools/blender/storefronts.py",
+      "creator": "Emerald City contributors",
+      "license": "Apache-2.0",
+      "originalUrl": "https://github.com/Abhi-Balijepalli/open-world/blob/feat/photorealistic-seattle-center/tools/blender/storefronts.py",
+      "requiredAttribution": "Retain the project license and notices.",
+      "fileSizeBytes": 146074,
+      "sha256": "fb7b877f73eb836bbf55dd3c57ec87affe31d97100d659bc6d44009ddae2fe7e",
+      "polygonCount": null,
+      "textureResolution": [
+        2048,
+        320
+      ],
+      "collision": "Building envelope",
+      "lod": "Mipmapped storefront atlas",
+      "status": "Bundled"
     }
   ]
 }

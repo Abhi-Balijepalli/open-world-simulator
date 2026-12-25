@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { random } from './world.ts'
+import { worldTextures } from './worldTextures.ts'
 
 // Pixel coordinates on the one district atlas. The 640px glazing region also
 // identifies the windows for sidewalk light spill. Nothing is loaded remotely.
@@ -31,8 +31,7 @@ const signs = [
   ['T H E    P L A Z A', 'P', '#133c40'],
 ]
 
-function artwork(c: CanvasRenderingContext2D) {
-  const rand = random(79291)
+function artwork(c: CanvasRenderingContext2D, rooms?: CanvasImageSource) {
   function rect(x: number, y: number, w: number, h: number, fill: string | CanvasGradient) {
     c.fillStyle = fill
     c.fillRect(x, y, w, h)
@@ -60,127 +59,31 @@ function artwork(c: CanvasRenderingContext2D) {
   for (let i = 0; i < 16; i++) {
     const door = i >= 8
     tile(glassTile(i % 8, door), () => {
-      // Recessed display wall, pendants, merchandise, tables and chairs.
+      // A single Cycles strip supplies both display and entrance views.
+      // Mirror the deeper entrance and leave the lettering on the glass.
+      // The gradient doubles as a fallback if the image is unavailable.
       const style = i % 8
-      const cool = style === 1 || style >= 5
-      rect(0, 0, 256, 320, grade(0, 320, '#131418', cool ? '#b4c3bc' : '#edb678', '#3d2418'))
-      rect(0, 0, 256, 70, '#1e1819')
-      for (let y = 15; y < 63; y += 14) rect(0, y, 256, 3, '#100c0d')
-      rect(0, 216, 256, 104, grade(216, 104, '#704e35', '#1c1817'))
-      if (style === 1 || style === 3) {
-        for (let x = -19; x < 256; x += 91) {
-          rect(x, 95, 85, 123, '#32251e')
-          for (let y = 121; y < 216; y += 30) {
-            for (let u = x + 4; u < x + 78; u += 4 + rand() * 6) {
-              const hue = Math.floor(rand() * 52)
-              rect(
-                u,
-                y,
-                3 + rand() * 4,
-                -10 - rand() * 14,
-                'hsl(' + hue + ' 31% ' + (20 + rand() * 58) + '%)',
-              )
-            }
-            rect(x, y, 85, 3, '#926748')
-          }
+      if (rooms) {
+        c.save()
+        if (door) {
+          c.translate(256, 0)
+          c.scale(-1, 1)
         }
-      } else if (style === 5 || style === 7) {
-        // Lobby screens and vertical metal blinds.
-        for (let x = -15; x < 256; x += 65) {
-          rect(x, 70, 5, 146, '#343638')
-          rect(x + 4, 70, 2, 146, '#9c9690')
-          rect(x + 8, 74, 53, 142, grade(74, 142, '#28333b', '#a1adaa', '#405462'))
-        }
-      } else {
-        for (let x = -27; x < 256; x += 114) {
-          rect(x, 101, 83, 69, '#463429')
-          rect(x + 3, 104, 77, 63, '#dcb78a')
-          rect(x + 8, 109, 67, 53, cool ? '#556661' : '#754432')
-          rect(x + 22, 120, 39, 31, '#3c352b')
-        }
-      }
-      for (let x = 24 + rand() * 62; x < 256; x += 106 + rand() * 60) {
-        const y = 64 + rand() * 32
-        const lamp = c.createRadialGradient(x, y, 3, x, y, 66)
-        lamp.addColorStop(0, '#fffbd8')
-        lamp.addColorStop(1, '#ffd48700')
-        rect(x - 66, y - 66, 132, 132, lamp)
-        rect(x - 1, 0, 2, y, '#332222')
-        rect(x - 7, y - 10, 14, 11, '#534133')
-        rect(x - 15, y - 4, 30, 4, '#2c2322')
-        rect(x - 12, y, 24, 4, '#fffcd5')
-      }
-      if (style === 0 || style === 2) {
-        for (const x of [0, 155]) {
-          rect(x, 196, 104, 7, '#211a17')
-          rect(x + 47, 203, 9, 62, '#25201e')
-          for (const u of [x - 8, x + 80]) {
-            rect(u, 173, 38, 8, '#392823')
-            rect(u, 220, 38, 6, '#251a17')
-            for (const k of [u, u + 34]) rect(k, 178, 4, 91, '#251a17')
-          }
-        }
-      } else if (style === 4 || style === 5) {
-        // Stock the front shelf with planters against the back wall.
-        for (let n = 0; n < 4; n++) {
-          const x = n * 74 + 14,
-            y = 246 - rand() * 32
-          rect(x - 12, y - 19, 24, 33, '#73442f')
-          rect(x - 16, y - 21, 32, 6, '#99502b')
-          c.strokeStyle = '#34452a'
-          c.lineWidth = 2
-          c.beginPath()
-          c.moveTo(x, y - 21)
-          c.lineTo(x, y - 82)
-          c.stroke()
-          for (let k = 0; k < 21; k++) {
-            const lx = x + (rand() - 0.5) * 50,
-              ly = y - 39 - rand() * 51
-            c.beginPath()
-            c.moveTo(x, ly + 18)
-            c.lineTo(lx, ly)
-            c.stroke()
-            c.fillStyle = k % 2 ? '#283e25' : '#44512a'
-            c.beginPath()
-            c.ellipse(
-              lx,
-              ly,
-              5 + rand() * 3,
-              10 + rand() * 10,
-              (rand() - 0.5) * 2.7,
-              0,
-              Math.PI * 2,
-            )
-            c.fill()
-          }
-        }
-        rect(0, 248, 256, 32, '#232423')
-      } else {
-        rect(0, 185, 256, 88, '#352822')
-        rect(0, 181, 256, 6, '#170f0c')
-        for (let u = 0; u < 256; u += 6) rect(u, 188, 2, 84, '#241916')
-        rect(0, 188, 256, 2, '#f7cc8c')
-      }
-      // A cool reflection at grazing height. Dark edges separate the glass
-      // from the warm back wall even on the building's sunlit side.
-      rect(0, 0, 256, 320, grade(0, 320, '#172333f6', '#69869742', '#17212c48', '#0d1621c9'))
-      for (let x = -10; x < 256; x += 52) rect(x, 0, 33, 320, '#afc7d417')
-      const glare = c.createLinearGradient(0, 0, 256, 134)
-      glare.addColorStop(0, '#8eabb400')
-      glare.addColorStop(0.5, '#a8c7de18')
-      glare.addColorStop(0.52, '#cae4f402')
-      glare.addColorStop(0.6, '#cae4f422')
-      glare.addColorStop(0.61, '#cae4f400')
-      rect(0, 0, 256, 320, glare)
-      if (style === 6) rect(0, 0, 256, 320, '#0d1b28bb')
+        c.drawImage(rooms, style * 256, 0, 256, 320, 0, 0, 256, 320)
+        c.restore()
+      } else rect(0, 0, 256, 320, grade(0, 320, '#122236', '#8a8274', '#141910'))
+      // Let the moving district reflection provide the highlights. The
+      // transom and wall returns still occlude light near the frame.
+      rect(0, 0, 256, 320, grade(0, 320, '#112133ca', '#283c4a16', '#0d182433', '#07121da0'))
+      if (door) rect(0, 0, 256, 320, '#0e1b2942')
       if (style === 7 || style === 5) {
-        const stop = style === 7 ? 212 : 95
+        const stop = style === 7 ? 87 : 44
         for (let y = 10; y < stop; y += 6) {
           rect(0, y, 256, 3, '#c2c6bea0')
           rect(0, y + 3, 256, 2, '#060a10a6')
         }
       } else if (style === 2) {
-        rect(0, 68, 256, 252, '#632e1832')
+        rect(0, 68, 256, 252, '#632e1815')
       }
       const shade = c.createLinearGradient(0, 0, 256, 0)
       for (const k of [0, 0.08, 0.92, 1])
@@ -188,7 +91,8 @@ function artwork(c: CanvasRenderingContext2D) {
       rect(0, 0, 256, 320, shade)
       const bar = door ? 52 : 42
       rect(0, 0, 256, bar, '#101b2f55')
-      rect(0, bar, 256, 7, '#171d21')
+      rect(0, bar + 3, 256, 13, grade(bar + 3, 13, '#060c12ca', '#10182000'))
+      rect(0, bar, 256, 7, grade(bar, 7, '#707679', '#172029', '#0b0e10'))
       rect(0, bar, 256, 1.5, '#92999a')
       for (const x of [0, 250]) rect(x, 0, 6, 320, '#131922')
       if (i === 14) {
@@ -211,24 +115,38 @@ function artwork(c: CanvasRenderingContext2D) {
           rect(x, 0, 12, 320, '#20272a')
           rect(x, 0, 2, 320, '#686e70')
         }
-        rect(0, 287, 256, 33, '#20262a')
+        rect(0, 287, 256, 33, grade(287, 33, '#343d40', '#192022', '#0f171c'))
         rect(0, 287, 256, 2, '#838988')
         if (i < 14) {
-          rect(26, 124, 65, 38, '#131b20')
-          label('OPEN', 59, 142, 15, 55)
-          label('08  –  19', 59, 154, 8, 50)
+          rect(21, 117, 77, 52, '#142121')
+          rect(24, 120, 71, 46, '#d1bc8f')
+          rect(25, 121, 69, 44, '#1a2526')
+          label('OPEN', 60, 142, 18, 60)
+          label(i === 11 ? '16 – 23' : '08 – 19', 60, 158, 12, 60)
         }
         label(String(115 + i * 73), 65, 36, 24, 95)
+        // Keep the fallback pulls within the raised hardware at 1.22 m.
         for (const x of [108, 148]) {
-          rect(x - 4, 148, 6, 61, '#101215')
-          rect(x - 3, 148, 3, 61, '#ded3b9')
+          for (const y of [166, 206]) rect(x - 3, y, 6, 6, '#14171a')
+          rect(x - 2, 166, 4, 45, '#282b2a')
+          rect(x - 1, 166, 2, 45, '#bfbba9')
         }
       }
     })
     const [name, letter, background] = signs[i]
     tile(legend(i), () => {
       rect(0, 0, 512, 84, background)
+      rect(0, 0, 512, 84, grade(0, 84, '#060e15c1', '#bcb89e24', '#07101726', '#03060bab'))
+      for (const x of [14, 498]) {
+        for (const y of [14, 70]) {
+          rect(x - 1, y - 1, 4, 4, '#14141685')
+          rect(x, y, 2, 2, '#dcd2b79b')
+        }
+      }
       if (i % 3 !== 1) for (const y of [7, 75]) rect(6, y, 500, 1.5, '#d0b490')
+      c.shadowBlur = 4
+      c.shadowColor = '#090708'
+      c.shadowOffsetY = 3
       label(name, 256, 57, i % 3 === 2 ? 38 : 43, 466, i % 2 === 0)
     })
     tile(icon(i), () => {
@@ -252,28 +170,43 @@ export function storefrontMaterial() {
   const canvas = document.createElement('canvas')
   canvas.width = 2048
   canvas.height = 1024
-  artwork(canvas.getContext('2d')!)
+  const art = canvas.getContext('2d')!
   const glow = document.createElement('canvas')
   glow.width = 1024
   glow.height = 512
   const c = glow.getContext('2d')!
-  // No emission on metal frames, thresholds and fabric.
-  c.drawImage(canvas, 0, 0, 2048, 976, 0, 0, 1024, 488)
-  c.drawImage(canvas, 1024, 976, 960, 48, 512, 488, 480, 24)
-  // The residential tile is dim. Keep the illuminated side panes richer
-  // than the neighboring blinds, and retain dark metal and timber edges.
-  for (const [column, alpha] of [
-    [1, 0.16],
-    [3, 0.12],
-    [5, 0.24],
-    [6, 0.66],
-    [7, 0.29],
-  ]) {
-    c.fillStyle = 'rgba(0,0,0,' + alpha + ')'
-    c.fillRect(column * 128, 0, 128, 320)
-  }
   const map = new T.CanvasTexture(canvas)
   const emissiveMap = new T.CanvasTexture(glow)
+  function paint(rooms?: CanvasImageSource) {
+    artwork(art, rooms)
+    // No emission on metal frames, thresholds and fabric.
+    c.drawImage(canvas, 0, 0, 2048, 976, 0, 0, 1024, 488)
+    c.drawImage(canvas, 1024, 976, 960, 48, 512, 488, 480, 24)
+    // The residential tile is dim. Keep the illuminated side panes richer
+    // than the neighboring blinds, and retain dark metal and timber edges.
+    for (const [column, alpha] of [
+      [1, 0.16],
+      [3, 0.12],
+      [5, 0.24],
+      [6, 0.08],
+      [7, 0.29],
+    ]) {
+      c.fillStyle = 'rgba(0,0,0,' + alpha + ')'
+      c.fillRect(column * 128, 0, 128, 320)
+    }
+    c.fillStyle = 'rgba(0,0,0,0.63)'
+    c.fillRect(6 * 128, 160, 128, 160)
+    map.needsUpdate = emissiveMap.needsUpdate = true
+  }
+  // Reuse the two existing sampler slots on both GPU backends. The source
+  // strip is decoded with the rest of the city and never uploaded by itself.
+  const url = new URL('../assets/architecture/shop_interiors.webp', import.meta.url).href
+  worldTextures.load(
+    url,
+    (image) => paint(image.image),
+    undefined,
+    () => paint(),
+  )
   map.colorSpace = emissiveMap.colorSpace = T.SRGBColorSpace
   map.anisotropy = 8
   emissiveMap.anisotropy = 4

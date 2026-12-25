@@ -23,23 +23,25 @@ const fabrics: Tint[] = [
 ]
 // Give each use a coherent set of interiors: seating, stock, planting,
 // or screened lobby. The timber entrance in door column 6 is houses only.
-const seating = [0, 2, 4, 0, 6, 2, 5, 3]
-const stock = [3, 1, 7, 3, 6, 1, 5, 0]
-const planted = [4, 5, 0, 2, 4, 6, 7, 5]
-const lobby = [7, 5, 6, 2, 5, 7, 1, 4]
+const seating = [0, 2, 5, 2, 4, 0, 2, 7]
+const stock = [1, 7, 1, 5, 1, 4, 7, 1]
+const planted = [4, 5, 7, 2, 4, 5, 7, 4]
+const lobby = [7, 5, 4, 7, 5, 7, 2, 5]
+const bar = [3, 2, 0, 3, 5, 2, 3, 0]
+const cycles = [1, 7, 6, 5, 6, 1, 6, 7]
 const displays = [
   seating,
   stock,
   planted,
   seating,
-  seating,
+  bar,
   stock,
   planted,
   lobby,
   stock,
   planted,
-  seating,
-  stock,
+  bar,
+  cycles,
   lobby,
   lobby,
   lobby,
