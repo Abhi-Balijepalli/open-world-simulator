@@ -119,3 +119,14 @@ test('litter avoids the curb lip and large height drops while using both sides o
   assert.deepEqual(levels, new Set([16.85, 17]))
   assert.deepEqual(scatter(patch(91), { ...flat, height: () => 16 }, empty), [])
 })
+
+test('a step along the direction of travel cannot split a piece of litter', () => {
+  const step = { ...flat, height: (x) => (x < broad.x ? 16.85 : 17) }
+  const items = scatter(patch(91), step, empty)
+  assert.ok(items.length > 0)
+  for (const p of items) {
+    const reach = p.kind === 'bottle' ? 0.105 : 0.071
+    assert.equal(step.height(p.x - reach), p.y)
+    assert.equal(step.height(p.x + reach), p.y)
+  }
+})
