@@ -265,6 +265,42 @@ function vehicleKind(paint: number, parked: boolean): CarBody {
   return paint % 2 === Number(parked) ? 'utility' : 'sedan'
 }
 
+// The two utility paints share one white shell with per-instance colour,
+// freeing a prototype for the sanitation fleet at both detail levels. Select
+// trucks only after assigning parking and routes, without another random draw.
+function vehicles(still: boolean) {
+  const palette = [0xdedfdc, 0x202529, 0xcd6828, 0x853329, 0x264360, 0x4780a7]
+  const pickup = automobile(0xf0f1e8, true, still, 'pickup')
+  const utility = automobile(0xffffff, true, still, 'tinted')
+  const choices = palette.map((p, i) => {
+    const kind = vehicleKind(i, still)
+    const body =
+      kind === 'utility'
+        ? utility
+        : kind === 'coupe'
+          ? grandTourer(p, still)
+          : automobile(p, false, still)
+    return { kind, body, dye: kind === 'utility' ? new T.Color(p) : undefined }
+  })
+  const truck = { kind: 'pickup' as const, body: pickup, dye: undefined }
+  const groups = [...new Set(choices.map(({ body }) => body)), pickup]
+  return {
+    groups,
+    paintCount: palette.length,
+    choose: (paint: number, order: number) => (order % 37 === 8 ? truck : choices[paint]),
+    mount(scene: T.Scene, capacity: (body: Fleet) => number) {
+      for (const group of groups) {
+        const first = scene.children.length
+        group.mount(scene, capacity(group))
+        // Install dye before the first native material compilation.
+        if (group === utility)
+          for (const m of scene.children.slice(first))
+            if (m instanceof T.InstancedMesh) m.setColorAt(0, original)
+      }
+    },
+  }
+}
+
 let probe: (eye: T.Vector3, desired: T.Vector3, elapsed?: number) => number = () => Infinity
 /** Supply elapsed before drawing traffic to check the upcoming frame. */
 export function trafficCameraDistance(eye: T.Vector3, desired: T.Vector3, elapsed?: number) {
@@ -319,19 +355,20 @@ export function cityTraffic(
   crowd = reactionsHere
   const routes = circuits(roads),
     rand = random(82323)
-  const palette = [0xdedfdc, 0x202529, 0xcd6828, 0x853329, 0x264360, 0x4780a7]
-  const cars = (still: boolean) =>
-    palette.map((p, i) => {
-      const kind = vehicleKind(i, still)
-      return kind === 'coupe' ? grandTourer(p, still) : automobile(p, kind === 'utility', still)
-    })
-  const motorists = cars(false)
-  const parked = cars(true)
+  const motorists = vehicles(false)
+  const parked = vehicles(true)
   const visitors = wardrobe.map((_, i) => commuter(i))
   const legs = [trousers(denim[0], tire), trousers(denim[1], 0x794936)]
   const wheels = rollingWheel(),
     brakes = brakeBar()
-  const motion = [wheels, brakes, ...motorists, ...visitors.flat(), ...legs.flat()]
+  const motion = [
+    wheels,
+    brakes,
+    ...motorists.groups,
+    ...parked.groups,
+    ...visitors.flat(),
+    ...legs.flat(),
+  ]
   const feet = new T.Matrix4(),
     pose = new T.Matrix4(),
     rotation = new T.Euler(0, 0, 0, 'YXZ')
@@ -354,24 +391,26 @@ export function cityTraffic(
     speed: number
     height: number
   }[] = []
-  const stationary: { chassis: T.Matrix4; shadow: T.Matrix4; kind: CarBody }[] = []
+  const stationary: (ReturnType<typeof parked.choose> & {
+    chassis: T.Matrix4
+    shadow: T.Matrix4
+  })[] = []
   let lastVariant = -1
   function park(frame: Frame, sign: number) {
     const m = vehiclePose(new T.Matrix4(), frame, sign)
-    const variant = Math.floor(rand() * parked.length)
+    const variant = Math.floor(rand() * parked.paintCount)
     // Keep the deterministic seed while avoiding matching parked pairs.
     const previous = stationary.at(-1)?.chassis.elements
     const repeated =
       variant === lastVariant &&
       previous &&
       Math.hypot(frame.x - previous[12], frame.z - previous[14]) < 12
-    lastVariant = repeated ? (variant + 1) % parked.length : variant
-    parked[lastVariant].park(m)
+    lastVariant = repeated ? (variant + 1) % parked.paintCount : variant
     mountWheels(wheels, m, frame.x, true)
     stationary.push({
       chassis: m,
       shadow: shadowPose(m).clone(),
-      kind: vehicleKind(lastVariant, true),
+      ...parked.choose(lastVariant, stationary.length),
     })
   }
   for (const road of roads) {
@@ -461,8 +500,8 @@ export function cityTraffic(
   const capacity = routes.reduce((n, r) => n + r.cars.length, 0)
   wheels.mount(scene, 4 * capacity)
   brakes.mount(scene, capacity)
-  for (const group of motorists) group.mount(scene, capacity)
-  for (const group of parked) group.mount(scene)
+  motorists.mount(scene, () => capacity)
+  parked.mount(scene, (group) => stationary.filter(({ body }) => group === body).length)
   // Install the dye attribute before native pipeline compilation, even
   // when the starting camera is too high to draw any nearby pedestrians.
   const first = scene.children.length
@@ -475,12 +514,13 @@ export function cityTraffic(
     pedestrianScale = new T.Vector3()
   const rel = new T.Matrix4(),
     shoulders = new T.Matrix4()
+  let order = 0
   const moving = routes.flatMap((route) =>
     route.cars.map((car) => ({
       route,
       car,
       range: farRoutes.has(route) ? 211 : 343,
-      kind: vehicleKind(car.paint, false),
+      ...motorists.choose(car.paint, order++),
       pos: new T.Vector3(),
       chassis: new T.Matrix4(),
       ready: false,
@@ -559,18 +599,20 @@ export function cityTraffic(
         : undefined
     const near = (px: number, py: number, pz: number, radius: number) =>
       (px - x) ** 2 + ((py - y) * 0.65) ** 2 + (pz - z) ** 2 < (radius * scale) ** 2
-    for (const group of parked) group.refresh(camera, quality, true)
     for (const group of motion) group.refresh(camera, quality, true)
     shadow.count = 0
     for (const item of stationary) {
-      const a = item.shadow.elements
-      if (near(a[12], a[13], a[14], 301)) shadow.setMatrixAt(shadow.count++, item.shadow)
+      const a = item.chassis.elements
+      if (near(a[12], a[13], a[14], item.body.range))
+        item.body.move(item.chassis, undefined, item.dye)
+      if (near(a[12], item.shadow.elements[13], a[14], 301))
+        shadow.setMatrixAt(shadow.count++, item.shadow)
     }
     for (const item of moving) {
       const { pos, car } = item
       if (!near(pos.x, 22, pos.z, item.range)) continue
       const m = chassis(item)
-      motorists[car.paint].move(m)
+      item.body.move(m, undefined, item.dye)
       // Tangents a wheelbase apart give the steering angle on bends.
       const { route, travel } = item
       route.curve.getTangentAt(((car.at + wheelbase) % route.length) / route.length, dir)

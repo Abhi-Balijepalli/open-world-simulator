@@ -1,6 +1,6 @@
 import * as T from 'three'
 
-export type CarBody = 'coupe' | 'sedan' | 'utility'
+export type CarBody = 'coupe' | 'sedan' | 'utility' | 'pickup'
 
 // Convex parts in chassis space. The hood is much lower than the windshield.
 // Separate those silhouettes so the camera can look across a parked car.
@@ -54,6 +54,20 @@ const profiles = {
   coupe: [body(1.01, 0.94), cabin(1.334, [0, 1, -0.56, 1.49], [0, 1, 0.46, 1.76]), mirrors(0.91)],
   sedan: [body(0.97, 0.954), cabin(1.471, [0, 1, -0.62, 1.66], [0, 1, 0.36, 1.74]), mirrors(0.954)],
   utility: [body(0.97, 1.073), cabin(1.771, [0, 1, -1, 2.36], [0, 1, 1.04, 3.36]), mirrors(1.065)],
+  pickup: [
+    body(0.97, 1.073),
+    cabin(1.847, [0, 1, -1, 2.36], [0, 0, 1, 0.52]),
+    mirrors(1.065),
+    // A low load allows the chase camera to look over the open bed.
+    hull(
+      [1, 0, 0, 0.815],
+      [-1, 0, 0, 0.815],
+      [0, 1, 0, 1.45],
+      [0, -1, 0, -0.86],
+      [0, 0, -1, -0.52],
+      [0, 0, 1, 2],
+    ),
+  ],
 }
 
 function entry(origin: T.Vector3, delta: T.Vector3, planes: Plane[], margin: number) {
