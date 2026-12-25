@@ -257,37 +257,37 @@
         </p>
       </div>
       <div id="prefs">
-        <label
-          >Graphics<select id="quality">
+        <label>Graphics
+          <select id="quality">
             <option>Performance</option>
             <option>Balanced</option>
             <option selected>Realistic</option>
             <option>Ultra · Photorealistic</option>
-          </select></label
-        >
-        <p id="qualityInfo"></p>
-        <button id="inspect" aria-pressed="false"><span>Show realism check</span> <kbd>K</kbd></button>
-        <button id="switchApi">Switch to WebGPU and reload</button>
-        <details>
-          <summary>Local character file</summary>
-          <p>Load your rigged GLB for this session. The file stays on this device.</p>
-          <button id="reloadSuit" hidden>Reload linked GLB</button>
-          <input id="characterFile" type="file" aria-label="Local character GLB" accept=".glb" />
-        </details>
-        <p id="characterStatus" role="status"></p>
-        <div id="clipPreview" hidden>
-          <label>Animation<select id="clips" aria-label="Animation preview"></select></label>
-          <button id="playClip">View animation <kbd>N</kbd></button>
-        </div>
-        <label>Sunset atmosphere<select id="climate"></select></label>
-        <label
-          >Look sensitivity<input type="range" min="1" max="10" id="sensitivity" value="5"
-        /></label>
+          </select>
+        </label>
+        <label>Atmosphere<select id="climate"></select></label>
+        <label>Sound volume<input id="volume" type="range" min="0" max="100" value="80" /></label>
+        <label>Look sensitivity<input type="range" min="1" max="10" id="sensitivity" value="5" /></label>
         <label>Flight hints<input type="checkbox" id="showHints" checked /></label>
         <label>Camera motion<input type="checkbox" id="cameraMotion" checked /></label>
-        <label>Sound volume<input id="volume" type="range" min="0" max="100" value="80" /></label>
-        <p id="device"></p>
-        <button id="check">Run 3-second graphics check</button>
+        <details id="graphicsTools">
+          <summary>Graphics tools</summary>
+          <p id="qualityInfo"></p>
+          <p id="device" aria-live="polite"></p>
+          <button id="check">Run 3-second graphics check</button>
+          <button id="inspect" aria-pressed="false"><span>Show realism check</span> <kbd>K</kbd></button>
+          <button id="switchApi">Switch to WebGPU and reload</button>
+        </details>
+        <details>
+          <summary>Local character file</summary>
+          <p id="characterStatus" role="status"></p>
+          <button id="reloadSuit" hidden>Reload linked GLB</button>
+          <input id="characterFile" type="file" aria-label="Local character GLB" accept=".glb" />
+          <div id="clipPreview" hidden>
+            <label>Animation<select id="clips" aria-label="Animation preview"></select></label>
+            <button id="playClip">View animation <kbd>N</kbd></button>
+          </div>
+        </details>
       </div>
       <div id="localMaps">
         <p>Active layer • <span id="layerName"></span></p>

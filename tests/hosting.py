@@ -104,7 +104,8 @@ def check(page, site, folder):
     snap("credits")
     page.click("#resume")
     page.click("#settings")
-    page.click("details summary")
+    page.click("details:has(#characterFile) summary")
+    expect(page.locator("#clipPreview")).to_be_hidden()
     page.click("#reloadSuit")
     expect(page.locator("#characterStatus")).to_contain_text(
         "19 motions • included suit", timeout=30000
@@ -144,7 +145,8 @@ def recovery(page, site):
     expect(page.locator("#openingDialogue")).to_be_hidden()
     page.keyboard.press("Space")
     page.click("#settings")
-    page.click("details summary")
+    page.click("details:has(#characterFile) summary")
+    expect(page.locator("#clipPreview")).to_be_hidden()
     page.click("#reloadSuit")
     expect(page.locator("#characterStatus")).to_contain_text("19 motions", timeout=30000)
     assert not errors, errors[:3]

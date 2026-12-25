@@ -282,7 +282,9 @@ export function localSuit(camera: T.PerspectiveCamera, scene: T.Scene, native = 
         asset.animations.length +
         ' motions • ' +
         (included ? 'included suit' : 'local only')
-      preview.hidden = false
+      // The motion picker is a local rig inspection tool. Gameplay still
+      // uses the complete animation set and the N / Shift+N shortcuts.
+      preview.hidden = !(import.meta.env.DEV && new URLSearchParams(location.search).has('qa'))
       motions.selectedIndex = 0
       if (previousClip && asset.animations.some((c) => c.name === previousClip)) {
         motions.value = previousClip

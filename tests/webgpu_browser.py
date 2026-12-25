@@ -66,6 +66,7 @@ def exercise(page, base, output):
     expect(page.locator("#view span")).to_have_text("Helmet view")
     key("p")
     page.locator('[data-page="Settings"]').click()
+    page.locator("#graphicsTools summary").click()
     with page.expect_navigation():
         page.locator("#switchApi").click()
     expect(card.locator("strong")).to_have_text("WebGL 2", timeout=60000)

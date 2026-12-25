@@ -1008,3 +1008,74 @@ dialog:has(#atlas:not([hidden])) {
     animation: intro-rise 450ms ease-out both;
   }
 }
+
+/* Keep the six flight preferences reachable above the optional tools. */
+#prefs > label {
+  min-height: 42px;
+  margin: 6px 0;
+  gap: 12px;
+}
+#prefs select,
+#prefs input[type='range'] {
+  width: min(54%, 206px);
+  margin: 0;
+  min-width: 0;
+}
+#prefs input[type='checkbox'] {
+  appearance: none;
+  width: 38px;
+  height: 22px;
+  margin: 0;
+  background: #415561;
+  box-shadow: inset 0 0 0 1px #ffffff35;
+  border-radius: 14px;
+  cursor: pointer;
+}
+#prefs input[type='checkbox']::before {
+  content: '';
+  display: block;
+  margin: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #e9f3f7;
+}
+#prefs input[type='checkbox']:checked {
+  background: var(--mint);
+}
+#prefs input[type='checkbox']:checked::before {
+  transform: translateX(16px);
+  background: #0c2935;
+}
+#prefs details {
+  border-top: var(--line);
+  color: #c9e0e9;
+}
+#prefs summary {
+  padding: 14px 0;
+  cursor: pointer;
+}
+#prefs summary::marker {
+  color: var(--mint);
+}
+#prefs details[open] {
+  padding-bottom: 16px;
+}
+#prefs details p {
+  margin: 0 0 7px;
+}
+#prefs #device {
+  color: var(--mint);
+}
+#characterFile {
+  margin-top: 8px;
+  max-width: 100%;
+}
+@media (forced-colors: active) {
+  #prefs input[type='checkbox'] {
+    appearance: auto;
+  }
+  #prefs input[type='checkbox']::before {
+    content: none;
+  }
+}
