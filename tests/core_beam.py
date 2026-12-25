@@ -14,6 +14,59 @@ from local_suit import held
 from realism import chromium
 
 
+def camera_switches(page, approach, restore, tower):
+    key = page.keyboard.press
+    wait = page.wait_for_function
+    ev = page.evaluate
+    # Wait for the camera matrices as well as the orbit control. Inspection
+    # faces the helmet, 180 degrees away from the intended tower.
+    heading = """() => {
+        const {p,camera} = sim
+        const d = camera.getWorldDirection(camera.position.clone())
+        return d.z * Math.cos(p.yaw) - d.x * Math.sin(p.yaw)
+    }"""
+    forward = f"({heading})() > .98"
+    hit = "i => sim.buildings[i].hp < 3 && !sim.controls.orbit"
+
+    approach()
+    wait(forward)
+    key("i")
+    wait(f"sim.controls.orbit && ({heading})() < -.98")
+    key("j")
+    wait(hit, arg=tower)
+    assert ev("sim.launchers.cooldown > 0 && " + forward)
+    restore()
+
+    approach()
+    wait(forward)
+    key("1")
+    key("Enter")
+    key("i")
+    assert ev("!sim.controls.orbit")
+    key("v")
+    wait(hit, arg=tower)
+    wait("sim.suit.hands.visible && " + forward)
+    key("v")
+    restore()
+
+    approach()
+    wait(forward)
+    with held(page, "x"):
+        wait("sim.reactor.state.amount > .2")
+        key("i")
+        key("j")
+        key("Enter")
+        assert ev("!sim.controls.orbit && !sim.launchers.cooldown && sim.reactor.state.charging")
+        key("v")
+        wait("sim.suit.hands.visible && " + forward)
+    wait(hit, arg=tower)
+    assert ev("sim.reactor.state.power > 0 && sim.reactor.source.distanceTo(sim.suit.emitter)<.001")
+    key("v")
+    wait("sim.suit.model.visible && " + forward)
+    restore()
+    print("Inspection, helmet changes and competing attacks kept the tower in front", flush=True)
+
+
 def exercise(page, manual):
     key = page.keyboard.press
     wait = page.wait_for_function
@@ -128,6 +181,8 @@ def exercise(page, manual):
     assert ev("i=>sim.buildings[i].hp===0", damaged)
     restore()
     print("Persistent rubble, reload and restoration passed", flush=True)
+    if not manual:
+        camera_switches(page, approach, restore, damaged)
 
 
 def main():

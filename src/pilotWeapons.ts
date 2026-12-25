@@ -64,9 +64,11 @@ export function pilotWeapons(
     windup = 0,
     flash = 0,
     equipped = 0,
+    deploying = false,
     pilot: Pilot
   function reset() {
     cooldown = windup = flash = 0
+    deploying = false
     launchers.reset()
     draw(undefined, false, 0, target, 0)
   }
@@ -90,16 +92,22 @@ export function pilotWeapons(
   function deploy(actor: Pilot) {
     track(actor)
     if (!actor) return say('Load a local pilot in Settings')
-    if (launchers.cooldown) return say('Shoulder jets • reloading')
-    say(
-      launchers.launch(actor.model, physics.aim(camera))
-        ? 'Shoulder jets • deployed'
-        : 'No compatible launcher joints',
-    )
+    if (deploying || launchers.cooldown) return say('Shoulder jets • reloading')
+    // Inspection and clip preview place the camera in front of the pilot.
+    // Wait for chase to restore the reticle before acquiring a target.
+    deploying = true
   }
   function prepare(actor: Pilot, dt: number) {
     track(actor)
     launchers.prepare()
+    if (deploying && actor) {
+      deploying = false
+      say(
+        launchers.launch(actor.model, physics.aim(camera))
+          ? 'Shoulder jets • deployed'
+          : 'No compatible launcher joints',
+      )
+    }
     cooldown = Math.max(0, cooldown - dt)
     flash = Math.max(0, flash - dt)
     if (windup > 0) {
@@ -123,7 +131,7 @@ export function pilotWeapons(
     update,
     reset,
     get ready() {
-      return cooldown <= 0
+      return cooldown <= 0 && !deploying
     },
   }
 }
