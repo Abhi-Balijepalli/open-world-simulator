@@ -10,6 +10,7 @@ import { treeWells } from './vegetationWells'
 import { foliageAtlas } from './vegetationAtlas'
 import { crownTint, treeModel, understory } from './vegetationMesh'
 import { CanopyView } from './vegetationView'
+import { trunkClearance } from './trunkClearance'
 
 // Center each inferred crown over its bare-earth sample, excluding roads and
 // whichever buildings are actually in the current game (including local imports).
@@ -256,7 +257,7 @@ export function vegetation(scene: T.Scene, buildings: Building[] = []) {
   const pose = new T.Matrix4()
   const dimensions = new T.Vector3()
   const tint = new T.Color(0x729842)
-  return (elapsed: number, camera: T.Camera, quality: number) => {
+  const update = (elapsed: number, camera: T.Camera, quality: number) => {
     const pos = camera.position
     time.value = elapsed
     if (!view.update(camera, quality)) return
@@ -309,4 +310,5 @@ export function vegetation(scene: T.Scene, buildings: Building[] = []) {
       }
     }
   }
+  return Object.assign(update, { clearance: trunkClearance(stems) })
 }
