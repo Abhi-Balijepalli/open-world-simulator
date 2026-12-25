@@ -183,7 +183,10 @@ export function shellGeometry(b: Shell, hits: Strike[]) {
       const remainder: Polygon[] = []
       const charged = h.charge !== undefined
       const rand = random(Math.round((cx * 751 + cy * 51 + radius) * 100))
-      const depth = Math.min(material === 2 ? 1.4 : charged ? 7.2 : 1.4, radius * 0.63, b.h * 0.57)
+      // As an opening grows the impacts can reach further into the same bay.
+      // Keep the inset shallow on slender passage supports.
+      const limit = material === 2 ? 1.4 : charged ? 7.2 : 1.4 + Math.max(0, radius - 3.35) * 0.48
+      const depth = Math.min(limit, radius * 0.63, b.h * 0.57)
       const wall = v.y === 1 && material === 0
       const width = horizontal
       function face(vertices: T.Vector3[], light: number, index = 2) {

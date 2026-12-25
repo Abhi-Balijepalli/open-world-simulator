@@ -11,7 +11,7 @@ type Outline = Block & {
   fixtures?: RoofFixture[]
 }
 type Contact = { t: number; nx: number; ny: number; nz: number; index: number }
-export type Strike = Position & { joules: number; charge?: number }
+export type Strike = Position & { joules: number; charge?: number; failed?: boolean }
 export const footHeight = sole
 export const radius = 0.34
 
@@ -203,14 +203,18 @@ export function redistribute(strength: number[]) {
   return live
 }
 
-export function integrity(b: Outline, hits: Strike[]) {
+export function integrity(b: Outline, hits: Strike[], legacy = false) {
   const lengths = b.ring.map((a, i) => {
     const q = b.ring[(i + 1) % b.ring.length]
     return Math.hypot(a.x - q.x, a.z - q.z)
   })
   const perimeter = lengths.reduce((sum, n) => sum + n, 0)
   const count = clamp(Math.ceil(perimeter / 6), 6, 64)
-  const capacity = new Array<number>(count).fill(1)
+  // Approximate load transfer between adjacent storeys. A damaged window
+  // 40 m above another one must not count as two cuts to the same column.
+  const floors = new Map<number, number[]>()
+  const tall = clamp((b.h - 12) / 68, 0, 1)
+  const wide = clamp((perimeter - 42) / 145, 0, 1)
   for (const p of hits) {
     let nearest = Infinity,
       arc = 0,
@@ -229,18 +233,37 @@ export function integrity(b: Outline, hits: Strike[]) {
       along += lengths[i]
     }
     const center = Math.round((arc * count) / (perimeter || 1))
-    // Fracture work in the load path. Lower floors carry more vertical load.
-    // A short beam spends most of its energy cutting the curtain wall.
-    // Sustaining it through the last charge interval severs the supports.
-    const work = p.charge === undefined || p.charge >= 0.93 ? p.joules : 320000 + 390000 * p.charge
-    const severity = (work / 800000) * (1 - 0.3 * clamp((p.y - b.base) / b.h, 0, 1))
-    for (let i = 0; i < count; i++) {
-      const gap = Math.abs(i - center)
-      capacity[i] -= severity / (1 + 2 * Math.min(gap, count - gap) ** 2)
+    const height = clamp(p.y - b.base, 0, b.h)
+    const level = height / Math.max(0.1, b.h)
+    // Short beams spend most of their energy on the envelope. Sustained
+    // heating reaches the supports progressively during the final charge.
+    const heat = clamp(((p.charge ?? 1) - 0.75) / 0.25, 0, 1)
+    const coupling = legacy ? Number((p.charge ?? 1) >= 0.93) : heat * heat * (3 - 2 * heat)
+    const surface = 320000 + 390000 * (p.charge ?? 0)
+    const work = surface + (p.joules - surface) * coupling
+    const resistance = legacy ? 1 : 1 + 0.84 * wide + tall * (0.4 + 1.48 * level ** 2)
+    const severity = (work / (800000 * resistance)) * (1 - 0.3 * level)
+    const storey = legacy ? 0 : height / 4
+    // Overlap the bands so a pair of blows straddling a floor boundary
+    // transfers almost the same load as two blows at the same height.
+    for (let j = Math.floor(storey) - 1; j <= Math.ceil(storey) + 1; j++) {
+      const load = severity * clamp(1.5 - Math.abs(j - storey), 0, 1)
+      if (load <= 0) continue
+      let capacity = floors.get(j)
+      if (!capacity) floors.set(j, (capacity = new Array<number>(count).fill(1)))
+      for (let i = 0; i < count; i++) {
+        const gap = Math.abs(i - center)
+        capacity[i] -= load / (1 + 2 * Math.min(gap, count - gap) ** 2)
+      }
     }
   }
-  const live = redistribute(capacity)
-  return live.reduce((sum, i) => sum + capacity[i], 0) / count
+  let weakest = 1
+  for (const capacity of floors.values()) {
+    const live = redistribute(capacity)
+    if (!live.length) return 0
+    weakest = Math.min(weakest, live.reduce((sum, i) => sum + capacity[i], 0) / count)
+  }
+  return weakest
 }
 
 // Match damage to geometry, independent of tile order. Quantize to centimeters.
@@ -341,6 +364,7 @@ export function damageJournal(open: () => Pick<Storage, 'getItem' | 'setItem'>) 
               Number.isFinite(h.z) &&
               Number.isFinite(h.joules) &&
               h.joules > 0 &&
+              (h.failed === undefined || typeof h.failed === 'boolean') &&
               (h.charge === undefined ||
                 (Number.isFinite(h.charge) && h.charge >= 0 && h.charge <= 1)),
           )

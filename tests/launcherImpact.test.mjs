@@ -68,6 +68,42 @@ function fixture(t, buildings = [], shield = false, snapshot = null) {
   return { scene, camera, saves, physics: damage(scene, buildings, new T.DirectionalLight()) }
 }
 
+test('punches only reach a nearby facade, with no damage through protected landmarks', (t) => {
+  const block = building(30)
+  const { physics, saves } = fixture(t, [block], true)
+  const aim = v(0, 0, 1)
+  assert.equal(physics.punch(v(0, 53, 18.7), aim, 1), undefined)
+  assert.equal(physics.punch(v(0, 53, 19), aim, NaN), undefined)
+  assert.equal(physics.punch(v(0, 53, 19), v(0, 0, 0), 1), undefined)
+  assert.match(physics.punch(v(0, 53, 7), aim, 1), /Protected/)
+  assert.equal(saves.length, 0)
+  assert.match(physics.punch(v(0, 53, 19), aim, 1), /Structure/)
+  assert.ok(block.hp > 0 && block.hp < 3)
+  assert.equal(saves[0][0][1][0].joules, 138000)
+})
+
+test('aim and scanner follow the cut, falling facade, rubble and restored wall', (t) => {
+  const block = building(30)
+  const { camera, physics, saves } = fixture(t, [block])
+  assert.equal(physics.aim(camera).z, 20)
+  physics.use(camera, 0)
+  const cut = physics.aim(camera).z
+  assert.ok(cut > 20)
+  physics.use(camera, 0)
+  assert.ok(physics.aim(camera).z > cut)
+  assert.ok(Math.abs(saves.at(-1)[0][1][1].z - cut) < 1e-4)
+  const end = v(0, 0, 0)
+  assert.match(physics.breach(camera.position, v(0, 0, 1), 1, end), /Collapse/)
+  assert.equal(saves.at(-1)[0][1].at(-1).failed, true)
+  assert.match(physics.use(camera, 2), /Collapsing/)
+  physics.tick(4, camera)
+  camera.position.set(0, 90, 30)
+  camera.lookAt(0, 0, 30)
+  assert.match(physics.use(camera, 2), /Rubble/)
+  physics.reset()
+  assert.match(physics.use(camera, 2), /100% intact/)
+})
+
 test('jet sweep includes its endpoint and damages only the first wall', (t) => {
   const near = building(30),
     far = building(80)

@@ -155,6 +155,17 @@ test('downward thrust beginning exactly at roof height cannot tunnel through the
   step(0, -1)
   assert.ok(p.y < y)
 })
+test('concentrating damage on adjacent floors weakens a tower more than scattered window hits', () => {
+  const b = { ...rectangle(64, 40), h: 90 }
+  const pulse = { ...point(44, 24), joules: 450000 }
+  const roof = { ...pulse, y: 108 }
+  const once = integrity(b, [pulse])
+  assert.ok(integrity(b, [roof]) > once)
+  assert.equal(integrity(b, [pulse, roof]), once)
+  assert.ok(integrity(b, [pulse, { ...pulse, y: 25 }]) < once)
+  assert.ok(integrity(b, [pulse, roof], true) < once)
+  assert.equal(integrity(b, [{ ...pulse, y: 52, joules: 6300000, charge: 1 }]), 0)
+})
 test('a failed column redistributes load to adjacent supports, including across the wrap', () => {
   assert.deepEqual(redistribute([0, 1, 1, 1, 1, 1, 1, 1]), [1, 2, 3, 4, 5, 6, 7])
   assert.deepEqual(redistribute([0, 0.6, 1, 1, 1, 1, 1, 0.6]), [])
@@ -268,7 +279,7 @@ test('damage saves round-trip and a malformed snapshot is preserved, with a one-
   let value = null
   const open = () => ({ getItem: () => value, setItem: (_, next) => (value = next) })
   const save = damageJournal(open)
-  const hit = { ...point(60), joules: 450000 }
+  const hit = { ...point(60), joules: 450000, failed: false }
   save.events.set('feature', [hit])
   save.flush()
   assert.deepEqual(damageJournal(open).events.get('feature'), [hit])
@@ -279,6 +290,8 @@ test('damage saves round-trip and a malformed snapshot is preserved, with a one-
   assert.equal(value, '[["feature",[{}]]]')
   assert.ok(invalid.warning())
   assert.equal(invalid.warning(), '')
+  value = JSON.stringify([['feature', [{ ...hit, failed: 'no' }]]])
+  assert.ok(damageJournal(open).warning())
 })
 
 import { rubbleGeometry, rubbleHeight } from '../src/fracture.ts'
