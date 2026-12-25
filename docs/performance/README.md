@@ -1,5 +1,7 @@
 # Seattle Center at dusk
 
+The [high-resolution flight report](retina-flight.md) covers Realistic and Ultra, matched-frame comparisons, and browser frame pacing on the M5 Pro.
+
 The [25 December flight comparison](fast-flight.md) measures the new motion blur, building detail and shader preparation at two resolutions. It includes first passes, repeat passes and a four-kilometer crossing.
 
 ## Earlier measurements · 24 December 2026

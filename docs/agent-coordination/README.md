@@ -78,3 +78,12 @@ Both renderers passed the 13-view inspection. On Ballard Avenue a projectile dis
 | Foliage artist | Street maple and conifer meshes, foliage atlas, bark and filtered stem positions. | Integrated. Checked close trunks, branches and crowns on both APIs. The closest meshes start on Balanced. WebGPU lacks the WebGL wind deformation. |
 | Flight effects engineer | Shared velocity and shutter calculation, WebGL optics, native WebGPU blur and tests. | Integrated. Checked the clear center and moving periphery at a frozen pose, plus braking, helmet and motion settings in flight. |
 | Integration lead | Walking camera, trunk and shop clearance, curb light response, loading, district culling, terrain LOD and both reflection paths. | Integrated. Verified camera transitions and cleared a trunk through an awning. The [paired flight report](../performance/fast-flight.md) records frame pacing, including the HiDPI limit. |
+
+### High-resolution flight and local launch edit · 25 December 2026
+
+| Owner | Scope and dependencies | Review and integration |
+| --- | --- | --- |
+| Traffic engineer | `urbanTraffic.ts`, `trafficView.ts` and tests. Uses camera matrices, existing fleet prototypes and collision poses. | Integrated. Tests cover both clip conventions, partial uploads, offscreen headlights, sheared bounds and recovery from interrupted draws. |
+| Optics engineer | `optics.ts` and shutter tests. Requires the opaque WebGL 2 canvas. | Integrated. Verified the full-resolution resolve, Ultra bloom and blur in Chromium. |
+| Facade engineer | `nativeFacades.ts` and prototype WebGL changes. Uses the existing skyline atlas and sky texture. | Integrated the native zero-weight branches. Kept the original WebGL shader after full-flight profiling. |
+| Integration lead | Terrain order, native paving, paired and live browser tests, matched images, video capture and sound edit. | Integrated. [Measurements](../performance/retina-flight.md) include the remaining frame pacing limits. The 1080p edit, private pilot and supplied audio stay outside the public build and Git. |
