@@ -13,6 +13,14 @@ The game adds the northern outlines after the 6,540 downtown records or a locall
 
 For unknown heights the exporter compares interior class 1 returns to the median of 12 nearby class 2 ground returns. It takes the 68th percentile of plausible heights, rejecting sparse or dispersed samples. Trees, stepped roofs, slopes and construction after 2021 can skew the estimate. The remaining 3,307 records use zero for unknown height and receive a seeded height at runtime. The model infers wall materials, floor layouts, roof hardware and commercial entrances, with extra brickwork and storefronts along Ballard Avenue, Market Street and 15th Avenue West. The files contain no measured facade, tenancy or lane information.
 
+## Fly north
+
+Choose **M → Start from → Interbay to Ballard → Go there**. Hold **W** for a level crossing above 15th Avenue W and the [Ballard Bridge](asset-library/ballard.md). Add **Shift** to boost. The Interbay start overlooks [the fairways and sports grounds](asset-library/interbay.md). Use **Under Ballard Bridge** for a low pass under the span, then **Ballard Commons Park** for the [park paths and plaza](asset-library/commons.md). The [Locks](asset-library/locks.md) start looks west through the chambers. Use **Y** for an unobstructed view.
+
+The chart and flight controller share a north-up perimeter. It reaches 6,710 m north and 3,010 m south of the Space Needle, about 47.68085° N to 47.59343° N. The northeast side narrows near Lake Union to follow available street coverage. Fog thickens over the last 550 m. Only outward motion slows at the boundary. You can reverse, climb, descend or follow the edge. The HUD indicates the way back inside 210 m. Neighborhood labels are estimates.
+
+Use `python3 tests/north_flight.py http://127.0.0.1:5173/ --renderer webgpu --output test-results/north-webgpu` with a Vite development server and Python Playwright. Use `--renderer webgl` and a separate folder for comparison. The test selects the actual menu starts, records the route under keyboard control and checks retreat from both fog banks. It repositions over Elliott Bay before the southbound leg.
+
 ## Through traffic
 
 One fleet follows 7.54 km of SDOT centerlines from Elliott Avenue West through Interbay, over the Ballard Bridge and along 15th Avenue NW. The four through lanes share a continuous distance coordinate across the raised deck. Cars take the higher of terrain and deck at each tire contact near the abutments. The renderer instantiates cars within 640 m of the camera. Speeds and spacing are illustrative. Trips repeat at the route ends, with no turn decisions, cross traffic or vehicle collisions on this route.

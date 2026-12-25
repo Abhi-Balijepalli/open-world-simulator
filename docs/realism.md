@@ -12,6 +12,7 @@ Start with `npm ci` and `npm run dev`. Append `?renderer=webgpu&inspect` to the 
 | `?renderer=webgpu` | Native WebGPU, with WebGL 2 fallback if initialization fails | Same device for rendering and simulation when available |
 | `?renderer=webgl` | WebGL 2 | CPU |
 | `&inspect` after a renderer option | Scenic camera and live panel | Unchanged |
+| `&start=interbay-to-ballard` | Level northbound flight over 15th Avenue | Unchanged |
 
 The renderer badge reports the active backend. The particles row reports its own backend. **P → Settings** can switch rendering APIs by reloading. Use a loopback server or HTTPS for WebGPU. For a static site, run `npm run build` and serve the contents of `dist/` at the origin root. Run `npm run preview` to check the build locally. The loading screen uses an in-game capture. Its status follows module loading and renderer initialization. Textures can continue sharpening after the first frame. No remote rendering service is required.
 
@@ -40,9 +41,14 @@ Open the generated `index.html` next to `report.json` and the captures. The repo
 
 ## Local verification on 24 December 2026
 
-Chromium 145.0.7632.6 ran on the Apple M5 Pro with hardware acceleration. The Realistic WebGPU check at 1440 × 900 passed 18 checks without console warnings. In five short samples frame times at p95 were 9.2–9.7 ms. Planted shoes measured 2.0 mm at p95 across 40 samples and tires measured 3.9 mm across 682 samples. The independent GPU and CPU solvers completed 26 matching snapshots with 35 particles wrapping the buffer, four rebounds apiece, zero drops and maximum absolute component error 0.0000062. WebGL 2 passed with both particle backends.
+Chromium 145.0.7632.6 ran on an Apple M5 Pro with hardware acceleration. At 1440 × 900, the Realistic WebGPU run passed 21 checks without console warnings. Ten 1.1-second samples recorded p95 frame intervals from 9.7 to 10.3 ms. This measures browser frame delivery. It excludes the private pilot, screenshots, upload time and initial shader compilation.
 
-The second test used a 1440 × 900 viewport at 2× device scale. It sampled 90 frame intervals per view after settling. These measurements exclude the pilot, image capture and initial shader compilation.
+- Planted shoes measured 2.3 mm at p95 over 40 samples. Tires measured 3.9 mm over 632 samples. The independent GPU and CPU solvers agreed on 26 snapshots of a 35-particle ring buffer with four rebounds apiece, zero drops and maximum absolute component error 0.0000062.
+- On the Seattle Center lawn, 10,315 sampled grass clumps were rooted within 5 cm below the terrain. The traffic check found 52 rolling wheel observations near Interbay and 44 by Ballard Bridge within 160 m of the camera. This verifies motion and rotation. The check for wheel-to-pavement gaps uses Broad Street.
+- The [northbound flight](north-geography.md) maintained 139 m elevation with **W** and **Shift** held. The district label changed from Interbay through Salmon Bay to Ballard in 6.30 seconds, averaging about 120 animation frames per second. Fog and return controls worked at both the north and south edges in WebGPU and WebGL 2.
+- A separate run with the private pilot at 1440 × 900 sampled 102 FPS in chase view above Salmon Bay and 120 FPS in the helmet over Ballard. These short spot checks use the live panel. View direction and scene complexity changed between samples.
+
+The earlier Seattle Center resolution test used a 1440 × 900 viewport at 2× device scale. It sampled 90 frame intervals per view after settling. These measurements exclude the pilot, image capture and initial shader compilation.
 
 | WebGPU view | Drawing buffer | FPS | p95 in ms |
 | --- | --- | ---: | ---: |
@@ -53,6 +59,6 @@ The second test used a 1440 × 900 viewport at 2× device scale. It sampled 90 f
 | Crosswalk | 2880 × 1800 | 62.7 | 18.5 |
 | Low pass | 2880 × 1800 | 50.4 | 34.9 |
 
-A fresh static preview on loopback reached the first view in 2.0 seconds, with 17.2 MiB of encoded resource bodies observed one second later. Network speed, caching, other GPU work and the optional suit can change these numbers substantially. The WebGPU shoreline uses screen-space reflections near the water. Offscreen scenery, window interiors, pedestrians and vehicles remain approximations. The WebGL lens effects and local pilot reflection probe differ from the WebGPU materials.
+A fresh static preview of the northern expansion on loopback reached the first view in 9.0 seconds, with 22.25 MiB of encoded resource bodies observed one second later. Network speed, caching, other GPU work and the optional suit can change these numbers substantially. The WebGPU shoreline uses screen-space reflections near the water. Offscreen scenery, window interiors, pedestrians and vehicles remain approximations. The WebGL lens effects and local pilot reflection probe differ from the WebGPU materials.
 
 Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), City of Seattle, USGS 3DEP and USDA NAIP. See the [source ledger](../data/SOURCES.md) and [asset inventory](asset-library/README.md).

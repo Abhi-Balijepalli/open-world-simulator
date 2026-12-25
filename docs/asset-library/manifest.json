@@ -13,7 +13,12 @@
     "docs/asset-library/streets.md",
     "docs/vegetation/README.md",
     "tools/asset-pipeline/README.md",
-    "public/licensing/notices.txt"
+    "public/licensing/notices.txt",
+    "docs/north-geography.md",
+    "docs/asset-library/ballard.md",
+    "docs/asset-library/locks.md",
+    "docs/asset-library/interbay.md",
+    "docs/asset-library/commons.md"
   ],
   "assets": [
     {
@@ -204,6 +209,26 @@
       "status": "Bundled"
     },
     {
+      "file": "assets/environment/north.jpg",
+      "name": "Northern Seattle orthophoto",
+      "category": "Aerial imagery",
+      "source": "The National Map",
+      "creator": "USDA NAIP via USGS",
+      "license": "Public domain (US)",
+      "requiredAttribution": "Credit USDA NAIP and USGS as a courtesy.",
+      "originalUrl": "https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPImagery/ImageServer/exportImage?bbox=-122.429300000,47.586327338,-122.309300000,47.692442446&bboxSR=4326&size=2200,2884&imageSR=4326&format=jpg&compressionQuality=92&adjustAspectRatio=false&f=image",
+      "fileSizeBytes": 3098835,
+      "sha256": "9f1a797c9f94cb17640935f170b6ab0c31b637822b883dfdc57fc46426762708",
+      "polygonCount": null,
+      "textureResolution": [
+        2200,
+        2884
+      ],
+      "collision": "None",
+      "lod": "Nested terrain region with texture mipmaps",
+      "status": "Bundled"
+    },
+    {
       "file": "assets/environment/sound.jpg",
       "name": "sound orthophoto",
       "category": "Aerial imagery",
@@ -232,8 +257,8 @@
       "license": "Public domain (US)",
       "originalUrl": "https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer",
       "requiredAttribution": "Credit USGS 3DEP as a courtesy.",
-      "fileSizeBytes": 1008617,
-      "sha256": "4b46879f92ec1c7a3897082eafa9cac661ff4660987a11f584444d1fed8e2016",
+      "fileSizeBytes": 1790066,
+      "sha256": "53dfdb580eee42442fcea6bf7a8767a864e1dc5c993352d5b65184a9f3e83f11",
       "polygonCount": null,
       "textureResolution": null,
       "collision": "Triangular height field with minimum dry grade at the coast",
@@ -258,6 +283,23 @@
       "status": "Bundled"
     },
     {
+      "file": "assets/vegetation/north-crowns.json",
+      "name": "Northern Seattle dominant tree crown estimates",
+      "category": "Vegetation placement",
+      "source": "USGS 3DEP King County 2021 point cloud, terrain and USDA NAIP",
+      "creator": "Emerald City contributors",
+      "license": "Public domain (US)",
+      "requiredAttribution": "Credit USDA NAIP and USGS as a courtesy.",
+      "originalUrl": "https://usgs-lidar-public.s3.amazonaws.com/WA_KingCo_1_2021/ept.json",
+      "fileSizeBytes": 842607,
+      "sha256": "323c738cee1c540f2b77b51fe4d18f53297955a8b0e73751ae88530fe466fd51",
+      "polygonCount": null,
+      "textureResolution": null,
+      "collision": "None",
+      "lod": "Three canopy detail levels at runtime",
+      "status": "Bundled"
+    },
+    {
       "file": "data/streets.json",
       "name": "SDOT centerlines and widths",
       "category": "Municipal data",
@@ -268,6 +310,23 @@
       "requiredAttribution": "Keep the Seattle Open Data and upstream source credits.",
       "fileSizeBytes": 202740,
       "sha256": "c7bc186fb73f3adf04cf11ce4224f281baa4dd80caa39f9187d766eb6e7c4513",
+      "polygonCount": null,
+      "textureResolution": null,
+      "collision": "Underlying terrain only",
+      "lod": "None",
+      "status": "Bundled subset, review intermediate source terms before publication"
+    },
+    {
+      "file": "data/north-streets.json",
+      "name": "Interbay, Ballard and northern SDOT centerlines and widths",
+      "category": "Municipal data",
+      "source": "Seattle Streets via zwake313/seattle-walkability, see data/SOURCES.md",
+      "creator": "City of Seattle",
+      "license": "Seattle Open Data terms",
+      "originalUrl": "https://data.seattle.gov/dataset/Seattle-Streets/w3hh-bqt5",
+      "requiredAttribution": "Keep the Seattle Open Data and upstream source credits.",
+      "fileSizeBytes": 421575,
+      "sha256": "a917c27798a46b1d50a1ce20b29c2863155fdacc1a17999a9c03983f5f2212f6",
       "polygonCount": null,
       "textureResolution": null,
       "collision": "Underlying terrain only",
@@ -309,6 +368,23 @@
       "status": "Bundled"
     },
     {
+      "file": "data/north-buildings.json",
+      "name": "Northern building exteriors with estimated roof heights",
+      "category": "Building footprints",
+      "source": "OpenMapTiles via michaelthoreau/pedestrian-sketchiness-map and USGS 3DEP King County 2021 LiDAR",
+      "creator": "OpenStreetMap contributors and Emerald City contributors",
+      "license": "ODbL-1.0",
+      "originalUrl": "https://github.com/michaelthoreau/pedestrian-sketchiness-map/tree/8733f95d715a8c79056c0d5af1d81e2a20120c74",
+      "requiredAttribution": "© OpenStreetMap contributors, © OpenMapTiles.org. Keep ODbL 1.0 and downloadable derived data. Credit USGS 3DEP.",
+      "fileSizeBytes": 7438079,
+      "sha256": "c8257e42262d750798b454c59db374363f778ff809009bfdd8c34f46174d1768",
+      "polygonCount": null,
+      "textureResolution": null,
+      "collision": "Extruded exterior rings with roof contacts and damage states",
+      "lod": "District batches with distance-based trim",
+      "status": "Bundled"
+    },
+    {
       "file": "data/roof-heights.json",
       "name": "LiDAR roof estimates",
       "category": "Building heights",
@@ -327,7 +403,7 @@
     },
     {
       "file": "data/water.json",
-      "name": "Elliott Bay and Lake Union",
+      "name": "Original Elliott Bay and Lake Union boundaries",
       "category": "Shoreline",
       "source": "OpenMapTiles via michaelthoreau/pedestrian-sketchiness-map",
       "creator": "OpenStreetMap contributors",
@@ -336,6 +412,23 @@
       "requiredAttribution": "© OpenStreetMap contributors, © OpenMapTiles.org. Keep ODbL 1.0 and downloadable derived data.",
       "fileSizeBytes": 9802,
       "sha256": "c01b5499b03c84dbf016376738bd0f6749a2fd94225eb5af2d2a5e7e9c9fd517",
+      "polygonCount": null,
+      "textureResolution": null,
+      "collision": "None, retained for the central map download",
+      "lod": "None",
+      "status": "Bundled"
+    },
+    {
+      "file": "data/shoreline.json",
+      "name": "Land, islands and inlets from Elliott Bay through Salmon Bay, the Ship Canal and Lake Union",
+      "category": "Shoreline",
+      "source": "OpenMapTiles via michaelthoreau/pedestrian-sketchiness-map",
+      "creator": "OpenStreetMap contributors",
+      "license": "ODbL-1.0",
+      "originalUrl": "https://github.com/michaelthoreau/pedestrian-sketchiness-map/tree/8733f95d715a8c79056c0d5af1d81e2a20120c74",
+      "requiredAttribution": "© OpenStreetMap contributors, © OpenMapTiles.org. Keep ODbL 1.0 and downloadable derived data.",
+      "fileSizeBytes": 61087,
+      "sha256": "b6697d9fcaea4f26e8781146200b58b7732bc9b3309f83bbdba4fb4a007d408d",
       "polygonCount": null,
       "textureResolution": null,
       "collision": "Point-in-polygon land test and simplified sea plane",

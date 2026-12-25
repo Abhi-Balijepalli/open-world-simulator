@@ -1,6 +1,6 @@
 # Seattle street and path data
 
-Bounds span 47.593° to 47.633° N and 122.372° to 122.318° W. Each line is clipped to that rectangle. Coordinates are latitude and longitude in WGS84 rounded to six decimals. The layers come from separate sources and can overlap. Neither is a live feed or a complete navigation graph.
+The central layer bounds span 47.593° to 47.633° N and 122.372° to 122.318° W. Each line is clipped to that rectangle. Coordinates are latitude and longitude in WGS84 rounded to six decimals. The layers come from separate sources and can overlap. Neither is a live feed or a complete navigation graph.
 
 ## Municipal streets
 
@@ -47,13 +47,23 @@ Keep `extract.py`, `footprints.py` and `water.py` in the same directory. In the 
 | buildings.json | `b94bf2795d8fa38d60f027a4e2fa0f9f878d0149545e45f06567c61d5ba733af` |
 | water.json | `c01b5499b03c84dbf016376738bd0f6749a2fd94225eb5af2d2a5e7e9c9fd517` |
 
+## Northern districts and extended shoreline
+
+The [Interbay and Ballard export notes](../docs/north-geography.md) record source dates, extents, filtering, hashes and rebuild instructions. `north-streets.json` adds 4,256 links from the same pinned SDOT source and retains the City of Seattle and upstream credits above. `north-buildings.json` contains 34,818 building and building-part exteriors from the same OpenMapTiles snapshot, with heights supplemented from 2021 USGS 3DEP. The original central building IDs and their separate roof index remain intact.
+
+The runtime uses `shoreline.json`, eight unclosed land and hole rings with 2,569 vertices covering 47.585–47.699° N, 122.456–122.303° W. This replacement for the two original water exteriors allows travel between Lake Union, the Ship Canal and Salmon Bay. The map and collision system use the even–odd rule. The clip edge and small omitted islands remain approximations. Central `water.json` remains available for comparison. Run `python /path/to/tools/geography/shoreline.py` in the PMTiles cache. The checked output has SHA-256 `b6697d9fcaea4f26e8781146200b58b7732bc9b3309f83bbdba4fb4a007d408d`.
+
+Both `north-buildings.json` and `shoreline.json` are derivative databases © [OpenMapTiles](https://www.openmaptiles.org/) and © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Retain these notices and corresponding downloads in Credits. Height estimates also credit USGS 3DEP.
+
 ## Terrain and aerial photography
 
 The [USGS 3DEP bare-earth service](https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer) and [National Map NAIP natural-color imagery](https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPImagery/ImageServer/) provided public-domain US government mapping products on 2026-12-24. Credit USGS and USDA NAIP. Photography is a snapshot, with its own shadows and time of capture. The map is not a survey or live imagery. The image service can use overviews. Aerial photos are distinct from the vector layer credits above.
 
 The [USGS vertical reference](https://data.usgs.gov/datacatalog/data/USGS%3A77ae0551-c61e-4979-aedd-d797abdcde0e) is NAVD88 in meters in this part of the US. The local approximation at 47.6205° N uses WGS84 differential scales 75,171.005 m per degree longitude and 111,182.946 m per degree latitude, then a 30° rotation. No geoid height is added. The tidal plane at zero and a 1.6 m minimum dry deck at mapped land edges are gameplay approximations. Lake Union, ramps, bridges, tunnels, docks and offshore areas need additional hydrologic or structural layers.
 
-Rebuild with Python 3.11, numpy 2.4.6, rasterio 1.4.4, scipy 1.17.1 and requests 2.34.2 using `python tools/geography/terrain.py /path/to/empty-cache`. The process records URLs, bounds, pixel sizes and original SHA-256 digests in `terrain-sources.json`. For identical reproduction keep the checked source cache. Network responses can change. The JPEGs are original exports. Grids use 4 m nominal spacing on campus, 10 m downtown, 100 m regionally and 500 m in the distant mountains, with 0.1 m vertical quantization except distant ranges at 1 m. Each layer stores zlib-compressed little-endian signed 16-bit deltas in row order from the northwest. Coarse boundary values are interpolated onto neighboring edges. Mesh and gameplay queries share the same triangle diagonal.
+Rebuild with Python 3.11, numpy 2.4.6, rasterio 1.4.4, scipy 1.17.1 and requests 2.34.2 using `python tools/geography/terrain.py /path/to/empty-cache`. The process records URLs, bounds, pixel sizes and original SHA-256 digests in `terrain-sources.json`. For identical reproduction keep the checked source cache. Network responses can change. The JPEGs are original exports. Grids use 4 m nominal spacing on campus, 10 m downtown and in the northern grid, 100 m regionally and 500 m in the distant mountains, with 0.1 m vertical quantization except distant ranges at 1 m. Each layer stores zlib-compressed little-endian signed 16-bit deltas in row order from the northwest. Coarse boundary values are interpolated onto neighboring edges. Mesh and gameplay queries share the same triangle diagonal.
+
+The north layer adds a 901 × 1,181 elevation grid plus a 2,200 × 2,884 NAIP orthophoto. The [tree cover notes](../docs/vegetation/README.md) describe the two canopy estimates derived from the USGS and USDA products. All terrain inputs have checked digests in `terrain-sources.json`.
 
 ## Roof elevation estimates
 

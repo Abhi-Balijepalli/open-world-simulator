@@ -1,13 +1,13 @@
 # Seattle Center asset inventory
 
-See the [vertical slice guide](../vertical-slice.md) for gameplay and the [performance report](../performance/README.md) for browser measurements. The [manifest](manifest.json) records 25 public source files totaling 23,161,673 bytes at the 2026-12-24 check. Transfer size varies with bundling, compression, caching, font support and optional features.
+See the [vertical slice guide](../vertical-slice.md) for gameplay and the [performance report](../performance/README.md) for browser measurements. The [manifest](manifest.json) records 30 public source files totaling 35,805,305 bytes at the 2026-12-24 check. Transfer size varies with bundling, compression, caching, font support and optional features.
 
 | Source group | Files | Contents |
 | --- | ---: | --- |
 | Loading screen | 1 | [Space Needle terrace](needle-terrace.webp) captured in the game without a pilot |
 | Environment and surface detail | 7 | Poly Haven sunset HDR, turf color and five asphalt and concrete maps |
-| Aerial imagery and vegetation | 4 | Three NAIP orthophotos and a derived tree crown dataset |
-| Geographic layers | 6 | Streets, paths, buildings, roof estimates, terrain and water |
+| Aerial imagery and vegetation | 6 | Four NAIP orthophotos and two tree crown estimates |
+| Geographic layers | 9 | Streets, paths, buildings, roof estimates, terrain and water |
 | Fonts and optional map reader | 7 | Space Grotesk and Barlow Condensed in WOFF and WOFF2, plus the SQLite WebAssembly module |
 
 ## Private DeltaPilot character
@@ -36,6 +36,7 @@ The project's original modeling code uses [Apache 2.0](../../LICENSE). The geogr
 | Downtown and nearby blocks | [Ten downtown towers](skyline.md), [Belltown profiles](belltown.md), [KOMO Plaza](plaza.md) and [roof fixtures](roofscape.md). Architectural photos informed the original geometry. Upper profiles and equipment placement include estimates. [Raised equipment tests](../../tests/roof-contact.test.mjs) cover newer collision support. |
 | Waterfront | [Pier 57, Pier 58 and Great Wheel](waterfront.md). The 42 cabins move independently of the static support collision mesh. |
 | Streets and people | [Pavement and street furniture](streets.md), [outlying roads](distant-streets.md), [updated sedan and utility models](commuter-cars.md) and [pedestrian variation](pedestrians.md). Street widths, lane markings, signals and walking routes include assumptions. |
+| Interbay and Ballard | [District sources](../north-geography.md), [Interbay sports grounds](interbay.md), [Ballard Bridge](ballard.md), [Ballard Commons Park](commons.md) and [Ballard Locks](locks.md) |
 | Vegetation and terrain | [Crown estimates, foliage and distance levels](../vegetation/README.md) and [terrain detail](../performance/terrain.md). Plant species and individual tree positions are estimates. |
 
 ## Update and check

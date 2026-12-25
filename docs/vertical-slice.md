@@ -10,6 +10,8 @@ Run `npm ci` and `npm run dev` with Node 24 and open the loopback address printe
 4. **1**, **2** and **3** equip a pulse, impact wave or survey scanner. Hold **Enter** or the primary mouse button after capturing the pointer. **J** deploys paired shoulder jets when a compatible pilot is loaded. With the pointer free, clicking a visible shoulder pod also deploys them. Aim at an ordinary building to test progressive damage. **P → Restore buildings & restart** clears the local damage journal.
 5. **Y** enters scenic flight. Zoom with the wheel or brackets and use **Y** to return. **U** hides the HUD while retaining the pilot. **T** switches between dry sunset and marine mist. **K** shows frame and street contact measurements. **H** lists controls.
 
+For the northern route, choose **M → Start from → Interbay to Ballard** and hold **W**. Visit [the bridge](asset-library/ballard.md), [the locks](asset-library/locks.md), [Interbay](asset-library/interbay.md) and [Ballard Commons Park](asset-library/commons.md). Read the [flight area notes](north-geography.md) for the new boundary and fog controls.
+
 ## Use the latest artist export
 
 The game loads one optional local character. The local development server reads the file through an ignored link and the game can also use the file picker under **Settings → Local character file**. A public build or missing link starts with working camera flight and no visible character until a compatible file is chosen. A failed replacement leaves the current pilot attached.

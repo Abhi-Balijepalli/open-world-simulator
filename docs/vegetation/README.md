@@ -6,6 +6,12 @@ Run `python tools/geography/canopy.py /path/to/cache` after building the terrain
 
 13,283 candidate centers were estimated from 2,118,845 returns, including 2,263 in the 1.44 × 1.44 km corridor. Exact tree count, species, individual stem location and current condition cannot be inferred from this analysis. LiDAR and orthophotography come from different vintages. Obscured, newly planted and deciduous specimens can be missed. Mixed roof and foliage returns can overestimate height. Buildings and roads are separate layers used for runtime exclusion.
 
+## Northern trees and grass
+
+The [northern survey](../north-geography.md) supplies 22,998,868 returns. Run `python /path/to/tools/geography/north_canopy.py /path/to/terrain-cache` from the directory containing its `lidar/` cache. The generator reads the matching `north.dem` and the bundled `north.jpg`, excludes the existing central footprint, selects peaks above 5.5 m and keeps one dominant crown per 15 m cell. It retains the measured center of each peak. Of 65,253 candidates, 41,791 are saved to [north-crowns.json](../../assets/vegetation/north-crowns.json) before game-specific exclusions. The checked file has SHA-256 `323c738cee1c540f2b77b51fe4d18f53297955a8b0e73751ae88530fe466fd51`.
+
+The renderer groups trees in 384 m cells before checking individual visibility. Near ground, [grass clumps](../../src/grassland.ts) follow the same terrain triangles as the pilot. Ten curved blades per instance bend with a spatial wind field. Roots taper below the terrain on slopes. The program samples local green cover and rejects road surfaces, buildings and modeled landmarks. Green rooftops, tree canopy and baked aerial shadows can confuse this inference. Individual blades receive shadows without casting them.
+
 ## Runtime asset inventory
 
 The Emerald City team created the procedural meshes and textures under [Apache 2.0](../../LICENSE). Retain the repository license and notices when redistributing. The mapping products cited above are credited to USGS and USDA. The 249,042-byte crown file contains only measured and inferred values. The meshes and maps below ship as generator code with no additional binary downloads. All are visual assets with no collision geometry.

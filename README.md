@@ -1,6 +1,6 @@
 # Emerald City
 
-A single-player browser sandbox about powered flight, a changing Seattle and the people who live there. Fly from Seattle Center to Elliott Bay, switch between an external camera and a helmet view, and see what happens when a fast-moving suit meets a fragile world.
+A single-player browser sandbox about powered flight, a changing Seattle and the people who live there. Fly between Seattle Center, Elliott Bay, Interbay and Ballard, switch between an external camera and a helmet view, and see what happens when a fast-moving suit meets a fragile world.
 
 Start with the [Seattle Center vertical slice](docs/vertical-slice.md) for the playable route, [matching screenshots and measurements](docs/performance/README.md) for visual comparisons, and the [phased plan](docs/PLAN.md) for longer-term goals.
 
@@ -23,6 +23,8 @@ npm run dev
 
 Open the URL printed by Vite. Start in a hover at Seattle Center. Click the landscape to lock the pointer. Aim with the mouse or arrow keys and press Escape to release the pointer.
 
+For a northbound flight, open **M → Start from → Interbay to Ballard → Go there** or append `?renderer=webgpu&start=interbay-to-ballard` to the local URL. Hold **W** to cross Salmon Bay, add **Shift** for boost and press **B** to brake. **M** also offers the bridge, locks and a ground-level lawn at Seattle Center. The dashed perimeter marks the fog bank. When the turn cue appears, reverse with **S** or turn the camera and fly back. [Route and coverage](docs/north-geography.md).
+
 Press **K** for live frame times, ground clearance, shoe and wheel contact, and particle rebounds. Add `?renderer=webgpu&inspect` to start the [street inspection](docs/realism.md) on Broad Street. Press **Y** to return to the cockpit or chase camera.
 
 For a static browser build, run `npm run build` followed by `npm run preview`. Serve the contents of `dist/` at the web root over HTTPS or a loopback address. The static build keeps the pilot file local.
@@ -41,7 +43,7 @@ For a static browser build, run `npm run build` followed by `npm run preview`. S
 | I / N / Shift + N | Inspect the suit / next clip / previous clip |
 | U / Y / wheel | Hide HUD / scenic flight / scenic zoom |
 | T / K | Toggle marine mist / show live measurements |
-| M | Search streets or track a landmark |
+| M | Visit a viewpoint, search streets or track a landmark |
 | H / P | Controls / pause menu |
 | R | Return to Seattle Center without repairing buildings |
 
@@ -51,11 +53,11 @@ In Settings, benchmark each preset on your computer. Ultra adds cloud and water 
 
 ## Map files
 
-See [map sources and licenses](data/SOURCES.md). This demo includes a central Seattle street subset, walkable paths, building exteriors and two shoreline outlines. The terrain uses nested USGS 3DEP elevations. LiDAR supplies many roof estimates. Landmarks and other buildings still include inferred dimensions. See [control observations](docs/geographic-controls.md). The source databases have separate terms from the code. Confirm municipal redistribution terms before a public packaged release.
+See [map sources and licenses](data/SOURCES.md). The combined map contains 6,298 street segments, 41,358 building outlines and a continuous coastline through Salmon Bay to Lake Union. Walkable path data is concentrated downtown. The terrain uses nested USGS 3DEP elevations. LiDAR supplies many roof estimates. Landmarks and other buildings still include inferred dimensions. See [control observations](docs/geographic-controls.md). The source databases have separate terms from the code. Confirm municipal redistribution terms before a public packaged release.
 
-Press **P → Local map files**. To try another building layer, choose a ZIP containing a matching SHP, DBF and PRJ or a single polygon GeoJSON. Apply to restart with the local outlines. The replacement persists in IndexedDB for that browser origin. Use the same panel to restore the bundled layer. An archive with an unsupported projection, format or size may require preprocessing. Keep raw datasets outside the repository.
+Press **P → Local map files**. To try another building layer, choose a ZIP containing a matching SHP, DBF and PRJ or a single polygon GeoJSON. Apply to restart with the local central outlines. The northern extension stays active. The replacement persists in IndexedDB for that browser origin. Use the same panel to restore the bundled layer. An archive with an unsupported projection, format or size may require preprocessing. Keep raw datasets outside the repository.
 
-The MBTiles selector compares historical vector street names with the current Seattle index. It does not replace the world. See [historical map tools](docs/MBTILES.md) for command-line inspection and comparison.
+The MBTiles selector compares historical vector street names with the 287 current names in the same central extent. The game keeps the newer geometry. See [historical map tools](docs/MBTILES.md) for command-line inspection and comparison.
 
 ## Verify development changes
 

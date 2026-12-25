@@ -20,6 +20,10 @@ The [offline comparison](MBTILES.md) found 984 clipped named line fragments, 288
 
 For the seven extra matches, dissolve each name's projected fragments, buffer the historical line by 5 m, intersect with the corresponding current line and divide by that line's length. The approximate fractions were 85% for West Queen Anne Driveway, 88% for Elliott Bay Trail, 94% for Post Alley, 98% for Portside Trail and 100% each for Maynard Alley South, Canton Alley South and Mountains-to-Sound Trail. Some historical lines extend much farther than the selected municipal subset. The older Broad Street intersections with Fifth Avenue N and Fourth Avenue N differ by approximately 24 and 12 m respectively. Retain the municipal topology.
 
+## Northern expansion check
+
+The [northern map](north-geography.md) brings the live search index to 757 names. The archive worker still compares the same 12 tiles with the original 287 SDOT names. The expanded renderer instantiated 41,272 structures from 41,358 outlines. Loading the 2023 ZIP in a fresh Chromium session retained 5,189 central outlines plus 34,818 northern outlines and produced 39,943 structures after runtime exclusions. The original layer returned on restore. Both source file digests matched before and after the test.
+
 ## Broad Street controls
 
 Run `node tools/geography/controls.mjs` to recompute the local positions, elevations and horizontal distances from the checked-in geometry and fixed observations. Coordinates X and Z are rotated local meters. Ground elevations are NAVD88 meters. The first row compares the modeled mast axis to the median XY of four 2021 USGS LiDAR returns above 225 m within 40 m of the Needle. The highest return was 226.24 m, compared with a nominal 226.0 m modeled tip. Each street row is a shared SDOT vertex with Broad Street. Pier rows check the [Pier 70](https://web.seattle.gov/DPD/HistoricalSite/QueryResult.aspx?ID=1165553302) and [Pier 69](https://www.portseattle.org/places/port-seattle) OSM water boundary vertices.

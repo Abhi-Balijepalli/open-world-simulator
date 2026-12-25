@@ -1,6 +1,6 @@
 # Emerald City • Local Codex handoff
 
-Read the [current vertical slice guide](vertical-slice.md), [measured performance](performance/README.md), [geographic checks](geographic-controls.md) and [integration log](agent-coordination/README.md) first. The linked artist export is the only pilot. Keep the sunset dry, with marine mist available. Preserve the local files in Downloads and keep private assets and captures out of Git.
+Read the [current vertical slice guide](vertical-slice.md), the [northern flight route](north-geography.md), [measured performance](performance/README.md), [geographic checks](geographic-controls.md) and [integration log](agent-coordination/README.md) first. The linked artist export is the only pilot. Keep the sunset dry, with marine mist available. Preserve the local files in Downloads and keep private assets and captures out of Git.
 
 ## Original project brief
 
