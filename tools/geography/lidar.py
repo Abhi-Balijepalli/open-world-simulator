@@ -21,8 +21,9 @@ X0, Y0 = PROJ.transform(-122.372, 47.593)
 X1, Y1 = PROJ.transform(-122.318, 47.633)
 
 
-def points(cache):
+def points(cache, bounds=(X0, Y0, X1, Y1), depth=7):
     cache.mkdir(exist_ok=True)
+    x0, y0, x1, y1 = bounds
 
     def fetch(key):
         p = cache / key.rsplit('/', 1)[-1]
@@ -37,7 +38,7 @@ def points(cache):
         # EPT bounds are fixed for this specific USGS project.
         s = 109358/2**d
         x, y, z = -13660166+s*i, 5968012+s*j, -55203+s*k
-        return x < X1 and x+s > X0 and y < Y1 and y+s > Y0 and z < 410 and z+s > 0 and d <= 7
+        return x < x1 and x+s > x0 and y < y1 and y+s > y0 and z < 410 and z+s > 0 and d <= depth
 
     def hierarchy(key):
         return json.loads(fetch('ept-hierarchy/'+key+'.json').read_bytes())
@@ -46,7 +47,7 @@ def points(cache):
         path = fetch('ept-data/'+key+'.laz')
         las = laspy.read(path, laz_backend=laspy.LazBackend.Lazrs)
         a = np.array([las.x, las.y, las.z, las.classification]).T
-        return a[(a[:, 0] >= X0) & (a[:, 0] <= X1) & (a[:, 1] >= Y0) & (a[:, 1] <= Y1)]
+        return a[(a[:, 0] >= x0) & (a[:, 0] <= x1) & (a[:, 1] >= y0) & (a[:, 1] <= y1)]
 
     index = hierarchy('0-0-0-0')
     with cf.ThreadPoolExecutor(6) as ex:

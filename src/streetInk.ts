@@ -11,6 +11,13 @@ const cells = new T.DataTexture(
   T.RedIntegerFormat,
   T.UnsignedIntType,
 )
+const refs = new T.DataTexture(
+  data.refs,
+  1024,
+  data.refs.length / 1024,
+  T.RedIntegerFormat,
+  T.UnsignedIntType,
+)
 const profiles = new T.DataTexture(
   data.profiles,
   data.recordsPerRow * 2,
@@ -18,15 +25,16 @@ const profiles = new T.DataTexture(
   T.RGBAFormat,
   T.FloatType,
 )
-cells.needsUpdate = profiles.needsUpdate = true
+cells.needsUpdate = refs.needsUpdate = profiles.needsUpdate = true
 export const streetUniforms = {
   streetCells: { value: cells },
+  streetRefs: { value: refs },
   streetProfiles: { value: profiles },
   asphalt: { value: asphaltTexture() },
 }
 
 export const streetInk = /* glsl */ `
-uniform highp usampler2D streetCells;
+uniform highp usampler2D streetCells, streetRefs;
 uniform sampler2D streetProfiles, asphalt;
 
 // Box-filter a stripe in meters. At grazing angles a 12 cm paint line only
@@ -80,7 +88,8 @@ vec4 detailStreet(vec2 p,vec2 dx,vec2 dz,float grain) {
   // Evaluate the union of all roadbeds touching this cell. Use the same
   // distance across a bend or a junction for the gutter and outer sidewalk.
   for(int i=first;i<limit;i++) {
-    ivec2 addr=ivec2((i%stride)*2,i/stride);
+    int id=int(texelFetch(streetRefs,ivec2(i%1024,i/1024),0).r);
+    ivec2 addr=ivec2((id%stride)*2,id/stride);
     vec4 axis=texelFetch(streetProfiles,addr,0);
     vec4 link=texelFetch(streetProfiles,addr+ivec2(1,0),0);
     vec2 delta=p-axis.xy;

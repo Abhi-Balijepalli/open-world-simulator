@@ -5,7 +5,7 @@ import type { Point } from './world.ts'
 // Bin the SDOT segments once, in the same rotated meters used by the flight
 // camera. Terrain fragments can then evaluate a curb or stripe at screen
 // resolution, without extra meshes, depth offsets, or a large paint atlas.
-const cell = 16
+const cell = 20
 const side = Math.ceil(sheet.size / cell)
 // Sidewalk (3.1 m), corner blend (3 m), and up to .75 m of AA.
 const margin = 7
@@ -47,6 +47,7 @@ function simplify(points: Point[]) {
 
 export function streetProfiles() {
   const bins: number[][] = new Array(side * side)
+  const records: number[] = []
   let count = 0
   for (const road of roadbeds) {
     const { width, begin, end } = road
@@ -54,7 +55,7 @@ export function streetProfiles() {
     const half = width / 2
     // The complete sidewalk and one pixel of feathering must be visible from
     // every point inside the bin, including its farthest corner.
-    const radius = half + margin + Math.SQRT1_2 * cell
+    const radius = half + margin
     const length = points.reduce((sum, p, i) => sum + (i ? distance(p, points[i - 1]) : 0), 0)
     const short = length < begin + end + 13
     let along = 0
@@ -67,7 +68,8 @@ export function streetProfiles() {
         tz = (q.z - p.z) / span
       // Two RGBA texels per entry. A missing junction is behind the end
       // of the link so that neither its crosswalk nor stop bar is drawn.
-      const segment = [
+      const id = records.length / 8
+      records.push(
         p.x,
         p.z,
         tx,
@@ -76,20 +78,20 @@ export function streetProfiles() {
         half,
         along - (short || !begin ? -8 : begin),
         length - along - (short || !end ? -8 : end),
-      ]
+      )
       along += span
       const left = Math.max(0, Math.floor((Math.min(p.x, q.x) - radius - sheet.x) / cell))
       const right = Math.min(side - 1, Math.floor((Math.max(p.x, q.x) + radius - sheet.x) / cell))
       const top = Math.max(0, Math.floor((Math.min(p.z, q.z) - radius - sheet.z) / cell))
       const bottom = Math.min(side - 1, Math.floor((Math.max(p.z, q.z) + radius - sheet.z) / cell))
+      const reach = radius + (cell / 2) * (Math.abs(tx) + Math.abs(tz))
       for (let y = top; y <= bottom; y++) {
         const dz = sheet.z + (y + 0.5) * cell - p.z
         for (let x = left; x <= right; x++) {
           const dx = sheet.x + (x + 0.5) * cell - p.x
-          const t = Math.max(0, Math.min(span, dx * tx + dz * tz))
-          if ((dx - t * tx) ** 2 + (dz - t * tz) ** 2 > radius ** 2) continue
+          if (Math.abs(dx * tz - dz * tx) > reach) continue
           const bin = (bins[y * side + x] ??= [])
-          bin.push(...segment)
+          bin.push(id)
           count++
         }
       }
@@ -98,17 +100,21 @@ export function streetProfiles() {
 
   // Keep range and count in a single integer fetch. Empty bins read zero.
   const ranges = new Uint32Array(side * side)
-  const rows = Math.ceil(count / recordsPerRow)
+  // A long segment crosses many cells. Reuse one pair of RGBA texels
+  // across those cells and store just its index in each local list.
+  const refs = new Uint32Array(1024 * Math.ceil(count / 1024))
+  const rows = Math.ceil(records.length / 8 / recordsPerRow)
   const profiles = new Float32Array(recordsPerRow * rows * 8)
+  profiles.set(records)
   let offset = 0
   bins.forEach((list, index) => {
-    const size = list.length / 8
+    const size = list.length
     if (size > 255 || offset >= 2 ** 24) throw Error('Street table exceeds index capacity')
     ranges[index] = (offset << 8) | size
-    profiles.set(list, offset * 8)
+    refs.set(list, offset)
     offset += size
   })
-  return { ranges, profiles, rows, recordsPerRow, side, cell, margin, x: sheet.x, z: sheet.z }
+  return { ranges, refs, profiles, rows, recordsPerRow, side, cell, margin, x: sheet.x, z: sheet.z }
 }
 
 // Measure the same union as detailStreet. This is a material query. The
@@ -123,7 +129,7 @@ export function streetKind(data: ReturnType<typeof streetProfiles>, x: number, z
     limit = first + (range & 255)
   let walk = false
   for (let j = first; j < limit; j++) {
-    const i = j * 8,
+    const i = data.refs[j] * 8,
       dx = x - p[i],
       dz = z - p[i + 1],
       tx = p[i + 2],

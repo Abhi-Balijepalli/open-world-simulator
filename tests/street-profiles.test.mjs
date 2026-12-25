@@ -12,7 +12,7 @@ function distance(x, z, width) {
   const p = data.profiles
   let nearest = Infinity
   for (let j = 0; j < (code & 255); j++) {
-    const i = ((code >>> 8) + j) * 8
+    const i = data.refs[(code >>> 8) + j] * 8
     if (Math.abs(p[i + 5] * 2 - width) > 1e-5) continue
     const u = x - p[i],
       v = z - p[i + 1],
@@ -49,13 +49,15 @@ test('street table retains SDOT centerline points and adjoining sidewalks throug
   }
 })
 
-test('a render cell has a bounded segment search and both lookup textures fit below 3 MiB', () => {
-  const { ranges, profiles, rows, recordsPerRow } = data
+test('a render cell has a bounded segment search and all lookup textures fit below 3 MiB', () => {
+  const { ranges, refs, profiles, rows, recordsPerRow } = data
   assert.equal(profiles.length, rows * recordsPerRow * 8)
-  assert.ok(ranges.byteLength + profiles.byteLength < 3 * 1024 * 1024)
+  assert.ok(ranges.byteLength + refs.byteLength + profiles.byteLength < 3 * 1024 * 1024)
+  assert.equal(refs.length % 1024, 0)
+  for (const ref of refs) assert.ok(ref * 8 < profiles.length)
   for (const range of ranges) {
     assert.ok((range & 255) <= 32)
-    assert.ok(((range >>> 8) + (range & 255)) * 8 <= profiles.length)
+    assert.ok((range >>> 8) + (range & 255) <= refs.length)
   }
 })
 
@@ -80,6 +82,7 @@ test('terrain road contacts use the rendered width and sidewalks without overrid
     side: 1,
     cell: 50,
     ranges: new Uint32Array([2]),
+    refs: new Uint32Array([0, 1]),
     profiles: new Float32Array([0, 15, 1, 0, 40, 5, 0, 0, 20, 0, 0, 1, 40, 4, 0, 0]),
   }
   assert.equal(streetKind(intersection, 10, 21), 'concrete')

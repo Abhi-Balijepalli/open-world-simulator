@@ -8,9 +8,10 @@ from shapely.geometry import Polygon
 from pmtiles.reader import MmapSource, Reader
 
 
-def water():
-    left,top=tile(WEST,NORTH)
-    right,bottom=tile(EAST,SOUTH)
+def water(bounds=BOUNDS):
+    west,south,east,north=bounds.bounds
+    left,top=tile(west,north)
+    right,bottom=tile(east,south)
     outlines=[]
     with fetch().open("rb") as f:
         reader=Reader(MmapSource(f))
@@ -35,7 +36,7 @@ def water():
                     for rings in coords:
                         polygon=Polygon([wgs84(x+a/size,y+b/size) for a,b in rings[0]])
                         outlines.append(polygon.buffer(0))
-    geom=union_all(outlines).intersection(BOUNDS)
+    geom=union_all(outlines).intersection(bounds)
     for poly in getattr(geom,"geoms",[geom]):
         if poly.is_empty or poly.area<1e-6:
             continue

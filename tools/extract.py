@@ -38,8 +38,8 @@ def fetch(file, digest, owner, revision, member):
     return path
 
 
-def clipped(line):
-    clipped_line = line.intersection(BOUNDS)
+def clipped(line, bounds=BOUNDS):
+    clipped_line = line.intersection(bounds)
     for part in getattr(clipped_line, "geoms", [clipped_line]):
         if part.is_empty or part.geom_type != "LineString":
             continue
@@ -52,7 +52,7 @@ def clipped(line):
             yield points
 
 
-def streets(path):
+def streets(path, bounds=BOUNDS, tolerance=0):
     wgs = Transformer.from_crs(26910, 4326, always_xy=True)
     # This pinned GeoPackage stores 2D envelopes followed by measured WKB.
     with sqlite3.connect(f"file:{path}?mode=ro", uri=True) as db:
@@ -65,7 +65,9 @@ def streets(path):
                 raise ValueError("Unexpected GeoPackage header")
             lines = force_2d(from_wkb(blob[40:]))
             for line in lines.geoms:
-                for points in clipped(transform(line, wgs.transform, interleaved=False)):
+                if tolerance:
+                    line = line.simplify(tolerance)  # NAD83 / UTM zone 10N, metres
+                for points in clipped(transform(line, wgs.transform, interleaved=False), bounds):
                     width = round(feet * 0.3048, 1) if feet and feet > 0 else 0
                     yield [name, width, points]
 
@@ -113,11 +115,15 @@ def write(file, iterable):
     print(file, len(data), hashlib.sha256(Path(file).read_bytes()).hexdigest())
 
 
-if __name__ == "__main__":
-    write("streets.json", streets(fetch(
+def street_source():
+    return fetch(
         "streets.gpkg", "5fe0b6f2a1fc7028ebd8a623a8ef395457bbd8bd31d8d48a31614a0160827bda",
         "zwake313", "382cb05a31555935b06ee1954ae4a939db84dc25",
-        "data/processed/sidewalk_eligible_streets.gpkg")))
+        "data/processed/sidewalk_eligible_streets.gpkg")
+
+
+if __name__ == "__main__":
+    write("streets.json", streets(street_source()))
     write("paths.json", paths(fetch(
         "roads.pmtiles", "73587a6cd80e4cb1dc90270293af10e03f456fc5e9f1ddca734143f30cfc75d1",
         "singhh213", "c78e50cb281f7fa407b8a57917383acf9b37b17f",

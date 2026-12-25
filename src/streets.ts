@@ -1,15 +1,18 @@
 import roads from '../data/streets.json' with { type: 'json' }
+import northRoads from '../data/north-streets.json' with { type: 'json' }
 import trails from '../data/paths.json' with { type: 'json' }
 import { grid, clamp } from './world.ts'
 
 type Point = { x: number; z: number }
 type Segment = { a: Point; b: Point; name: string; width: number }
 const project = ([lat, lon]: number[]) => grid(lat, lon)
-export const streets = (roads as [string, number, number[][]][]).map(([name, width, points]) => ({
-  name,
-  width: clamp(width || 9, 4, 32),
-  points: points.map(project),
-}))
+export const streets = ([...roads, ...northRoads] as [string, number, number[][]][]).map(
+  ([name, width, points]) => ({
+    name,
+    width: clamp(width || (name === 'BALLARD BR' ? 15.2 : 9), 4, 32),
+    points: points.map(project),
+  }),
+)
 export const paths = (trails as number[][][]).map((points) => points.map(project))
 export const streetNames = [...new Set(streets.map((s) => s.name))].sort()
 const index = new Map<number, Segment[]>()
@@ -94,7 +97,7 @@ export function drawStreets(c: CanvasRenderingContext2D, map: boolean) {
   c.restore()
 }
 // Texture coordinates and chart cache both cover this square in grid meters.
-export const sheet = { x: -3100, z: -2700, size: 7000 }
+export const sheet = { x: -4000, z: -8600, size: 12600 }
 export function surface(c: CanvasRenderingContext2D, map: boolean) {
   const { x, z, size } = sheet
   c.save()

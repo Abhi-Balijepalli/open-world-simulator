@@ -34,9 +34,10 @@ def fetch():
     return f
 
 
-def buildings():
-    left,top=tile(WEST,NORTH)
-    right,bottom=tile(EAST,SOUTH)
+def buildings(bounds=BOUNDS):
+    west,south,east,north=bounds.bounds
+    left,top=tile(west,north)
+    right,bottom=tile(east,south)
     outlines={}
     with fetch().open("rb") as f:
         reader=Reader(MmapSource(f))
@@ -62,7 +63,7 @@ def buildings():
                         polygon=shape({"type":"Polygon","coordinates":[
                             [wgs84(x+a/size,y+b/size) for a,b in rings[0]]
                         ]})
-                        if not BOUNDS.contains(polygon.centroid):
+                        if not bounds.contains(polygon.centroid):
                             continue
                         outlines.setdefault((obj["id"],h),[]).append(polygon.buffer(0))
     for (_,h),parts in sorted(outlines.items()):
