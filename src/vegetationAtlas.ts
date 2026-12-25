@@ -40,25 +40,58 @@ export function foliageAtlas() {
     'M0 0 L-5 -4 L-9 -4 L-7 -8 L-13 -13 L-6 -12 L-6 -18 L-3 -16 L0 -24 L3 -16 L7 -18 L6 -12 L13 -13 L8 -8 L9 -4 L5 -4 Z',
   )
   const ridge = new Path2D('M0 0 L0 -23 L3 -14 L6 -16 L5 -10 L10 -11 L5 -5 Z')
+  // Five branches with alternating lateral shoots. Each leaf has a short
+  // petiole tied to one of those shoots, leaving real sky gaps between them.
+  function mapleSprig() {
+    const vein = new Path2D('M0 0 L0 -19 M0 -6 L-9 -11 M0 -6 L9 -11')
+    for (let j = 0; j < 5; j++) {
+      const dx = (j - 2) * 82 + rnd() * 24 - 12
+      const dy = -412 + Math.abs(j - 2) * 66 + rnd() * 32
+      stroke(256, 490, dx, dy, 3.7, '#93836c')
+      for (let k = 0; k < 10; k++) {
+        const t = 0.18 + k * 0.081
+        const x = 256 + dx * t,
+          y = 490 + dy * t
+        const side = k % 2 ? -1 : 1
+        const a = Math.atan2(dy, dx) + side * (0.69 + rnd() * 0.64)
+        const span = (42 + 64 * rnd()) * (1 - t * 0.26) * (side * dx > 110 ? 0.62 : 1)
+        const sx = span * Math.cos(a),
+          sy = span * Math.sin(a)
+        stroke(x, y, sx, sy, 2.1, '#a49772')
+        const light = 136 + 41 * t + 52 * rnd()
+        for (let i = 0; i < 10; i++) {
+          const u = 0.12 + 0.095 * i
+          const theta = a + (i % 2 ? 1 : -1) * (0.43 + rnd() * 1.47)
+          const size = 0.64 + 0.65 * rnd()
+          c.save()
+          c.translate(x + sx * u, y + sy * u)
+          c.rotate(theta + Math.PI * 0.5)
+          stroke(0, 0, 0, -9, 1.2, '#aca378')
+          c.translate(0, -8)
+          c.scale(size * (0.48 + rnd() * 0.65), size)
+          c.fillStyle = tint(light + (rnd() - 0.5) * 82)
+          c.fill(blade)
+          c.fillStyle = 'rgba(255,250,181,.21)'
+          c.fill(ridge)
+          c.strokeStyle = 'rgba(255,235,174,.39)'
+          c.lineWidth = 0.86
+          c.stroke(vein)
+          c.restore()
+        }
+      }
+    }
+  }
   function maple(count: number) {
     for (let j = 0; j < count; j++) {
       const a = j * 2.4,
         r = Math.sqrt(rnd())
       const x = 256 + 153 * Math.cos(a) * r
       const y = 254 + 156 * Math.sin(a) * r
-      if (count < 55) {
-        c.lineWidth = rnd() * 2 + 1
-        c.strokeStyle = '#706656'
-        c.beginPath()
-        c.moveTo(256, 490)
-        c.quadraticCurveTo(256 + (x - 256) * 0.14, y + (490 - y) * 0.26, x, y)
-        c.stroke()
-      }
       const luminance = 133 + rnd() * 57 + 36 * (1 - y / 512)
-      for (let k = 0; k < (count < 55 ? 21 : 31); k++) {
+      for (let k = 0; k < 31; k++) {
         const angle = rnd() * 6.28,
           radius = Math.sqrt(rnd()) * 53
-        const leafSize = (count < 55 ? 0.74 : 0.56) * (0.55 + rnd())
+        const leafSize = 0.56 * (0.55 + rnd())
         c.save()
         c.translate(x + Math.cos(angle) * radius, y + Math.sin(angle) * radius)
         c.rotate(angle + 1.6 + (rnd() - 0.5) * 1.4)
@@ -89,7 +122,7 @@ export function foliageAtlas() {
       )
     }
   }
-  cell(0, () => maple(32))
+  cell(0, mapleSprig)
   cell(1, () => {
     // Paired drooping spray fans on a fir branch.
     for (let j = 0; j < 7; j++) {

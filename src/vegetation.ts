@@ -11,6 +11,8 @@ import { foliageAtlas } from './vegetationAtlas'
 import { crownTint, treeModel, understory } from './vegetationMesh'
 import { CanopyView } from './vegetationView'
 import { trunkClearance } from './trunkClearance'
+import { streetTree } from './vegetationStreet'
+import { barkMaterial } from './vegetationBark'
 
 // Center each inferred crown over its bare-earth sample, excluding roads and
 // whichever buildings are actually in the current game (including local imports).
@@ -197,7 +199,13 @@ function foliageMaterial(time: { value: number }) {
     `,
       )
   }
-  return { material, depth }
+  // Match the static part of the canopy's bend. Timber stays still as
+  // foliage tips move in the breeze.
+  const bark = barkMaterial()
+  bark.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', lean)
+  }
+  return { material, depth, bark }
 }
 
 export function vegetation(scene: T.Scene, buildings: Building[] = []) {
@@ -213,7 +221,7 @@ export function vegetation(scene: T.Scene, buildings: Building[] = []) {
     blocks.get(key)!.trees.push(stem)
   }
   const time = { value: 0 }
-  const { material, depth } = foliageMaterial(time)
+  const { material, depth, bark } = foliageMaterial(time)
   const batches: T.InstancedMesh[] = []
   const group = new T.Group()
   group.name = 'Seattle canopy'
@@ -245,6 +253,19 @@ export function vegetation(scene: T.Scene, buildings: Building[] = []) {
       batch(treeModel(fir, lod), material, count, (fir ? 'Conifers ' : 'Maples ') + lod, lod > 0),
     )
   })
+  // Bounded paired batches keep the shadow casters and their visible crowns
+  // in sync. Full batches fall back to the regular LOD, never drop a tree.
+  const capacity = 12
+  const street = [false, true].map((fir) =>
+    Array.from({ length: fir ? 2 : 3 }, (_, variant) => {
+      const { wood, crown } = streetTree(fir, variant)
+      const label = (fir ? 'Fir ' : 'Maple ') + variant
+      return {
+        bark: batch(wood, bark, capacity, label + ' bark', true),
+        leaves: batch(crown, material, capacity, label + ' leaves', true),
+      }
+    }),
+  )
   const shrubs = batch(understory(), material, stems.length, 'Understory', true)
   const shade = batch(
     new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
@@ -261,6 +282,10 @@ export function vegetation(scene: T.Scene, buildings: Building[] = []) {
     const pos = camera.position
     time.value = elapsed
     if (!view.update(camera, quality)) return
+    const native = camera.coordinateSystem === T.WebGPUCoordinateSystem
+    // The native Lambert path lacks the WebGL sky-bounce shader.
+    material.color.setScalar(native ? 1.56 : 1)
+    const close = [0, 22, 34, 44][quality] ** 2
     const near = [22, 50, 84, 125][quality] ** 2
     const mid = [130, 220, 350, 480][quality] ** 2
     const far = [800, 1300, 1850, 2500][quality] ** 2
@@ -274,9 +299,20 @@ export function vegetation(scene: T.Scene, buildings: Building[] = []) {
         if (dist >= far) continue
         if (dist >= mid && !view.visible(x, center, z, Math.max(width, height), Math.sqrt(dist)))
           continue
-        const mesh = trees[Number(fir)][dist < near ? 2 : dist < mid ? 1 : 0]
-        mesh.setMatrixAt(mesh.count, matrix)
-        mesh.setColorAt(mesh.count++, color)
+        const nearby = dist < close ? street[Number(fir)] : undefined
+        const detail = nearby?.[Math.floor(Math.abs(17 * x + 31 * z)) % nearby.length]
+        if (detail && detail.leaves.count < capacity) {
+          detail.bark.setMatrixAt(detail.bark.count++, matrix)
+          detail.leaves.setMatrixAt(detail.leaves.count, matrix)
+          detail.leaves.setColorAt(
+            detail.leaves.count++,
+            tint.copy(color).multiplyScalar(native ? 1.58 : 1.14),
+          )
+        } else {
+          const mesh = trees[Number(fir)][dist < near ? 2 : dist < mid ? 1 : 0]
+          mesh.setMatrixAt(mesh.count, matrix)
+          mesh.setColorAt(mesh.count++, color)
+        }
         if (dist >= mid) continue
         const d = Math.min(gap < 3.1 ? 6 : 11, width * (fir ? 0.64 : 0.82))
         pose.makeScale(d, 1, d).setPosition(x, y + (gap < 3.1 ? 0.185 : 0.047), z)

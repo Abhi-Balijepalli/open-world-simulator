@@ -21,7 +21,7 @@ export function crownTint(fir: boolean, x: number, z: number, light: number, see
 
 // One indexed geometry per species/detail pair. Leaves follow the normals of
 // the whole crown, so a spray reads as one volume rather than a set of planes.
-class Tree {
+export class Tree {
   xyz: number[] = []
   uv: number[] = []
   rgb: number[] = []
