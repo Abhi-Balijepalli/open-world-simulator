@@ -154,10 +154,10 @@ function herring() {
   return g
 }
 
-function school(x: number, y: number, z: number, seed: number) {
+function school(x: number, y: number, z: number, seed: number, size: number, crossing = false) {
   const rand = random(seed)
   const slots: T.Vector3[] = []
-  for (let tries = 0; tries < 1200 && slots.length < 52; tries++) {
+  for (let tries = 0; tries < 1200 && slots.length < size; tries++) {
     const u = 2 * rand() - 1,
       v = 2 * rand() - 1,
       w = 2 * rand() - 1
@@ -167,12 +167,13 @@ function school(x: number, y: number, z: number, seed: number) {
   }
   return {
     center: new T.Vector3(x, y, z),
-    phase: rand() * tau,
+    phase: crossing ? Math.PI - 0.38 : rand() * tau,
+    width: crossing ? 0.64 : 1,
     rate: (rand() > 0.5 ? 1 : -1) * (0.205 + 0.07 * rand()),
     fish: slots.map((slot) => ({
       slot,
       seed: tau * rand(),
-      length: 0.175 + 0.079 * rand(),
+      length: T.MathUtils.lerp(crossing ? 0.208 : 0.175, 0.254, rand()),
       beat: 0,
       last: -Infinity,
       escape: new T.Vector3(),
@@ -181,15 +182,63 @@ function school(x: number, y: number, z: number, seed: number) {
   }
 }
 
+// Cache just nine surrounding cells. A seed per cell keeps paths fixed
+// after a teleport or an approach from the sea.
+function habitat(sites: ReturnType<typeof school>[]) {
+  const span = 84
+  const groups = [...sites]
+  type Patch = ReturnType<typeof school> | null
+  let cache = new Map<number, Patch>()
+  let last = Infinity
+  function populate(i: number, j: number): Patch {
+    const seed = Math.imul(i, 73856093) ^ Math.imul(j, 19349663) ^ 0x9c0d5a
+    const rand = random(seed)
+    if (rand() > 0.32) return null
+    const x = span * (i + 0.2 + rand() * 0.6),
+      z = span * (j + 0.2 + rand() * 0.6)
+    if (sites.some(({ center }) => Math.hypot(center.x - x, center.z - z) < 86)) return null
+    // Keep a full turning radius clear of mapped shorelines and piers.
+    for (const dx of [-4, 0, 4]) for (const dz of [-4, 0, 4]) if (land(x + dx, z + dz)) return null
+    const floor = bedHeight(x, z)
+    const y =
+      floor < -8 && rand() < 0.24
+        ? floor + 2.4 + 1.9 * rand()
+        : -1.65 - rand() * clamp(-floor - 3.1, 0, 9)
+    return school(x, y, z, seed, 10 + Math.floor(rand() * 15))
+  }
+  return (eye: T.Vector3) => {
+    const a = Math.floor(eye.x / span),
+      b = Math.floor(eye.z / span)
+    const key = a * 4096 + b
+    if (last === key) return groups
+    last = key
+    const next = new Map<number, Patch>()
+    groups.length = sites.length
+    for (let i = a - 1; i <= a + 1; i++)
+      for (let j = b - 1; j <= b + 1; j++) {
+        const id = i * 4096 + j
+        const saved = cache.get(id)
+        const patch = saved === undefined ? populate(i, j) : saved
+        next.set(id, patch)
+        if (patch) groups.push(patch)
+      }
+    cache = next
+    return groups
+  }
+}
+
 export function shoal(parent: T.Group) {
-  // Paths in Seattle grid coordinates. They keep swimming when you turn
-  // away, and a second school crosses beneath the first on a deeper dive.
-  const schools = [
-    school(-1195.4, -2.85, 158.1, 174),
-    school(-1193.2, -8.6, 162.5, 295),
-    school(-1325.4, -2.85, 842.4, 461),
-    school(-1323.1, -8.6, 838.5, 672),
-  ]
+  // Paths in Seattle grid coordinates. Shorter orbits cross the two dive
+  // starts broadside a few metres ahead, above small bottom-feeding groups.
+  const schools = habitat([
+    school(-1195.4, -2.85, 158.1, 174, 36),
+    school(-1195.6, -5.51, 160.1, 295, 46, true),
+    school(-1194.2, -18.1, 160.4, 194, 18),
+    school(-1325.4, -2.85, 842.4, 461, 36),
+    school(-1325.7, -5.91, 840.6, 672, 46, true),
+    school(-1324.4, -32, 842.1, 168, 15),
+    school(497, -2.65, -4759, 548, 16),
+  ])
   const shape = herring()
   const finish = new T.MeshStandardMaterial({
     vertexColors: true,
@@ -221,9 +270,10 @@ export function shoal(parent: T.Group) {
     const speed = travel.length()
     const range = 1.35 + Math.min(2.45, speed * 0.12)
     const limit = [24, 36, 46, 52][quality] ?? 46
-    for (const group of schools) {
-      if (group.center.distanceToSquared(camera.position) > 45 ** 2) continue
-      for (let i = 0; i < Math.min(limit, group.fish.length); i++) {
+    for (const group of schools(camera.position)) {
+      if (group.center.distanceToSquared(camera.position) > 39 ** 2) continue
+      const n = Math.min(Math.round((limit * group.fish.length) / 52), 2 * limit - count)
+      for (let i = 0; i < n; i++) {
         const f = group.fish[i]
         const gap = t - f.last,
           reset = gap > 0.3 || gap < 0
@@ -236,10 +286,10 @@ export function shoal(parent: T.Group) {
           s = Math.sin(a)
         const bob = 1.85 * t + seed
         point
-          .set(r * c, slot.y + 0.25 * Math.sin(2 * a) + 0.049 * Math.sin(bob), r * s)
+          .set(group.width * r * c, slot.y + 0.25 * Math.sin(2 * a) + 0.049 * Math.sin(bob), r * s)
           .add(group.center)
         course.set(
-          -r * s * group.rate,
+          -group.width * r * s * group.rate,
           0.5 * group.rate * Math.cos(2 * a) + 0.09 * Math.cos(bob),
           r * c * group.rate,
         )
@@ -264,10 +314,23 @@ export function shoal(parent: T.Group) {
           course.addScaledVector(change, 1 / dt)
         }
         point.add(escape)
+        point.y = clamp(point.y, bedHeight(point.x, point.z) + 0.48, -0.55)
+        // A fast boost can overtake the evasive turn in a single frame.
+        // Slide sideways along the suit's clearance capsule in that case.
+        const height = Math.max(0, Math.abs(point.y - p.y) - 0.82)
+        const radius = 0.76
+        if (height < radius) {
+          change.set(point.x - p.x, 0, point.z - p.z)
+          const gap = Math.sqrt(radius * radius - height * height) - change.length()
+          if (gap > 0) {
+            if (change.lengthSq() < 1e-8) change.set(Math.cos(seed), 0, Math.sin(seed))
+            change.setLength(gap)
+            point.add(change)
+            escape.add(change)
+            if (point.y < bedHeight(point.x, point.z) + 0.4) continue
+          }
+        }
         if (land(point.x, point.z)) continue
-        const floor = bedHeight(point.x, point.z) + 0.48
-        if (floor > -0.55) continue
-        point.y = clamp(point.y, floor, -0.55)
         const turn = Math.atan2(course.x, course.z)
         const pitch = clamp(-Math.atan2(course.y, Math.hypot(course.x, course.z)), -0.64, 0.64)
         body.rotation.set(pitch, turn, 0.19 * Math.sin(bob) + 0.15 * Math.sin(3 * a), 'YXZ')
@@ -282,8 +345,8 @@ export function shoal(parent: T.Group) {
         eye.subVectors(camera.position, point).normalize()
         eye.y += 0.47
         side.set(1, 0, 0).applyQuaternion(heading)
-        const flash = Math.abs(side.dot(eye.normalize())) ** 36
-        const light = 0.88 + 0.13 * Math.sin(seed) + 1.75 * flash
+        const flash = Math.abs(side.dot(eye.normalize())) ** 38
+        const light = 0.97 + 0.16 * Math.sin(seed) + 1.16 * flash
         mesh.setColorAt(count, tint.setRGB(light * 0.89, light, light * 1.03))
         if (reset) f.beat = seed
         f.beat += dt * alert * 22
