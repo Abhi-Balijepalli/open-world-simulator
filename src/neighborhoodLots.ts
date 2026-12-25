@@ -69,3 +69,34 @@ export function shopBlock(x: number, z: number, lat: number, lon: number, house:
   if (brewery) return street === '14TH AVE NW' || street === 'NW 51ST ST'
   return street === 'W DRAVUS ST'
 }
+
+// All five Aquarium volumes still have their own damage identifiers.
+// Source geometry for the two habitat sheds overlaps the pier. Check the
+// complete set before following any of the shared ring indices.
+const piers = [
+  { row: 234, vertices: 4, lat: 47.607508, lon: -122.342366 },
+  { row: 235, vertices: 38, lat: 47.607758, lon: -122.343423 },
+  { row: 2126, vertices: 13, lat: 47.607729, lon: -122.343541 },
+  { row: 2127, vertices: 20, lat: 47.607867, lon: -122.343648 },
+  { row: 2435, vertices: 13, lat: 47.608304, lon: -122.343128 },
+]
+export function waterfrontLots(core: [number, number[][]][]) {
+  const out = new Map<number, { row: number; height?: number }>()
+  if (
+    piers.every(({ row, vertices, lat, lon }) => {
+      const ring = core[row]?.[1]
+      return ring?.length === vertices && ring[0][0] === lat && ring[0][1] === lon
+    })
+  )
+    for (const { row } of piers) out.set(row, { row })
+  // The service roof shared a source height with the shed. The Ocean
+  // Pavilion's construction outline predates its finished timber crown.
+  if (out.size) {
+    out.set(2126, { row: 2126, height: 6.2 })
+    out.set(2435, { row: 2435, height: 15.24 })
+  }
+  const grain = core[4500]?.[1]
+  if (grain?.length === 9 && grain[0][0] === 47.62569 && grain[0][1] === -122.370679)
+    out.set(4500, { row: 4500, height: 39.624 })
+  return out
+}

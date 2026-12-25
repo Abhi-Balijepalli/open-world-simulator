@@ -14,6 +14,11 @@ export const destinations = [
   ...sites.map((site) => campusSites.find((s) => s.name === site.name) ?? site),
   ...campusSites.filter((s) => s !== campus.gallery && !sites.some((site) => s.name === site.name)),
   ...neighborhoodLots,
+  { name: 'Seattle Aquarium', x: -319.636, z: 1496.12, h: 13.8 },
+  { name: 'Elliott Bay Park', x: -886.4, z: -413.56, h: 2 },
+  { name: 'Pier 86', x: -1095.248, z: -1357.343, h: 39.624 },
+  { name: 'Smith Cove', x: -1927, z: -2020, h: 32 },
+  { name: 'Balmer Yard', x: -1119, z: -2851, h: 5 },
   ...northSites,
 ]
 export const mainDestinations = sites.length
@@ -218,6 +223,11 @@ export const viewpoints = [
   pose('Slate Apartments', -404.45, 20.15, -3744.78, -0.39, 0.06, 'Slate Apartments'),
   pose('SIFF Cinema Uptown', -311.9, 48.7, -570.8, 3.005, -0.085, 'SIFF Cinema Uptown'),
   pose('Upper Queen Anne', 169.94, 129.2, -1418.7, -2.58, -0.11),
+  pose('Seattle Aquarium', -475, 38, 1470, -1.665, -0.142, 'Seattle Aquarium'),
+  pose('Elliott Bay Park', -943, 19, -434, -0.455, -0.21, 'Elliott Bay Park'),
+  pose('Pier 86', -1458.641, 72, -1052.479, -1.727, -0.185, 'Pier 86'),
+  pose('Smith Cove', -2124.576, 54, -1975.047, -1.677, -0.096, 'Smith Cove'),
+  pose('Balmer Yard', -1293, 49, -2503, -2.56, -0.204, 'Balmer Yard'),
 ]
 
 export function startingView(name: string | null) {

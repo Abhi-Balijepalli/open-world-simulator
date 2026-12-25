@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { interbayParking } from './balmerYard.ts'
+import { elliottWalkers } from './elliottBayPark.ts'
 import { Fleet, steel, StreetKit, type Frame } from './urbanKit'
 import { parkingRows, lotEast, stallWidth, type Road } from './urbanNetwork'
 import { cos30 } from './elevation'
@@ -483,6 +485,7 @@ export function cityTraffic(
   // share existing meshes, suspension, camera probes and contact emitters.
   const shops = shopTraffic(visitors.length)
   for (const { frame, sign } of shops.parked) park(frame, sign)
+  for (const frame of interbayParking()) park(frame, frame.sign)
   const farRoutes = new Set(shops.routes)
   routes.push(...shops.routes)
   const concrete = (x: number, z: number) => pavementKind(x, z) === 'concrete'
@@ -501,7 +504,7 @@ export function cityTraffic(
       )
     : undefined
   coverage = { ...(neighborhoods?.info ?? empty), active: 0, near70: 0 }
-  const walkers = [...campus, ...shops.walkers]
+  const walkers = [...campus, ...shops.walkers, ...elliottWalkers(visitors.length)]
   let order = 0
   const moving = routes.flatMap((route) =>
     route.cars.map((car) => ({

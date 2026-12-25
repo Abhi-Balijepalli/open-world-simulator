@@ -23,7 +23,7 @@ export const grids = layers.map(({ data, ...info }) => {
 export type Region = (typeof grids)[number]
 
 // Match the diagonal of the rendered triangles, even on steep slopes.
-function sample(g: Region, east: number, south: number) {
+function sample(g: Region, east: number, south: number, floor = -Infinity) {
   const u = Math.max(0, Math.min(g.cols - 1, (east - g.x) / g.step))
   const v = Math.max(0, Math.min(g.rows - 1, (south - g.z) / g.step))
   const x = Math.min(g.cols - 2, Math.floor(u)),
@@ -32,9 +32,13 @@ function sample(g: Region, east: number, south: number) {
     b = v - z,
     k = z * g.cols + x
   const h = g.heights
+  // Apply the tidal floor at the same vertices as the renderer. Clamping
+  // only the interpolated height lets feet sink into sloping beaches.
+  const right = Math.max(floor, h[k + 1])
+  const down = Math.max(floor, h[k + g.cols])
   return a + b < 1
-    ? h[k] * (1 - a - b) + h[k + 1] * a + h[k + g.cols] * b
-    : h[k + g.cols + 1] * (a + b - 1) + h[k + 1] * (1 - b) + h[k + g.cols] * (1 - a)
+    ? Math.max(floor, h[k]) * (1 - a - b) + right * a + down * b
+    : Math.max(floor, h[k + g.cols + 1]) * (a + b - 1) + right * (1 - b) + down * (1 - a)
 }
 
 // Stitch the nested grids to the interpolated edge of their coarser neighbor.
@@ -47,12 +51,12 @@ for (let i = grids.length - 2; i >= 0; i--) {
       g.heights[j] = sample(grids[i + 1], g.x + x * g.step, g.z + z * g.step)
   }
 }
-export function elevation(x: number, z: number) {
+export function elevation(x: number, z: number, floor = -Infinity) {
   const east = (cos30 * x + 0.5 * z) / eastScale
   const south = (cos30 * z - 0.5 * x) / southScale
   for (const g of grids) {
     if (east >= g.x && east <= g.right && south >= g.z && south <= g.bottom)
-      return sample(g, east, south)
+      return sample(g, east, south, floor)
   }
   return 0
 }

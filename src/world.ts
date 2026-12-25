@@ -24,7 +24,7 @@ export function random(seed: number) {
 }
 // NAVD88 meters. Keep mapped piers above the simplified zero-height tidal plane.
 export function terrainHeight(x: number, z: number) {
-  return Math.max(1.6, elevation(x, z))
+  return Math.max(1.6, elevation(x, z, 1.6))
 }
 export const ground = terrainHeight(0, 0)
 // Land exteriors and their holes share one parity rule between physics,

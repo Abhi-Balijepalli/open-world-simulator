@@ -5,7 +5,9 @@ import {
   type Finish,
   type SplitWall,
 } from './buildingFinishes.ts'
-import { neighborhoodLot, shopBlock } from './neighborhoodLots.ts'
+import { aquarium, aquariumDeck, aquariumRing } from './aquarium.ts'
+import { grainTerminal } from './smithCove.ts'
+import { neighborhoodLot, shopBlock, waterfrontLots } from './neighborhoodLots.ts'
 import { pioneerCollective, pioneerDeck } from './pioneerCollective.ts'
 import { slateApartments } from './slateApartments.ts'
 import { anneLandmark } from './anneLandmark.ts'
@@ -155,6 +157,7 @@ class Batch {
     opening?: Passage,
     probes?: number[][],
     site?: ReturnType<typeof neighborhoodLot>,
+    pier?: number,
   ) {
     const begin = this.positions.length / 3
     const firstWindow = this.faces[7].length
@@ -172,7 +175,9 @@ class Batch {
         : [fallback[0] * tone, fallback[1] * tone, fallback[2] * tone])
     let splitWall: SplitWall | undefined
     let standard = false
-    if (site) {
+    if (pier === 4500) grainTerminal(this, ring, base, h, bottom, fixtures)
+    else if (pier !== undefined) aquarium(this, pier, ring, base, h, bottom, opening, fixtures)
+    else if (site) {
       if (site.name === 'The Pioneer Collective')
         pioneerCollective(this, ring, base, h, bottom, fixtures)
       else if (site.name === 'Slate Apartments') slateApartments(this, ring, base, h, bottom)
@@ -349,6 +354,7 @@ export function skyline(scene: T.Scene, local?: import('./local').Outlines) {
   // Preserve existing damage keys and seeded core facade choices when
   // appending northern districts, including after a local map import.
   const core = local ?? footprints
+  const piers = waterfrontLots(local ? [] : core)
   const outlines = core.concat(northFootprints)
   // Preserve source order for wall overlaps, seeded finishes and damage
   // IDs. Count the lots in each district first, so its temporary arrays
@@ -358,7 +364,9 @@ export function skyline(scene: T.Scene, local?: import('./local').Outlines) {
     const north = i >= core.length
     const correction =
       local && !north ? undefined : streetEnvelope(north ? i - core.length : i, north, polygon[0])
-    const ring = correction?.ring ?? polygon.map(([lat, lon]) => grid(lat, lon))
+    const sourceRing = correction?.ring ?? polygon.map(([lat, lon]) => grid(lat, lon))
+    const pier = piers.get(i)
+    const ring = pier ? aquariumRing(i, sourceRing) : sourceRing
     // Scan each outline once without allocating two coordinate lists or
     // passing every vertex of an imported ring as a function argument.
     let left = Infinity,
@@ -390,9 +398,9 @@ export function skyline(scene: T.Scene, local?: import('./local').Outlines) {
     }
     batch.remaining++
     const row = north ? i - core.length : local ? -1 : i
-    lots.push({ row, height, north, x, z, w, d, polygon, ring, correction, batch })
+    lots.push({ row, height, north, x, z, w, d, polygon, ring, correction, batch, pier })
   }
-  for (const { row, height, north, x, z, w, d, polygon, ring, correction, batch } of lots) {
+  for (const { row, height, north, x, z, w, d, polygon, ring, correction, batch, pier } of lots) {
     const site = neighborhoodLot(north, row, polygon)
     const house = north && w * d < 350 && height < 11
     // Reserve detailed entries and parapets for the commercial streets of
@@ -409,11 +417,14 @@ export function skyline(scene: T.Scene, local?: import('./local').Outlines) {
       street === '22ND AVE NW' ||
       street === '15TH AVE W' ||
       shopBlock(x, z, lat, lon, house)
-    const h =
+    const defaultHeight =
       belltownHeight(x, z, towerHeight(x, z, height, w, d), w, d) ||
       (house ? 4.6 + rand() * 3.1 : ((w * d > 900 ? 3 : 1) + Math.floor(rand() * 3)) * 3.5)
+    // Evaluate the normal fallback first to preserve downstream seeded facades.
+    const h = pier?.height ?? defaultHeight
     const draw = rand()
     const custom =
+      (pier ? 2 : undefined) ??
       site?.style ??
       (plazaDistrict(x, z, h) ? 0 : undefined) ??
       belltownStyle(x, z, h) ??
@@ -463,14 +474,19 @@ export function skyline(scene: T.Scene, local?: import('./local').Outlines) {
       passage,
       correction?.probes,
       site,
+      pier?.row,
     )
     buildings.push({
       x,
       z,
       w,
-      // The open roof terrace is walkable. Only the penthouse and the
-      // stair cover rise to the registered maximum height.
-      h: site?.name === 'The Pioneer Collective' ? pioneerDeck(h) : h,
+      // Use the walkable terrace for the main volume. The clerestory,
+      // penthouse and stair covers have their own solid fixtures.
+      h: pier
+        ? aquariumDeck(pier.row, h)
+        : site?.name === 'The Pioneer Collective'
+          ? pioneerDeck(h)
+          : h,
       d,
       base,
       passage,

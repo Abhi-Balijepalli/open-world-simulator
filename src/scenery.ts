@@ -1,5 +1,8 @@
 import { sceneCulling } from './sceneCulling'
 import { ballardCommons } from './ballardCommons'
+import { balmerYard } from './balmerYard.ts'
+import { smithCove } from './smithCove.ts'
+import { elliottBayPark } from './elliottBayPark.ts'
 import { interbay } from './interbay'
 import { drawCampus } from './campus'
 import { queenAnne } from './queenAnne'
@@ -57,6 +60,9 @@ export function city(scene: T.Scene, local?: import('./local').Outlines) {
   const bridge = ballardBridge(scene)
   ballardLocks(scene)
   interbay(scene)
+  balmerYard(scene)
+  smithCove(scene)
+  elliottBayPark(scene)
   ballardCommons(scene)
   ballardTraffic(scene, bridge.root.matrix, bridge.from, bridge.to, bridge.height)
   scene.traverse((obj) => {

@@ -31,6 +31,7 @@ from the sun direction, surface normals, camera and city geometry.
 - West-facing glass catches a narrow amber reflection when the viewing angle lines up. The roof field checks for buildings between the glass and the sun out to a camera distance of 4.6 km. The detailed reflection blends into a simpler sky reflection between 1.45 and 2.15 km. Marine mist softens the highlights.
 - Suites share light levels and color temperature across two to seven bays. Apartments skew warmer. When a bay becomes smaller than a pixel, the shaders blend toward the mean light level for the floor type to limit flicker during flight. The room plans are illustrative.
 - Select [The Pioneer Collective](pioneer-collective.md), [Slate Apartments](slate-apartments.md), [SIFF Cinema Uptown](anne-landmark.md), or Upper Queen Anne from the flight map. Each starts above street traffic. The three named buildings are also tracking targets. The shop routes include 14th Avenue NW, West Dravus and the Galer Street end of Queen Anne Avenue N.
+- The map also includes the [Seattle Aquarium](aquarium.md), [Elliott Bay Park](elliott-bay-park.md), [Pier 86 and Smith Cove](smith-cove.md) and [Balmer Yard](balmer-yard.md). The park covers the connected shore paths at Myrtle Edwards and Centennial.
 - The [Queen Anne views](queen-anne.md#terrain-and-viewing-positions) show the hill in profile, the climb from Prospect and the skyline from Kerry Park.
 - At close range, rays intersect simple rooms behind the upper windows. Displays use a recessed view of an interior texture behind fixed door hardware, framing and signs. Objects behind the glass have no physical collision or walkable rooms.
 - A 4096 × 4096 field covers 12,288 m of the rotated city grid. Its channels hold roof height, base elevation and material class. Realistic and Ultra sample that field along a reflected ray for nearby buildings and use the sunset panorama for open sky. These are approximate reflections. They omit individual moving actors and fine trim.
@@ -40,7 +41,7 @@ from the sun direction, surface normals, camera and city geometry.
 
 ## Verification
 
-The [realism test](../../tests/realism.py) records the renderer, 20 views and timed frames. It probes local warm and cool light 94 cm outside the glass and fires a real simulation projectile at a Ballard shop. In the 24 December WebGPU run, the selected panel measured 175 before impact, 0 after impact and 175 after repair. These texture channel values range from 0 to 494. The test does not measure illuminance in lux.
+The [realism test](../../tests/realism.py) records the renderer, 25 views and timed frames. It probes local warm and cool light 94 cm outside the glass and fires a real simulation projectile at a Ballard shop. In the 24 December WebGPU run, the selected panel measured 175 before impact, 0 after impact and 175 after repair. These texture channel values range from 0 to 494. The test does not measure illuminance in lux.
 
 The following measurements are short browser frame samples from Chromium 145 on the Apple M5 Pro. They use Realistic quality at 1440 × 900 without the private character and exclude initial load and frame capture.
 

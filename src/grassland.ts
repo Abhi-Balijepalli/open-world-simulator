@@ -2,6 +2,7 @@ import * as T from 'three'
 import type { Building } from './buildings'
 import { grids } from './elevation'
 import { pavementKind } from './urbanSurface'
+import { elliottPaved } from './elliottBayPark.ts'
 import { commonsPaved, plantCommons } from './ballardCommons'
 import { terrainHeight } from './world'
 import { blades, lawnSampler, scatter } from './grassPatch'
@@ -17,7 +18,8 @@ export function grassland(scene: T.Scene, buildings: Building[]) {
     if (region) maps.set(region, m.material.map)
   }
   const sample = lawnSampler(grids, maps)
-  const paving = (x: number, z: number) => (commonsPaved(x, z) ? 'concrete' : pavementKind(x, z))
+  const paving = (x: number, z: number) =>
+    commonsPaved(x, z) || elliottPaved(x, z) ? 'concrete' : pavementKind(x, z)
   const { geometry, roots, variation } = blades()
   const time = { value: 0 }
   const material = new T.MeshLambertMaterial({ side: T.DoubleSide, vertexColors: true })

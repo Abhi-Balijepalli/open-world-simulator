@@ -47,6 +47,11 @@ SCENES = [
     ("slate", "Interbay · Slate Apartments", "Slate Apartments"),
     ("uptown", "Queen Anne · SIFF Cinema Uptown", "SIFF Cinema Uptown"),
     ("galer", "Upper Queen Anne · Galer Street", "Upper Queen Anne"),
+    ("aquarium", "Seattle Aquarium · piers and pavilion", "Seattle Aquarium"),
+    ("elliott", "Elliott Bay Park · shore trails", "Elliott Bay Park"),
+    ("grain", "Pier 86 · grain terminal", "Pier 86"),
+    ("smith", "Smith Cove · cruise terminal", "Smith Cove"),
+    ("yard", "Interbay · Balmer Yard", "Balmer Yard"),
 ]
 
 

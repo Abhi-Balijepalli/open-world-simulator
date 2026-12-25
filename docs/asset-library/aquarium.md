@@ -1,0 +1,16 @@
+# Seattle Aquarium
+
+The [waterfront architecture](../../src/aquarium.ts) models Pier 59, the adjoining Pier 60 exhibits and the Ocean Pavilion. All geometry and lettering are generated in the owning district batch. Reference photos inform the shapes and palette. No photographs or third-party building meshes ship with the model.
+
+## Survey and sources
+
+- The core geography uses © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) and © [OpenMapTiles](https://openmaptiles.org/). See [map sources](../../data/SOURCES.md) for ODbL terms, dates and credits. Five original source IDs remain independently repairable. The runtime splits the outline of Pier 60 (235) along the two overlapping western parts (2126 and 2127). This also removes roughly 709 m² of duplicate construction inside Pier 59 (234).
+- The [Pier 59 street elevation](https://www.vacationpass.com/seattle/seattle-aquarium) shows the horizontal siding, pale trim and the arched false front. [Seattle magazine’s waterfront photo](https://seattlemag.com/seattle-culture/dive-into-the-design-behind-seattle-aquariums-new-ocean-pavilion/) shows the second 59 medallion, raised monitor, piles, timber apron and the exhibit structures on the next pier.
+- Local cross sections of [USGS King County 2021 3DEP](https://usgs-lidar-public.s3.amazonaws.com/WA_KingCo_1_2021/ept.json) through EPT depth eight show eaves near 13 m NAVD88, clerestory steps about four meters inboard, and a ridge around 20 m NAVD88. The bundled shed height gives a crest near 18.8 m in the simulation. The model steps down 5.25 m toward the eaves. The western habitat height of 6.2 m estimates the exposed part of 2126 after removing the taller overlapping shed. The pools and exhibit drum are simplified.
+- The 2021 survey predates the Ocean Pavilion. The [project description and specifications](https://www.e-architect.com/seattle/seattle-aquarium-ocean-pavilion-washington-state) give a 50 ft (15.24 m) building height and Alaska yellow cedar cladding. The [exterior](https://www.djc.com/news/en/12172956.html) and [roof terrace](https://www.bdcnetwork.com/building-sector-reports/cultural-facilities/news/55328996/seattle-aquariums-new-pavilion-integrates-with-the-citys-urban-waterfront) informed the angled screen, glass end, rooftop planting and public overlook. The existing passage handles the road clearance. This exterior model approximates the oculus with a luminous inset.
+
+## Gameplay and budget
+
+Pier 59 uses a low collision deck under stepped contact strips. A landing on the smooth pitches can differ by up to 14 cm from the visual surface. The shoreline guides timber fenders, capped piles, diagonal bracing, railings and lamps. Deck boards follow the terrain. The sign, trim, pier fittings and awnings are visual details. The raised habitat roofs, circular features, rooftop planters, benches and rail tops have individual contacts. The project uses the shared facade, roof, metal, sign and storefront materials. The five lots generate 14,903 triangles and about 1.42 MB of geometry including normals and 32-bit indices, before the shared passage builder adds the soffit.
+
+[Tests](../../tests/aquarium.test.mjs) cover footprint partitioning, valid indices, vertex attributes, the triangle budget, contact placement, roof heights and passage clearance.

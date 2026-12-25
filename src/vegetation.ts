@@ -1,5 +1,6 @@
 import * as T from 'three'
 import crowns from '../assets/vegetation/crowns.json' with { type: 'json' }
+import { elliottTrees, elliottPaved } from './elliottBayPark.ts'
 import northern from '../assets/vegetation/north-crowns.json' with { type: 'json' }
 import { landmarkFootprint } from './campus-sites'
 import { withinTowerBase } from './queenAnne'
@@ -21,10 +22,11 @@ import { barkMaterial } from './vegetationBark'
 function grove(buildings: Building[]) {
   const lots = occupiedLots(buildings, 1)
   const result = []
-  for (const [e, s, dm, light] of [...crowns, ...northern]) {
+  for (const [e, s, dm, light] of [...crowns, ...northern, ...elliottTrees()]) {
     const point = grid(47.6205 - s / 111200, -122.3493 + e / 75000)
     const { x, z } = point
-    if (!urbanLand(x, z) || landmarkFootprint(x, z) || withinTowerBase(x, z)) continue
+    if (!urbanLand(x, z) || elliottPaved(x, z) || landmarkFootprint(x, z) || withinTowerBase(x, z))
+      continue
     const gap = nearby(x, z, 5).clearance
     if (gap < 0.32) continue
     const rnd = random(e * 3667 + s * 37213)

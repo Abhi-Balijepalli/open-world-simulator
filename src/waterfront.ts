@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { Fabric, V, tau, lettering } from './campus-kit.ts'
-import { sites, mainland, type Point } from './world.ts'
+import { sites, mainland, terrainHeight, type Point } from './world.ts'
 import { reflectionLayer } from './reflections.ts'
 import type { Building } from './buildings.ts'
 
@@ -402,6 +402,58 @@ export function waterfront(scene: T.Scene, buildings: Building[]) {
   return root
 }
 
+// Alaskan Way forecourt between the Pier 59 lobby and Pier 58. Follow
+// the slight fall to the south. The stairs and street remain unobstructed.
+function aquariumPlaza(court: Fabric) {
+  const place = (u: number, v: number, dy = 0) => {
+    const x = -270.84 + 9.02 * v + u * (37 - 4 * v)
+    const z = 1511.58 + 31.14 * v + u * (0.3 - 1.1 * v)
+    return V(x, terrainHeight(x, z) + 0.035 + dy, z)
+  }
+  // A band of contrasting stone runs along the doors and the public walk.
+  const cut = [0, 0.09, 0.12, 0.66, 0.69, 0.97, 1]
+  for (let i = 1; i < cut.length; i++) {
+    const a = cut[i - 1],
+      b = cut[i]
+    court.skin(
+      i % 2 ? 0xbdb7ab : 0x797976,
+      Math.ceil((b - a) * 24),
+      24,
+      (u, v) => place(a + u * (b - a), v),
+      'paint',
+    )
+  }
+  for (const v of [0.12, 0.85]) {
+    const { x, y, z } = place(0.52, v)
+    court.ring(0x696e74, y + 0.22, 1.41, 1.35, 0.64, 'paint', x, z, 18)
+    court.ring(0x475e3e, y + 0.57, 1.32, 1.31, 0.33, 'paint', x, z, 18)
+    for (let i = 0; i < 6; i++) {
+      const a = (i * tau) / 6
+      court.ring(
+        0x677a45,
+        y + 0.87,
+        0.12,
+        0.56,
+        0.65,
+        'paint',
+        x + 0.72 * Math.sin(a),
+        z + 0.72 * Math.cos(a),
+        7,
+      )
+    }
+    for (const s of [-1, 1]) {
+      for (let i = 0; i < 4; i++)
+        court.box(0xa47951, x + s * (1.62 + i * 0.13), y + 0.47, z, 0.115, 0.095, 2.9)
+      for (const t of [-1, 1]) court.box(ink, x + s * 1.8, y + 0.21, z + t, 0.36, 0.5, 0.12)
+    }
+  }
+  for (let i = 0; i < 11; i++) {
+    const { x, y, z } = place(0.93, (i + 0.55) / 11)
+    court.ring(ink, y + 0.47, 0.092, 0.113, 1.05, 'paint', x, z, 8)
+    court.ring(0xffdea4, y + 0.93, 0.095, 0.095, 0.07, 'light', x, z, 8)
+  }
+}
+
 // Pier 58's public apron follows the mapped diagonal shoreline. The survey
 // predates its reopening, so approximate decking over the old low returns.
 function promenade(parent: T.Group) {
@@ -429,6 +481,7 @@ function promenade(parent: T.Group) {
   )
   const trim = new Fabric(apron.root)
   trim.root.name = 'Pier 58 amenities'
+  aquariumPlaza(trim)
   for (let i = 1; i < 28; i++) {
     const v = i / 28
     trim.beam(steel, walk(0, v), walk(1, v), 0.022)
