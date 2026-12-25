@@ -1,7 +1,7 @@
-"""Check the real Play gesture, voice, replay, skip, mute and fallback.
+"""Check the real Play gesture, inbound film, sound, replay, skip and mute.
 
 Run python3 tests/opening.py http://127.0.0.1:5173/ --webgpu
-Use --linked with a local pilot and greeting. No recordings are saved.
+Use --linked with a local greeting or full intro. No recordings are saved.
 """
 
 import argparse
@@ -17,9 +17,23 @@ def play(page, args):
     page.add_init_script(
         """{
           window.lines = []
+          window.film = {}
+          const loading = () => !!document.querySelector('#arrival:not(.ready)')
+          document.addEventListener('playing', ({target}) => {
+            if (target.id !== 'bayApproach' || film.url) return
+            film.url = target.currentSrc
+            film.loading = loading()
+            film.muted = target.muted
+          }, true)
+          document.addEventListener('timeupdate', ({target}) => {
+            if (target.id === 'bayApproach' && target.currentTime) film.at = target.currentTime
+          }, true)
           const start = AudioBufferSourceNode.prototype.start
           AudioBufferSourceNode.prototype.start = function(...args) {
-            if (!this.loop && this.buffer) lines.push(this.buffer.duration)
+            if (!this.loop && this.buffer) {
+              if (!lines.length) film.audioDuringLoad = loading()
+              lines.push(this.buffer.duration)
+            }
             return start.apply(this, args)
           }
           const connect = AudioNode.prototype.connect
@@ -39,26 +53,49 @@ def play(page, args):
     )
     engine = "webgpu" if args.webgpu else "webgl"
     url = args.url.rstrip("/") + "/?renderer=" + engine + ("" if args.linked else "&manual")
+    media = []
+    page.on(
+        "request",
+        lambda r: (
+            media.append(r.url)
+            if r.resource_type == "media" or r.url.endswith(".mp3")
+            else None
+        ),
+    )
     page.goto(url)
     expect(page.locator("#gameTitle")).to_have_text("Iron Man Open World Simulator")
-    assert page.evaluate("!window.output")
+    assert page.evaluate("!window.output") and not media, media
+    scene = args.linked and bool(page.locator('meta[name="local-intro"]').count())
+    pilot_film = args.linked and bool(page.locator('meta[name="local-flight"]').count())
     page.click("#play")
     expect(page.locator("#arrival")).to_have_count(0, timeout=90000)
     expect(page.locator("#cinema")).to_be_visible()
-    line = (
-        "Welcome home, sir." if args.linked else "Welcome, sir. Your suit is in good condition."
-    )
-    expect(page.locator("#greeting")).to_have_text(line)
+    film = page.evaluate("film")
+    assert film.get("loading") and film["muted"] and film.get("at", 0) > 0.15, film
+    assert ("flight.webm" if pilot_film else "elliott-bay") in film["url"], film
     assert page.evaluate("output.context.state") == "running"
-    page.wait_for_function("peak() > .025", timeout=3800)
-    durations = page.evaluate("lines")
-    assert len(durations) == 2 and 1.8 < durations[0] < 2.1, durations
-    if args.linked:
-        assert 0.75 < durations[1] < 1.4
+    if scene:
+        assert film.get("audioDuringLoad"), film
+        expect(page.locator("#greeting")).to_be_empty()
+        durations = page.evaluate("lines")
+        assert len(durations) == 1 and durations[0] > 5, durations
     else:
-        assert 3.7 < durations[1] < 4.1
-    expect(page.locator("#preflight")).to_be_visible()
+        line = (
+            "Welcome home, sir."
+            if args.linked
+            else "Welcome, sir. Your suit is in good condition."
+        )
+        expect(page.locator("#greeting")).to_have_text(line)
+        page.wait_for_function("peak() > .025", timeout=3800)
+        durations = page.evaluate("lines")
+        assert len(durations) == 2 and 1.8 < durations[0] < 2.1, durations
+        if args.linked:
+            assert 0.75 < durations[1] < 1.4
+        else:
+            assert 3.7 < durations[1] < 4.1
+    expect(page.locator("#preflight")).to_be_visible(timeout=12000)
     expect(page.locator("#cinema")).to_be_hidden(timeout=20000)
+    assert page.evaluate("lines") == durations, "Duplicate greeting"
     expect(page.locator("#alt")).to_have_text("185")
     expect(page.locator("#energy")).to_have_text("100%")
     expect(page.locator("#hud")).to_be_visible()
@@ -67,7 +104,9 @@ def play(page, args):
     key("p")
     page.wait_for_function("peak() < .000001")
     page.click("#replay")
-    page.wait_for_function("lines.length === 4")
+    page.wait_for_function("n => lines.length === n", arg=2 * len(durations))
+    page.wait_for_function("peak() > .025")
+    assert page.evaluate("lines") == durations * 2
     key("Space")
     expect(page.locator("#cinema")).to_be_hidden()
     expect(page.locator("#alt")).to_have_text("185")
@@ -75,6 +114,25 @@ def play(page, args):
     page.click("#replay")
     page.click("#skipIntro")
     expect(page.locator("#cinema")).to_be_hidden()
+    # A skip before the textures arrive should cancel both stages of the opening.
+    sky = []
+    page.route("**/*.hdr", lambda route: sky.append(route), times=1)
+    page.reload()
+    page.click("#play")
+    expect(page.locator("#arrivalStatus")).to_have_text(
+        "Loading textures and pilot", timeout=60000
+    )
+    expect(page.locator("#bayApproach")).to_be_visible()
+    key("Escape")
+    expect(page.locator("#bayApproach")).to_be_hidden()
+    expect(page.locator("#openingDialogue")).to_be_hidden()
+    if scene:
+        page.wait_for_function("peak() === 0", timeout=1800)
+    sky[0].continue_()
+    expect(page.locator("#arrival")).to_have_count(0, timeout=90000)
+    expect(page.locator("#cinema")).to_be_hidden()
+    expect(page.locator("#alt")).to_have_text("185")
+    assert page.evaluate("lines") == (durations if scene else [])
     key("p")
     page.click('[data-page="Settings"]')
     slider = page.locator("#volume")
@@ -93,11 +151,13 @@ def play(page, args):
     page.click("#play")
     expect(page.locator("#arrival")).to_have_count(0, timeout=90000)
     expect(page.locator("#cinema")).to_be_hidden()
-    assert page.evaluate("lines.length === 0")
+    assert page.evaluate("lines.length === 0 && !film.url")
     assert not errors, errors[:3]
     print(
         engine,
-        line,
+        "Loading flight",
+        round(film["at"], 2),
+        "s, audio",
         durations,
         "handoff, pause, replay, skip, mute, movement, reduced motion passed",
     )

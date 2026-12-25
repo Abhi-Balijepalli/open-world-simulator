@@ -1,12 +1,14 @@
-import { createReadStream, existsSync } from 'node:fs'
+import { createReadStream, existsSync, statSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
 
-// Optional user-supplied pilot and greeting. Never part of Vite's import graph,
+// Optional personal pilot and opening media. Never part of Vite's import graph,
 // public directory or production output. Serve only to this local game.
 const localFiles = [
   ['local-suit', 'DeltaPilot.glb', 'model/gltf-binary'],
   ['local-greeting', 'welcome-home.mp3', 'audio/mpeg'],
+  ['local-intro', 'intro.mp3', 'audio/mpeg'],
+  ['local-flight', 'flight.webm', 'video/webm'],
 ].map(([name, file, type]) => ({
   name,
   type,
@@ -39,6 +41,7 @@ export default defineConfig({
             return res.end()
           }
           res.setHeader('Content-Type', entry.type)
+          res.setHeader('Content-Length', statSync(entry.path).size)
           res.setHeader('Cache-Control', 'private, no-store')
           res.setHeader('Cross-Origin-Resource-Policy', 'same-origin')
           createReadStream(entry.path)

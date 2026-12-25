@@ -339,3 +339,145 @@ body {
     transition: none;
   }
 }
+
+/* The browser decodes an in-game flight while the CPU builds the map. */
+#arrival,
+#openingDialogue {
+  --bar: clamp(42px, 6.2vh, 86px);
+}
+#arrival.inbound {
+  background: #02060b;
+  opacity: 1;
+  padding: 0;
+  transition-duration: 140ms;
+}
+#arrival.inbound.ready {
+  opacity: 0;
+}
+#bayApproach {
+  position: absolute;
+  inset: var(--bar) 0;
+  height: calc(100% - 2 * var(--bar));
+  width: 100%;
+  object-fit: cover;
+  visibility: hidden;
+}
+#arrival.inbound #bayApproach {
+  visibility: visible;
+}
+#arrival.inbound #gameTitle,
+#arrival.inbound .mapCredit,
+#arrival.inbound .launchLocation {
+  display: none;
+}
+#arrival.inbound .intro {
+  display: contents;
+  animation: none;
+}
+#arrival.inbound .flightLabel,
+#arrival.inbound .launchFooter {
+  position: absolute;
+  top: 0;
+  bottom: auto;
+  height: var(--bar);
+  font-size: 11px;
+  left: var(--gutter);
+  animation: none;
+}
+#arrival.inbound .flightLabel svg {
+  font-size: 2em;
+}
+#arrival.inbound .launchFooter {
+  left: auto;
+  right: var(--gutter);
+}
+#arrival.inbound .launchControls {
+  position: absolute;
+  bottom: var(--bar);
+  width: 100%;
+  height: clamp(100px, 16vh, 180px);
+  background: linear-gradient(transparent, #02060b9e);
+}
+#arrival.inbound #launchProgress {
+  position: absolute;
+  left: var(--gutter);
+  right: var(--gutter);
+  bottom: clamp(14px, 3.6vh, 48px);
+  width: auto;
+}
+#arrival.inbound .stepLabel {
+  font-size: clamp(14px, 1.18vw, 21px);
+  letter-spacing: 0.01em;
+}
+#arrival.inbound .stepTrack {
+  height: 2px;
+  margin-top: 10px;
+}
+#arrival #skipApproach {
+  position: absolute;
+  bottom: 0;
+  height: var(--bar);
+  right: clamp(20px, 2.65vw, 52px);
+  padding: 0 4px;
+  color: #c2d1d9;
+  font-size: 14px;
+  gap: 10px;
+  z-index: 1;
+}
+#arrival #skipApproach:hover,
+#arrival #skipApproach:focus-visible {
+  color: var(--accent);
+}
+#skipApproach kbd {
+  font: inherit;
+  font-size: 12px;
+  border: 1px solid #ddffff40;
+  border-radius: 4px;
+  padding: 2px 6px;
+}
+#openingDialogue {
+  pointer-events: none;
+  position: fixed;
+  inset: auto 0 0;
+  height: var(--bar);
+  z-index: 32;
+  color: white;
+  text-shadow: 0 2px 4px #000;
+  font:
+    500 clamp(13px, 1.23vw, 24px) 'Space Grotesk',
+    sans-serif;
+}
+/* Composite captions even during synchronous compilation on the main thread. */
+#openingDialogue span {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  inset: 0;
+  animation: scene-caption 1.22s 2.11s linear both;
+}
+#openingDialogue span + span {
+  animation-delay: 3.67s;
+  animation-duration: 1.45s;
+}
+@keyframes scene-caption {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  6%,
+  94% {
+    opacity: 1;
+  }
+}
+@media (max-width: 820px) {
+  #openingDialogue span {
+    justify-items: start;
+    left: 20px;
+  }
+  #arrival.inbound .flightLabel {
+    font-size: 9px;
+  }
+  #arrival.inbound #activeApi {
+    font-size: 10px;
+  }
+}

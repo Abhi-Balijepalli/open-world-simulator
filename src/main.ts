@@ -1,8 +1,7 @@
 import { prepare } from './startup'
-import { audioBus, pauseSound, unlockSound } from './audioSession'
+import { audioBus, pauseSound, startOpeningClip, unlockSound } from './audioSession'
 import { flightAudio } from './flightAudio'
 import { cinema } from './cinema'
-import { shouldOpen } from './openingFlight'
 import { texturesReady } from './worldTextures'
 import { coreBeam } from './coreBeam'
 import { closeCombat } from './closeCombat'
@@ -532,6 +531,7 @@ for (const [id, data] of [
 el('return').onclick = home
 el('replay').onclick = () => {
   unlockSound()
+  startOpeningClip()
   home()
   first = false
   el('hud').hidden = false
@@ -1006,8 +1006,7 @@ function draw() {
 // the GPU wait out of the physics clock and do not expose a half-ready sim.
 await prepare('assets')
 await Promise.all([texturesReady(), personal.ready])
-if (shouldOpen(launch, !controls.shake || matchMedia('(prefers-reduced-motion: reduce)').matches))
-  intro.begin()
+if (el('arrival').dataset.opening) intro.begin()
 await prepare('shaders')
 tick(last + 1000 / 120, true)
 scene.updateMatrixWorld()
@@ -1029,6 +1028,7 @@ await prepare('frame')
 draw()
 await firstFrame(backend)
 await new Promise(requestAnimationFrame)
+if (!el('arrival').dataset.opening) intro.end()
 last = performance.now()
 if (import.meta.env.DEV && new URLSearchParams(location.search).has('qa')) {
   Object.assign(window, {

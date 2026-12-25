@@ -1,10 +1,10 @@
 # Seattle Center asset inventory
 
-See the [vertical slice guide](../vertical-slice.md) for gameplay and the [performance report](../performance/README.md) for browser measurements. The [manifest](manifest.json) records 45 public source files totaling 39,412,688 bytes at the 2026-12-25 check. Transfer size varies with bundling, compression, caching, font support and optional features.
+See the [vertical slice guide](../vertical-slice.md) for gameplay and the [performance report](../performance/README.md) for browser measurements. The [manifest](manifest.json) records 46 public source files totaling 42,041,148 bytes at the 2026-12-25 check. Transfer size varies with bundling, compression, caching, font support and optional features.
 
 | Source group | Files | Contents |
 | --- | ---: | --- |
-| Title and loading screen | 1 | [Seattle Center and Elliott Bay](emerald-dusk.webp) captured in the game without a pilot |
+| Title and loading screen | 2 | [Seattle Center at dusk](emerald-dusk.webp) and the silent [Elliott Bay approach](../../assets/environment/elliott-bay.webm) captured in the game without a pilot |
 | Opening audio | 2 | Original spoken greeting and latch sound created with OpenAI Sound. The engine synthesizes flight and vehicle effects during play. |
 | Shop displays | 1 | Eight interiors rendered in Blender for the street-level atlas |
 | Environment and surface detail | 13 | Poly Haven sunset HDR, turf color, five road maps, three Red Brick 03 maps, siding, concrete and roof tiles |
@@ -12,9 +12,11 @@ See the [vertical slice guide](../vertical-slice.md) for gameplay and the [perfo
 | Geographic layers | 13 | Streets, paths, buildings, wall records, masonry matches, roof estimates and colors, terrain and water |
 | Fonts and optional map reader | 9 | Space Grotesk 500 and 700 and Barlow Condensed 600 and 800 in WOFF and WOFF2, plus the SQLite WebAssembly module |
 
-## Personal audio
+## Opening media
 
-The optional greeting uses the same loopback and same-origin checks as the pilot. Keep personal clips, raw scene recordings, and any gameplay captures that use them outside Git and release assets. The production build contains the two public MP3 files listed in the manifest.
+The public flight is a 12-second, 30 fps VP9 recording rendered through WebGPU at Ultra quality. It follows a ferry toward the waterfront and ends above Elliott Bay. The browser requests the recording on Play when the opening is enabled. The live camera takes over as soon as rendering is ready.
+
+The optional personal flight, intro audio and greeting use the same loopback and same-origin checks as the pilot. Keep personal clips, raw scene recordings and any gameplay captures that use them outside Git and release assets. The production build contains the silent public flight and the two public MP3 files listed in the manifest.
 
 ## Private DeltaPilot character
 

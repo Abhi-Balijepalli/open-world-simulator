@@ -5,6 +5,11 @@ import voiceUrl from '../assets/audio/welcome.mp3'
 
 const slider = document.querySelector<HTMLInputElement>('#volume')!
 const volumeKey = 'emerald.volume'
+const manual = new URLSearchParams(location.search).has('manual')
+export function localMedia(name: 'greeting' | 'flight' | 'intro') {
+  if (import.meta.env.DEV && !manual)
+    return document.querySelector<HTMLMetaElement>(`meta[name="local-${name}"]`)?.content
+}
 try {
   slider.value = localStorage.getItem(volumeKey) ?? slider.value
 } catch {}
@@ -33,10 +38,7 @@ async function decode(context: AudioContext, url: string) {
 }
 
 function loadIntro(context: AudioContext) {
-  const linked =
-    import.meta.env.DEV && !new URLSearchParams(location.search).has('manual')
-      ? document.querySelector<HTMLMetaElement>('meta[name=local-greeting]')?.content
-      : undefined
+  const linked = localMedia('greeting')
   const latch = decode(context, latchUrl)
   const speech = async () => {
     const clip = linked && (await decode(context, linked))
@@ -72,7 +74,7 @@ export function unlockSound() {
     }
     const { context } = bus
     if (context.state !== 'running') void context.resume().catch(() => {})
-    samples ??= loadIntro(context)
+    if (!localMedia('intro')) samples ??= loadIntro(context)
   } catch {
     // A disabled audio device must never strand the player on the title screen.
   }
@@ -90,13 +92,86 @@ export function audioBus() {
   return bus
 }
 
+// A personal scene clip has its own dialogue. Start on the Play gesture
+// and keep that one source through the change from film to live rendering.
+const dialogue = document.getElementById('openingDialogue')!
+let recording: Promise<AudioBuffer | undefined> | undefined
+let scene: { late(): boolean; fade(): void; stop(): void } | undefined
+
+export function startOpeningClip() {
+  const url = localMedia('intro')
+  if (!bus || !url || scene) return
+  const { context, master, environment } = bus
+  const source = context.createBufferSource()
+  const gain = context.createGain()
+  const requested = context.currentTime
+  const run = {
+    late() {
+      return !source.buffer && context.currentTime - requested > 1.3
+    },
+    fade() {
+      gain.gain.setTargetAtTime(0, context.currentTime, 0.15)
+    },
+    stop() {
+      const now = context.currentTime
+      dialogue.hidden = true
+      if (!source.buffer) return
+      environment.gain.cancelScheduledValues(now)
+      environment.gain.setTargetAtTime(1, now, 0.12)
+      gain.gain.setTargetAtTime(0, now, 0.012)
+      source.stop(now + 0.08)
+    },
+  }
+  scene = run
+  pauseSound(false)
+  recording ??= decode(context, url)
+  void recording.then((audio) => {
+    if (scene !== run) return
+    if (!audio || run.late()) {
+      scene = undefined
+      if (!audio) recording = undefined
+      return
+    }
+    source.buffer = audio
+    source.connect(gain).connect(master)
+    const now = context.currentTime
+    environment.gain.setTargetAtTime(0.24, now, 0.06)
+    environment.gain.setTargetAtTime(0.64, now + 4.85, 0.5)
+    environment.gain.setTargetAtTime(1, now + Math.max(5, audio.duration - 2), 0.7)
+    source.onended = () => {
+      source.disconnect()
+      gain.disconnect()
+      if (scene === run) dialogue.hidden = true
+    }
+    dialogue.hidden = false
+    source.start()
+  })
+}
+
+// Decide once when the live flight starts. If the file never arrived while
+// loading, cancel it before cueing the fallback. A completed clip still counts.
+export function useOpeningClip() {
+  if (scene?.late()) stopOpeningClip()
+  return !!scene
+}
+
+export function fadeOpeningClip() {
+  scene?.fade()
+}
+
+export function stopOpeningClip() {
+  scene?.stop()
+  scene = undefined
+}
+
 // Don't put a network dependency in the loading path. The clip can finish
 // decoding during the first frames. Never play a late response over gameplay.
 export function playGreeting(showLine: (local: boolean) => void) {
   const current = bus
   let cancelled = false
-  if (!current || !samples) return () => {}
+  if (!current) return () => {}
   const { context, environment, master } = current
+  samples ??= loadIntro(context)
   const started = context.currentTime
   const channel = context.createGain()
   channel.connect(master)

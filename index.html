@@ -10,6 +10,7 @@
   </head>
   <body>
     <section id="arrival" aria-labelledby="gameTitle">
+      <video id="bayApproach" muted playsinline preload="none" aria-hidden="true" hidden></video>
       <div class="intro">
         <div class="flightLabel">
           <svg viewBox="0 0 52 49" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true">
@@ -51,9 +52,14 @@
           Seattle Center
         </div>
       </div>
+      <button id="skipApproach" type="button" aria-keyshortcuts="Escape" hidden>Skip intro <kbd>Esc</kbd></button>
       <noscript>Enable JavaScript to play Iron Man Open World Simulator.</noscript>
     </section>
     <canvas id="world" aria-label="Iron Man Open World Simulator in Seattle"></canvas>
+    <div id="openingDialogue" hidden>
+      <span>Wake up. Daddy’s home.</span>
+      <span>Welcome home, sir.</span>
+    </div>
     <section id="cinema" aria-label="Opening flight" hidden>
       <div id="preflight">
         <small>Seattle Center</small>

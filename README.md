@@ -23,7 +23,9 @@ npm run dev
 
 Open the URL printed by Vite. Click **Play** or press **Enter**. Seattle starts loading when you launch. Seven steps cover engine startup, graphics, city geometry, street life, textures and the optional pilot, shader compilation and the first frame. If the browser cannot start WebGPU, the game tries WebGL 2.
 
-The opening flight starts over Seattle Center. With a linked pilot, the camera follows the suit from a hovering close-up into the chase view. Without one, it pulls back from the Space Needle. **Esc** or **Space** skips the sequence. **P → Replay opening flight** returns to Seattle Center and plays it again, preserving building damage.
+A flight over Elliott Bay plays while the game builds Seattle. The browser decodes a silent in-game recording alongside the loading steps. As soon as the first frame is ready, the live camera crosses the waterfront toward the Space Needle. With a linked pilot, it circles the suit for a sunset hover and settles into chase view. Without a pilot, it follows the skyline. If video playback is unavailable, the loading screen still shows progress.
+
+Press **Esc** to skip the opening at any point. **Space** also skips the live shot. **P → Replay opening flight** repeats the live approach and opening audio, preserving building damage.
 
 **P → Settings → Sound volume** changes the mix. Set it to zero to mute. The browser remembers the setting. The suit, wind and water respond to flight, and the closest three moving vehicles within 65 m pan past the camera. Pausing the game or hiding the tab silences the mix.
 
@@ -77,7 +79,11 @@ For a static browser build, run `npm run build` followed by `npm run preview`. S
 
 The visible pilot and helmet hands require a private, compatible GLB. On loopback Vite, a link at `.tools/local-suits/DeltaPilot.glb` loads automatically. [Setup and re-export instructions](docs/vertical-slice.md#use-the-latest-artist-export) cover file selection, reload and animation previews. Without a linked file use **P → Settings → Local character file** to select one. The model stays local.
 
-An optional personal recording of “Welcome home, sir” goes at `.tools/local-suits/welcome-home.mp3`. Keep the line about one second long to match the caption. Reload the page and select **Play**. The loopback server reads this file locally. The static build uses the bundled original greeting. Use `?manual` in development to test without either private file.
+Optional personal media goes in `.tools/local-suits/` beside the pilot. Reload the local Vite page after changing a file. Use `?manual` to test the public experience. The static build uses the bundled skyline film and original greeting.
+
+- `flight.webm` replaces the loading flight. Use a silent VP9 capture and end on a shot that can hold if loading runs long.
+- `intro.mp3` starts on **Play** and carries into the live flight. The current edit runs 13.25 seconds, with dialogue captions at 2.11 and 3.67 seconds. The flight audio rises after the second line.
+- `welcome-home.mp3` provides the short “Welcome home, sir” greeting when the full intro is absent. Keep the line about one second long to match the caption.
 
 In Settings, benchmark each preset on your computer. Ultra adds cloud and water detail plus supersampling. It is an experimental rendering preset. Photorealism remains a goal. The benchmark measures the paused scene, so assess performance during flight and destruction too.
 
@@ -100,7 +106,7 @@ Optional end-to-end checks use Python Playwright and installed Chromium. In a se
 
 Run `python3 tests/startup.py http://127.0.0.1:5173/ --webgpu` to check the title, deferred downloads, loading order, input during compilation, a delayed sky texture and recovery after a graphics failure. Omit `--webgpu` to exercise WebGL 2. The same test runs against the production preview.
 
-Run `python3 tests/opening.py http://127.0.0.1:5173/ --webgpu` to check audio output, the handoff to flight, replay, skipping, mute persistence and reduced motion. Add `--linked` to check the personal greeting on the development server.
+Run `python3 tests/opening.py http://127.0.0.1:5173/ --webgpu` to check the loading film, audio output, live flight, replay, skipping during a delayed load, mute persistence and reduced motion. Add `--linked` to check the personal intro or greeting on the development server.
 
 Run `python3 tests/core_beam.py http://127.0.0.1:5173/ --webgpu` for the [tower approach](docs/vertical-slice.md#tower-approach) in an isolated profile. Omit `--webgpu` for WebGL 2. Add `--manual` to test without the optional local character.
 

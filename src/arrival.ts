@@ -1,11 +1,20 @@
 import { prepare } from './startup'
-import { unlockSound } from './audioSession'
+import {
+  localMedia,
+  pauseSound,
+  startOpeningClip,
+  stopOpeningClip,
+  unlockSound,
+} from './audioSession'
+import { shouldOpen } from './openingPolicy'
 
 const cover = document.getElementById('arrival')!
 const play = document.querySelector<HTMLButtonElement>('#play')!
 const gpu = document.querySelector<HTMLButtonElement>('#useGPU')!
 const gl = document.querySelector<HTMLButtonElement>('#useGL')!
 const retry = document.querySelector<HTMLAnchorElement>('#retryLaunch')!
+const approach = document.querySelector<HTMLVideoElement>('#bayApproach')!
+const skip = document.querySelector<HTMLButtonElement>('#skipApproach')!
 const url = new URL(location.href)
 const query = url.searchParams
 const auto =
@@ -14,6 +23,47 @@ const auto =
   query.has('section') ||
   (import.meta.env.DEV && query.has('qa'))
 let starting = false
+
+function showApproach() {
+  let motion = true
+  try {
+    motion = JSON.parse(localStorage.getItem('emerald.settings') ?? 'null')?.[5] !== false
+  } catch {}
+  if (!shouldOpen(query, !motion || matchMedia('(prefers-reduced-motion: reduce)').matches)) return
+  cover.dataset.opening = 'true'
+  startOpeningClip()
+  skip.hidden = false
+  // Decode in the browser's media pipeline so the shot keeps moving during
+  // synchronous geometry creation. A slow or unsupported video never gates Play.
+  if (!approach.canPlayType('video/webm; codecs="vp9"')) return
+  approach.src =
+    localMedia('flight') || new URL('../assets/environment/elliott-bay.webm', import.meta.url).href
+  approach.muted = true
+  approach.hidden = false
+  void approach
+    .play()
+    .then(() => {
+      if (!skip.hidden) cover.classList.add('inbound')
+    })
+    .catch(() => {
+      approach.hidden = true
+    })
+}
+
+function stopApproach() {
+  skip.hidden = true
+  cover.classList.remove('inbound')
+  approach.hidden = true
+  approach.pause()
+  approach.removeAttribute('src')
+  approach.load()
+}
+
+skip.onclick = () => {
+  delete cover.dataset.opening
+  stopOpeningClip()
+  stopApproach()
+}
 
 function select(native: boolean) {
   gpu.setAttribute('aria-pressed', String(native))
@@ -27,6 +77,9 @@ gl.onclick = () => select(false)
 
 function failed() {
   if (!retry.hidden) return
+  stopOpeningClip()
+  pauseSound(true)
+  stopApproach()
   cover.classList.add('error')
   cover.querySelector<HTMLElement>('.stepTrack')!.hidden = true
   document.getElementById('stepCount')!.hidden = true
@@ -44,6 +97,7 @@ function failed() {
 
 function keys(event: KeyboardEvent) {
   if (starting) {
+    if (event.key === 'Escape' && !skip.hidden) skip.click()
     event.stopImmediatePropagation()
   } else if (
     event.key === 'Enter' &&
@@ -73,6 +127,7 @@ async function start() {
   document.getElementById('apiChoice')!.hidden = true
   document.getElementById('activeApi')!.hidden = false
   document.getElementById('launchProgress')!.hidden = false
+  showApproach()
   try {
     await prepare('engine', native ? 'WebGPU' : 'WebGL 2')
     await import('./main')
@@ -80,7 +135,10 @@ async function start() {
     document.getElementById('hud')!.inert = false
     window.removeEventListener('keydown', keys, true)
     cover.classList.add('ready')
-    window.setTimeout(() => cover.remove(), 300)
+    window.setTimeout(() => {
+      cover.remove()
+      stopApproach()
+    }, 300)
   } catch (error) {
     console.error(error)
     failed()

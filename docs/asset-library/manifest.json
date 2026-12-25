@@ -628,6 +628,23 @@
       ]
     },
     {
+      "file": "assets/environment/elliott-bay.webm",
+      "name": "Inbound over Elliott Bay",
+      "category": "Title and loading screen",
+      "source": "Emerald City gameplay capture without a pilot or audio",
+      "creator": "Emerald City contributors",
+      "license": "Original game rendering. Retain underlying map and material credits.",
+      "originalUrl": "https://github.com/Abhi-Balijepalli/open-world",
+      "requiredAttribution": "© OpenStreetMap contributors, City of Seattle, USGS and USDA NAIP. See data/SOURCES.md and the asset inventory.",
+      "collision": "None",
+      "lod": "1280 × 800 VP9, 30 fps, 12 seconds",
+      "status": "Bundled",
+      "fileSizeBytes": 2628460,
+      "sha256": "5a1587c0867bd2194bd3fa13530c302d9630d8c90e2d115dc79050cd6f70d840",
+      "polygonCount": null,
+      "textureResolution": null
+    },
+    {
       "file": "assets/architecture/red_brick_03_diff_1k.jpg",
       "name": "Red Brick 03 albedo",
       "category": "Material",

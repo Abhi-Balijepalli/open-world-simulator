@@ -1,5 +1,11 @@
 import type { PerspectiveCamera } from 'three'
-import { playGreeting } from './audioSession'
+import {
+  fadeOpeningClip,
+  localMedia,
+  playGreeting,
+  stopOpeningClip,
+  useOpeningClip,
+} from './audioSession'
 import { approach, duration, openingCamera } from './openingFlight'
 import { spawn, type Player } from './world'
 
@@ -12,15 +18,14 @@ export function cinema(camera: PerspectiveCamera, player: Player) {
   let active = false
   let elapsed = 0
   let linked = false
+  let sceneDialogue = false
   let cancel: undefined | (() => void)
 
   function begin() {
     active = true
     elapsed = 0
     cancel = undefined
-    linked =
-      !!document.querySelector('meta[name=local-greeting]') &&
-      !new URLSearchParams(location.search).has('manual')
+    linked = !!localMedia('greeting')
     hud.classList.add('opening')
     root.hidden = false
     text.textContent = ''
@@ -31,6 +36,7 @@ export function cinema(camera: PerspectiveCamera, player: Player) {
     if (!active) return
     active = false
     cancel?.()
+    stopOpeningClip()
     root.hidden = true
     hud.classList.remove('opening')
     camera.fov = 57
@@ -39,17 +45,22 @@ export function cinema(camera: PerspectiveCamera, player: Player) {
   }
   function advance(dt: number) {
     if (!active) return
-    if (!cancel)
+    if (!elapsed) sceneDialogue = useOpeningClip()
+    if (!sceneDialogue && !cancel)
       cancel = playGreeting((local) => {
         linked = local
       })
+    // A replay starts directly in the live city, so the backing clip may
+    // outlast this shot. Let the jets take over during the last camera move.
+    const fade = duration - 0.75
+    if (elapsed < fade && elapsed + dt >= fade) fadeOpeningClip()
     elapsed += dt
     if (elapsed >= duration) return end()
     approach(player, elapsed)
     const line = linked ? 'Welcome home, sir.' : 'Welcome, sir. Your suit is in good condition.'
-    const caption = elapsed > 0.87 && elapsed < (linked ? 2.42 : 4.58) ? line : ''
+    const caption = !sceneDialogue && elapsed > 0.87 && elapsed < (linked ? 2.42 : 4.58) ? line : ''
     if (text.textContent !== caption) text.textContent = caption
-    status.hidden = elapsed < 2.48 || elapsed > 6.8
+    status.hidden = elapsed < 4.95 || elapsed > 8.75
   }
   document.getElementById('skipIntro')!.onclick = end
   return {
