@@ -27,7 +27,9 @@ For a [street-level flight](docs/asset-library/architecture.md), try `?renderer=
 
 For a northbound flight, open **M → Start from → Interbay to Ballard → Go there** or append `?renderer=webgpu&start=interbay-to-ballard` to the local URL. Hold **W** to cross Salmon Bay, add **Shift** for boost and press **B** to brake. **M** also offers the bridge, locks and a ground-level lawn at Seattle Center. The dashed perimeter marks the fog bank. When the turn cue appears, reverse with **S** or turn the camera and fly back. [Route and coverage](docs/north-geography.md).
 
-Press **K** for live frame times, ground clearance, shoe and wheel contact, and particle rebounds. Add `?renderer=webgpu&inspect` to start the [street inspection](docs/realism.md) on Broad Street. Press **Y** to return to the cockpit or chase camera.
+Use **M → Street name → Fly here** to arrive above the nearest open section of a named street. **Track street** keeps your position. The [street survey](docs/realism.md#survey-the-city) can also open individual sections by number.
+
+Press **K** for live frame times, ground clearance, shoe and wheel contact, particle rebounds and nearby street activity. Add `?renderer=webgpu&inspect` to start the [street inspection](docs/realism.md) on Broad Street. Press **Y** to return to the cockpit or chase camera.
 
 For a static browser build, run `npm run build` followed by `npm run preview`. Serve the contents of `dist/` at the web root over HTTPS or a loopback address. The static build keeps the pilot file local.
 
@@ -45,7 +47,7 @@ For a static browser build, run `npm run build` followed by `npm run preview`. S
 | I / N / Shift + N | Inspect the suit / next clip / previous clip |
 | U / Y / wheel | Hide HUD / scenic flight / scenic zoom |
 | T / K | Toggle marine mist / show live measurements |
-| M | Visit a viewpoint, search streets or track a landmark |
+| M | Visit a viewpoint, fly to a street or track a landmark |
 | H / P | Controls / pause menu |
 | R | Return to Seattle Center without repairing buildings |
 

@@ -1,0 +1,539 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Seattle street survey · Emerald City</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font:
+        15px/1.5 system-ui,
+        sans-serif;
+      background: #0b1419;
+      color: #e9f2ef;
+      --mint: #7bedc6;
+      --soft: #b0c6cb;
+      --line: #2b3d45;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      max-width: 1320px;
+      margin: auto;
+      padding: 28px clamp(14px, 4vw, 52px) 60px;
+    }
+    a {
+      color: var(--mint);
+      text-underline-offset: 3px;
+    }
+    header,
+    nav,
+    .bar,
+    .metrics,
+    .paging,
+    footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    header {
+      border-bottom: 1px solid var(--line);
+      padding-bottom: 20px;
+    }
+    header b,
+    .label {
+      color: var(--mint);
+      font-size: 0.8rem;
+      font-weight: 650;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+    }
+    h1,
+    h2 {
+      line-height: 1.12;
+      letter-spacing: -0.03em;
+      margin-bottom: 0.4em;
+    }
+    h1 {
+      font-size: clamp(36px, 5vw, 64px);
+      margin-top: 0.65em;
+    }
+    h2 {
+      font-size: 1.5rem;
+      margin-top: 1.6em;
+    }
+    p,
+    figcaption,
+    footer,
+    small,
+    #page {
+      color: var(--soft);
+    }
+    p {
+      max-width: 85ch;
+    }
+    .metrics {
+      justify-content: start;
+      gap: 18px 6%;
+      padding: 15px 0 25px;
+    }
+    .metrics b {
+      display: block;
+      font-weight: 550;
+      font-size: clamp(22px, 2.4vw, 35px);
+      line-height: 1.18;
+      letter-spacing: -0.025em;
+    }
+    .metrics span {
+      color: var(--soft);
+      font-size: 13px;
+    }
+    .content {
+      display: grid;
+      grid-template-columns: minmax(270px, 37%) minmax(0, 1fr);
+      gap: 22px;
+      border-block: 1px solid var(--line);
+      padding: 22px 0;
+    }
+    .left {
+      border-radius: 12px;
+      background: #101f29;
+      overflow: hidden;
+      align-self: start;
+    }
+    canvas {
+      width: 100%;
+      display: block;
+      cursor: crosshair;
+      touch-action: manipulation;
+    }
+    .left p {
+      font-size: 0.85rem;
+      margin: 0;
+      padding: 8px 16px 14px;
+    }
+    input,
+    select,
+    button {
+      font: inherit;
+      color: inherit;
+      background: #14232b;
+      padding: 10px;
+      border: 1px solid #435862;
+      border-radius: 7px;
+      min-width: 0;
+    }
+    input {
+      flex: 1 1 180px;
+    }
+    button {
+      cursor: pointer;
+      padding: 6px 13px;
+    }
+    button:disabled {
+      opacity: 0.5;
+      cursor: auto;
+    }
+    .scroll {
+      overflow: auto;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      margin: 13px 0;
+      font-size: 14px;
+    }
+    th,
+    td {
+      text-align: right;
+      padding: 10px 6px;
+      border-bottom: 1px solid var(--line);
+    }
+    th {
+      color: var(--soft);
+      font-weight: 500;
+    }
+    th:first-child,
+    td:first-child {
+      text-align: left;
+    }
+    td:first-child {
+      font-weight: 600;
+    }
+    tr:hover td,
+    tr:focus-within td {
+      background: #192d36;
+    }
+    td small {
+      margin-left: 7px;
+      font-weight: 400;
+    }
+    .paging {
+      font-size: 0.85rem;
+    }
+    .gallery {
+      display: grid;
+      gap: 20px;
+      grid-template-columns: repeat(3, 1fr);
+    }
+    figure {
+      margin: 0;
+    }
+    img {
+      width: 100%;
+      display: block;
+      border-radius: 7px;
+      margin: 0 0 8px;
+    }
+    figcaption {
+      font-size: 0.9rem;
+    }
+    .issue {
+      color: #ffc378;
+    }
+    button:hover:not(:disabled) {
+      border-color: var(--mint);
+    }
+    footer {
+      border-top: 1px solid var(--line);
+      margin-top: 24px;
+      padding-top: 14px;
+      font-size: 0.84rem;
+    }
+    @media (max-width: 850px) {
+      .content {
+        grid-template-columns: 1fr;
+      }
+      .left {
+        display: grid;
+        justify-items: center;
+      }
+      canvas {
+        max-width: 318px;
+      }
+      .gallery {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+    @media (max-width: 540px) {
+      .gallery {
+        grid-template-columns: 1fr;
+      }
+      .metrics > div {
+        width: 46%;
+      }
+      nav {
+        font-size: 0.9rem;
+      }
+      th,
+      td {
+        font-size: 12px;
+        padding: 8px 4px;
+      }
+      td:first-child small {
+        display: block;
+        margin: 0;
+      }
+    }
+  </style>
+  <header>
+    <b>Emerald City &nbsp; / &nbsp; Seattle</b>
+    <nav>
+      <a href="../?renderer=webgpu&start=ballard-avenue">Play</a
+      ><a href="../realism/index.html">Frame tests</a
+      ><a href="report.json" download>Download survey</a>
+    </nav>
+  </header>
+  <main>
+    <h1>Street survey</h1>
+    <div class="label" id="summary"></div>
+    <p>
+      Choose a street on the map or search by name. Fly opens a clear approach over the selected
+      block. In the game, press K for live measurements within 70 meters.
+    </p>
+    <section class="metrics" id="metrics" aria-label="Survey totals"></section>
+    <div class="content">
+      <section class="left">
+        <canvas
+          id="map"
+          width="840"
+          height="1120"
+          aria-label="Seattle road centerlines, north up. Use the search field to find a street by name."
+        ></canvas>
+        <p>
+          Mint shows matching streets. Gray lines show the rest of the network. The brighter line
+          marks the selected section.
+        </p>
+      </section>
+      <section>
+        <div class="bar">
+          <input
+            type="search"
+            id="search"
+            placeholder="Street name or section number"
+            aria-label="Search street names or sections"
+          /><select id="mode" aria-label="Filter">
+            <option value="all">All sections</option>
+            <option value="visit">Clear approach</option>
+            <option value="campus">Seattle Center</option>
+            <option value="excluded">Excluded</option>
+            <option value="review">Needs review</option>
+          </select>
+        </div>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Street and section</th>
+                <th>Length</th>
+                <th>Checks</th>
+                <th>Visit</th>
+              </tr>
+            </thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+        <div class="paging">
+          <span id="page" aria-live="polite"></span>
+          <nav><button id="prev">Previous</button><button id="next">Next</button></nav>
+        </div>
+        <p>
+          <small
+            >Length includes the full source line. Checks sample land within the flight boundary.
+            Excluded records include tunnels, elevated links and historic rights of way. Some
+            sections are beyond the fog boundary or have too little room for a safe arrival.</small
+          >
+        </p>
+      </section>
+    </div>
+    <h2>At street level</h2>
+    <p id="visits"></p>
+    <section class="gallery" id="gallery"></section>
+    <h2>What the survey checked</h2>
+    <p id="details"></p>
+    <p>
+      Buildings are checked for valid geometry and uphill terrain piercing a roof at its corners.
+      Roads are sampled along their centerlines at intervals of 1.5 meters or less. Covered streets
+      also get collision checks for the pilot and camera. Interiors, lights, pedestrians and
+      clearances are simulated. This survey cannot confirm the appearance of every address or the
+      accuracy of every lane edge.
+    </p>
+    <details id="flags">
+      <summary>Findings to review</summary>
+      <pre style="white-space: pre-wrap" id="problems"></pre>
+    </details>
+  </main>
+  <footer>
+    <span id="engine"></span
+    ><a href="../licensing/data/SOURCES.md"
+      >City of Seattle and OpenStreetMap contributors · Map credits</a
+    >
+  </footer>
+  <script type="application/json" id="result">
+    __CITY_AUDIT__
+  </script>
+  <script>
+    const el = (id) => document.getElementById(id),
+      data = JSON.parse(el('result').textContent),
+      { totals, records, underpasses, walks } = data
+    const fmt = (n) => n.toLocaleString('en-US'),
+      flags = [...data.problems, ...data.faults, ...data.errors]
+    el('flags').hidden = !flags.length
+    el('problems').textContent = JSON.stringify(flags, null, 2)
+    el('summary').textContent =
+      (flags.length ? fmt(flags.length) + ' findings to review' : 'All automated checks passed') +
+      '   ·   ' +
+      new Date(data.timestamp).toLocaleString('en-US', {
+        timeZone: 'America/Los_Angeles',
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+        hour: 'numeric',
+        minute: '2-digit',
+        timeZoneName: 'short',
+      })
+    if (flags.length) el('summary').classList.add('issue')
+    el('engine').textContent = data.api + '   ·   Chromium ' + data.browser
+    el('details').textContent =
+      fmt(totals.vertices) +
+      ' outline vertices, ' +
+      fmt(totals.panes) +
+      ' entrance and display panels, ' +
+      fmt(data.fixtureCounts.lamps) +
+      ' added streetlamps, ' +
+      fmt(data.fixtureCounts.crossings) +
+      ' signed intersections, ' +
+      fmt(underpasses.transits) +
+      ' covered runs and ' +
+      fmt(underpasses.ceilings) +
+      ' ceiling checks. The smallest recorded clearance above the standing pilot was ' +
+      underpasses.minClearance.toFixed(2) +
+      ' m.'
+    el('visits').textContent =
+      fmt(walks.population) +
+      ' walking schedules cover ' +
+      fmt(Math.round(walks.sidewalkKm)) +
+      ' km of sidewalks along ' +
+      fmt(walks.streetNames) +
+      ' streets. The game draws nearby residents as you travel. Select a view for its full-size frame.'
+    for (const [n, label] of [
+      [totals.buildings, 'Building outlines'],
+      [totals.streets, 'Street records'],
+      [totals.centers, 'Road samples'],
+      [totals.destinations, 'Clear approaches'],
+    ]) {
+      const item = document.createElement('div'),
+        b = document.createElement('b'),
+        span = document.createElement('span')
+      b.textContent = fmt(n)
+      span.textContent = label
+      item.append(b, span)
+      el('metrics').append(item)
+    }
+    for (const v of data.views) {
+      const f = document.createElement('figure'),
+        a = document.createElement('a'),
+        img = document.createElement('img'),
+        cap = document.createElement('figcaption')
+      a.href = img.src = v.image
+      img.alt = v.label
+      img.loading = 'lazy'
+      a.append(img)
+      cap.textContent = v.label + '  ·  ' + v.people + ' walking nearby'
+      f.append(a, cap)
+      el('gallery').append(f)
+    }
+    const canvas = el('map'),
+      ctx = canvas.getContext('2d', { willReadFrequently: true }),
+      count = 11
+    let offset = 0,
+      matches = [],
+      focus
+    const xy = ([x, z]) => [(x + 4940) * 0.11, (z + 6920) * 0.11]
+    function draw() {
+      ctx.clearRect(0, 0, 840, 1120)
+      const trace = (list, color, width) => {
+        ctx.beginPath()
+        for (const r of list) {
+          r.path.forEach((p, i) => {
+            const [x, y] = xy(p)
+            if (i) ctx.lineTo(x, y)
+            else ctx.moveTo(x, y)
+          })
+        }
+        ctx.lineWidth = width
+        ctx.strokeStyle = color
+        ctx.stroke()
+      }
+      trace(records, '#345062', 1.8)
+      trace(
+        matches,
+        matches.length === records.length ? '#78b3ae' : '#79fdd0',
+        matches.length < 500 ? 4 : 1.5,
+      )
+      if (focus) {
+        trace([focus], '#ffe89a', 7)
+        const [x, y] = xy(focus.path[0])
+        ctx.beginPath()
+        ctx.arc(x, y, 9, 0, Math.PI * 2)
+        ctx.fillStyle = '#ffe89a'
+        ctx.fill()
+      }
+    }
+    function show() {
+      const end = Math.min(matches.length, offset + count)
+      el('page').textContent = matches.length
+        ? fmt(offset + 1) + '–' + fmt(end) + ' of ' + fmt(matches.length)
+        : 'No sections match'
+      el('prev').disabled = !offset
+      el('next').disabled = end === matches.length
+      el('rows').replaceChildren()
+      for (const r of matches.slice(offset, end)) {
+        const tr = el('rows').insertRow(),
+          street = tr.insertCell(),
+          id = document.createElement('small')
+        street.textContent = r.name
+        id.textContent = '#' + r.id
+        street.append(id)
+        tr.insertCell().textContent = fmt(Math.round(r.length)) + ' m'
+        tr.insertCell().textContent = fmt(r.checks)
+        const cell = tr.insertCell()
+        if (r.review.length) tr.className = 'issue'
+        if (r.visit) {
+          const a = document.createElement('a')
+          a.href = '../?renderer=webgpu&section=' + r.id
+          a.textContent = 'Fly ↗'
+          a.setAttribute('aria-label', 'Fly to ' + r.name + ', section ' + r.id)
+          cell.append(a)
+        } else cell.textContent = '—'
+        tr.onpointerenter = tr.onfocusin = () => {
+          if (focus !== r) {
+            focus = r
+            draw()
+          }
+        }
+      }
+      focus = matches[offset]
+      draw()
+    }
+    function filter() {
+      const q = el('search').value.trim().toUpperCase().replace(/^#/, '')
+      const mode = el('mode').value
+      matches = records.filter(
+        (r) =>
+          (String(r.id) === q || (!/^\d+$/.test(q) && r.name.includes(q))) &&
+          (mode === 'all' ||
+            (mode === 'visit' && r.visit) ||
+            (mode === 'review' && r.review.length) ||
+            r.mode === mode),
+      )
+      offset = 0
+      show()
+    }
+    canvas.onclick = (e) => {
+      const box = canvas.getBoundingClientRect(),
+        x = ((e.clientX - box.left) * 840) / box.width,
+        y = ((e.clientY - box.top) * 1120) / box.height
+      let d = 18,
+        selected
+      for (const r of records)
+        for (let i = 1; i < r.path.length; i++) {
+          const [a, b] = xy(r.path[i - 1]),
+            [u, v] = xy(r.path[i]),
+            dx = u - a,
+            dy = v - b,
+            t = Math.max(0, Math.min(1, ((x - a) * dx + (y - b) * dy) / (dx * dx + dy * dy || 1)))
+          const gap = Math.hypot(a + dx * t - x, b + dy * t - y)
+          if (gap < d) {
+            d = gap
+            selected = r
+          }
+        }
+      if (selected) {
+        el('search').value = selected.name
+        el('mode').value = 'all'
+        filter()
+        offset = Math.floor(matches.indexOf(selected) / count) * count
+        show()
+        focus = selected
+        draw()
+      }
+    }
+    el('prev').onclick = () => {
+      offset -= count
+      show()
+    }
+    el('next').onclick = () => {
+      offset += count
+      show()
+    }
+    el('search').oninput = el('mode').onchange = filter
+    records.sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }) || a.id - b.id)
+    filter()
+  </script>
+</html>

@@ -21,11 +21,31 @@ The renderer badge reports the active backend. The particles row reports its own
 
 The static build accepts a compatible local GLB through Settings. The [private pilot](vertical-slice.md) stays outside the build. See [geography and licensing](geographic-controls.md) before distributing the data.
 
+## Survey the city
+
+Press **M**, enter a Seattle street name and select **Fly here** for an approach above traffic. The destination follows the nearest available section, with enough room for the pilot and chase camera. **Track street** can still point to a mapped street without moving the pilot. Try `?renderer=webgpu&section=3061` on Ballard Avenue or `?renderer=webgpu&section=535` beneath the buildings over Convention Place.
+
+With Vite running on port 5173 and Python Playwright installed, run the full survey in a fresh browser context.
+
+```sh
+python3 tests/city_audit.py --url http://127.0.0.1:5173/ --renderer webgpu
+python3 tests/city_audit.py --url http://127.0.0.1:5173/ --renderer webgl --output test-results/city-audit-gl
+```
+
+Open `test-results/city-audit/index.html` to inspect the map, filter by street or section number, and see six captures. To use the flight links, serve the folder at `/city-audit/` alongside a build at `/`. The companion `report.json` includes a row for each municipal record, flagged coordinates and the active rendering API. The test fails if it finds a bad footprint, a sampled roof or road conflict, a blocked passage or a browser error.
+
+The December 24 build checked 41,272 active buildings, 6,298 street records and 396,144 land samples on road centerlines within the flight area. The samples are spaced at most 1.5 m apart on each source segment. Of the street records, 206 use the campus road mesh, 5,924 use terrain profiles, and 168 are excluded from these two ground layers. For example, tunnels, historic campus rights of way and over-water links require separate treatment. A clear arrival was available on 5,561 sections. The scan checked 272 pilot and camera traversals and 295 vertical probes under 21 overhead building parts. It found no obstruction at those probes.
+
+The new sidewalks support 18,021 scheduled walkers on 4,319 sections along 576 named streets, in addition to existing crews. The renderer animates nearby residents within the selected quality budget. These walkers turn around on their own block. The new fixtures include 12,476 modeled streetlamps and 2,782 pairs of crossing signs. Lamps share physical positions with shading on the ground and the pilot. The fixture positions, room lighting, curtains, vehicle movements and pedestrian schedules are inferred. The scan tests geometry, clearance and rendering behavior. It cannot verify the appearance of every address or all possible sidewalk and lane-edge conflicts.
+
+For the optional local pilot, run `python3 tests/pilot_flight.py http://127.0.0.1:5173/ --webgpu` and repeat without `--webgpu`. The script tests brake recovery from freefall, exhaust attachment, both camera views, water entry, landings, weapons and the altitude limit without storing the pilot or its image.
+
 ## Read the measurements
 
 - **Frames** reports mean FPS and the 95th percentile of the last 119 frame intervals. The panel skips pauses over half a second. At 60 FPS a frame takes 16.7 ms.
 - **Surface** uses the upper pavement triangle where present, then the same road and sidewalk profiles as the terrain shader. Clearance is relative to the ground below the pilot. A rooftop or elevated deck can therefore show a large clearance.
 - **Planted feet** and **Rolling tires** show how many supports were checked within 70 m and the largest absolute vertical gap at the sample time. The panel flags shoes from 40 mm and tires from 25 mm. These are project review thresholds. Lifted feet and parked cars are excluded.
+- **People walking**, **Buildings / damaged sites**, **Home doors / shop panes** and **Streetlights** count nearby simulated features within 70 m of the camera. Building distance uses the footprint edge and height. These counts can include objects behind you or behind a wall. A damaged site can be standing or collapsed. Home doors and display panes count undamaged, detailed frontages.
 - **Particles** shows live, nearby dust, grit and leaves. The next row totals rebounds recorded on those currently visible particles. It can go down when they settle or leave the camera range. Footfalls, tires, touchdowns and low jets supply motion. The 1,536 slots use substeps of at most 1/90 second with drag, wind, gravity and damped impacts. A local tangent plane approximates the nearby slope for the short particle lifetime. Building debris runs in a separate simulation.
 
 ## Repeat the checks
@@ -44,13 +64,13 @@ Open the generated `index.html` next to `report.json` and the captures. The repo
 
 ## Local verification on 24 December 2026
 
-Chromium 145.0.7632.6 ran on an Apple M5 Pro with hardware acceleration. At 1440 × 900, the Realistic WebGPU run passed 25 checks without console warnings. Thirteen 1.1-second samples recorded p95 frame intervals from 9.9 to 16.9 ms. This measures browser frame delivery. It excludes the private pilot, screenshots, upload time and initial shader compilation.
+Chromium 145.0.7632.6 ran on an Apple M5 Pro with hardware acceleration. At 1440 × 900, the Realistic WebGPU run passed 25 checks without console warnings. Thirteen 1.1-second samples recorded p95 frame intervals from 10.0 to 15.3 ms. This measures browser frame delivery. It excludes the private pilot, screenshots, upload time and initial shader compilation.
 
-- The [new street views](asset-library/architecture.md) measured 120.0 FPS on Ballard Avenue, 119.8 FPS at NW Market Street and 79.1 FPS on Fifth Avenue. The Ballard shop lost its light after a strike and recovered it on repair.
+- The [new street views](asset-library/architecture.md) measured 120.0 FPS on Ballard Avenue, 119.8 FPS at NW Market Street and 80.7 FPS on Fifth Avenue. The Ballard shop lost its light after a strike and recovered it on repair.
 - Planted shoes measured 2.3 mm at p95 over 40 samples. Tires measured 3.9 mm over 640 samples. The independent GPU and CPU solvers agreed on 26 snapshots of a 35-particle ring buffer with four rebounds apiece, zero drops and maximum absolute component error 0.0000062.
 - On the Seattle Center lawn, 10,315 sampled grass clumps were rooted within 5 cm below the terrain. The traffic check found 52 rolling wheel observations near Interbay and 44 by Ballard Bridge within 160 m of the camera. This verifies motion and rotation. The check for wheel-to-pavement gaps uses Broad Street.
 - The [northbound flight](north-geography.md) maintained 139 m elevation with **W** and **Shift** held. The district label changed from Interbay through Salmon Bay to Ballard in 6.30 seconds, averaging about 120 animation frames per second. Fog and return controls worked at both the north and south edges in WebGPU and WebGL 2.
-- A separate run with the private pilot at 1440 × 900 sampled 82 FPS in chase view and 79 FPS in helmet view near Seattle Center. The Interbay flight sampled 120 FPS in chase above Salmon Bay and in the helmet over Ballard. These short spot checks use the live panel. View direction and scene complexity changed between samples.
+- A separate run with the private pilot at 1440 × 900 sampled 83 FPS in chase view and 81 FPS in helmet view near Seattle Center. The Interbay flight sampled 120 FPS in chase above Salmon Bay and 117 FPS in the helmet over Ballard. These short spot checks use the live panel. View direction and scene complexity changed between samples.
 
 The earlier Seattle Center resolution test used a 1440 × 900 viewport at 2× device scale. It sampled 90 frame intervals per view after settling. These measurements exclude the pilot, image capture and initial shader compilation.
 
