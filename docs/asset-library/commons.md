@@ -1,0 +1,7 @@
+# Ballard Commons Park
+
+[Seattle Parks and Recreation](https://www.seattle.gov/parks/parks/ballard-commons-park) describes the lawns, accessible paths, seating, skate bowl and water feature. The game uses a dry plaza and a shaded paving outline for the bowl. The benches, planting beds, paving joints and spray-pad inlays are original approximations. The bowl has no recess in the collision surface. The park has no operating fountain or public art replica.
+
+The paths and apron follow the north-up [USGS NAIP reference](https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPImagery/ImageServer/exportImage?bbox=-122.38775,47.67000,-122.38455,47.67110&bboxSR=4326&size=962,489&imageSR=4326&format=jpg&compressionQuality=92&adjustAspectRatio=false&f=image) retrieved on 2026-12-24. This WGS84 view is 962 × 489 pixels. Its SHA-256 is `c551466aff2869770eca17ae77cffb81cabb0b3a50e4aa6e3f8a4197f1734863`. Pixel coordinates in [ballardCommons.ts](../../src/ballardCommons.ts) start at the northwest image corner. The game ships procedural geometry and paint. It does not request the reference image.
+
+The path mesh uses the same 10 m grid and triangle diagonals as the northern terrain, with 24 mm of vertical separation. Its generated alpha mask excludes blades from painted paths and leaves the original grass shader visible through the lawn areas. The surrounding tree positions come from the northern canopy layer. Six slatted benches share a single collision mesh. Shrubs are instanced visual detail.

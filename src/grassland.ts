@@ -2,12 +2,14 @@ import * as T from 'three'
 import type { Building } from './buildings'
 import { grids } from './elevation'
 import { pavementKind } from './urbanSurface'
+import { commonsPaved, plantCommons } from './ballardCommons'
 import { terrainHeight } from './world'
 import { blades, lawnSampler, scatter } from './grassPatch'
 
 /** The same ten curved blades are instanced in irregular clumps around the eye.
  * Coarse and fine clumps overlap and taper at different distances. */
 export function grassland(scene: T.Scene, buildings: Building[]) {
+  plantCommons(scene)
   const maps = new Map<string, T.Texture>()
   for (const m of scene.children) {
     if (!(m instanceof T.Mesh)) continue
@@ -15,6 +17,7 @@ export function grassland(scene: T.Scene, buildings: Building[]) {
     if (region) maps.set(region, m.material.map)
   }
   const sample = lawnSampler(grids, maps)
+  const paving = (x: number, z: number) => (commonsPaved(x, z) ? 'concrete' : pavementKind(x, z))
   const { geometry, roots, variation } = blades()
   const time = { value: 0 }
   const material = new T.MeshLambertMaterial({ side: T.DoubleSide, vertexColors: true })
@@ -77,7 +80,7 @@ export function grassland(scene: T.Scene, buildings: Building[]) {
     }
     previous = quality
     last.copy(eye)
-    const count = scatter(eye, quality, cover, pavementKind, buildings, roots, variation)
+    const count = scatter(eye, quality, cover, paving, buildings, roots, variation)
     mesh.visible = count > 0
     geometry.instanceCount = count
     if (!count) return
