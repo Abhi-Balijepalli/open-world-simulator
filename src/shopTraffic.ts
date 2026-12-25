@@ -163,6 +163,7 @@ export function shopTraffic(wardrobe: number) {
   const parking = random(882)
   const outfit = random(4054)
   const parked: { frame: ReturnType<Road['frame']>; sign: number }[] = []
+  const occupied = new Set<Point>()
   const walkers = roads.flatMap((road) => {
     const room = road.length - road.begin.inset - road.end.inset
     if (
@@ -193,6 +194,7 @@ export function shopTraffic(wardrobe: number) {
         }
       }
       return sidewalks(road, side, trees).flatMap((lane) => {
+        occupied.add(road.pieces[0].a)
         const speed = 1.08 + rand() * 0.4
         const count = Math.max(2, Math.round(lane.span / 24))
         const first = Math.floor(outfit() * wardrobe)
@@ -212,6 +214,7 @@ export function shopTraffic(wardrobe: number) {
     routes,
     walkers,
     parked,
+    occupied,
     approach() {
       for (const slow of approach) slow()
     },

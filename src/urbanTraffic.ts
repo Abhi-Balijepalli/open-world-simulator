@@ -4,6 +4,8 @@ import { parkingRows, lotEast, stallWidth, type Road } from './urbanNetwork'
 import { cos30 } from './elevation'
 import { circuits, advance } from './urbanRoutes'
 import { shopTraffic } from './shopTraffic'
+import { neighborhoodWalks, walkerBudget } from './neighborhoodWalks'
+import type { Building } from './buildings'
 import { cameraSweep, type CarBody } from './trafficCamera'
 import { random } from './world'
 import { pavementHeight } from './urbanSurface'
@@ -43,11 +45,25 @@ function cloth(rings: number[][]) {
     12,
   )
 }
+// A shared cloth dye changes only jacket and sleeve vertices. The four
+// original materials, hair, accessories and skin stay intact.
+const coats = [
+  0xa26355, 0x314e70, 0x849a8c, 0x5c535c, 0xd8b160, 0x3b3939, 0x334638, 0x914e6e, 0x8c8778,
+  0x2c6972, 0xa5bac8, 0x827493, 0x803d3a, 0xca7847, 0xc2b49e, 0x4d5962,
+]
+const original = new T.Color(0xffffff)
+const dyes = wardrobe.map(({ coat }) => {
+  const base = new T.Color(coat)
+  return coats.map((color) => {
+    const c = new T.Color(color)
+    return c.setRGB(c.r / base.r, c.g / base.g, c.b / base.b)
+  })
+})
 function commuter(index: number) {
-  const body = new StreetKit(),
-    far = new StreetKit(),
-    arm = new StreetKit()
   const { skin, coat, trim } = wardrobe[index]
+  const body = new StreetKit(coat),
+    far = new StreetKit(coat),
+    arm = new StreetKit(coat)
   dress(body, index, false)
   dress(far, index, true)
   arm.add(
@@ -262,7 +278,22 @@ export function trafficContacts() {
   return { ...gaps }
 }
 
-export function cityTraffic(scene: T.Scene, roads: Road[], walks: Road[], emit?: StreetEmitter) {
+const empty = { eligibleLinks: 0, walkedLinks: 0, streetNames: 0, sidewalkKm: 0, population: 0 }
+let coverage = { ...empty, active: 0, near70: 0 }
+
+/** Mapped extension only for the static totals. Per-frame counts include
+ * the existing campus and shopping crews within the display camera's range. */
+export function pedestrianCoverage() {
+  return { ...coverage }
+}
+
+export function cityTraffic(
+  scene: T.Scene,
+  roads: Road[],
+  walks: Road[],
+  emit?: StreetEmitter,
+  buildings?: Building[],
+) {
   const routes = circuits(roads),
     rand = random(82323)
   const palette = [0xdedfdc, 0x202529, 0xcd6828, 0x853329, 0x264360, 0x4780a7]
@@ -393,14 +424,31 @@ export function cityTraffic(scene: T.Scene, roads: Road[], walks: Road[], emit?:
     bounds: undefined,
     offset: 0,
   }))
+  const neighborhoods = buildings
+    ? neighborhoodWalks(
+        buildings,
+        shops.occupied,
+        visitors.length,
+        coats.length,
+        scene.userData.curbFixtures,
+      )
+    : undefined
+  coverage = { ...(neighborhoods?.info ?? empty), active: 0, near70: 0 }
   const walkers = [...campus, ...shops.walkers]
+  const walkingCapacity = walkers.length + (neighborhoods ? Math.max(...walkerBudget) : 0)
   const capacity = routes.reduce((n, r) => n + r.cars.length, 0)
   wheels.mount(scene, 4 * capacity)
   brakes.mount(scene, capacity)
   for (const group of motorists) group.mount(scene, capacity)
   for (const group of parked) group.mount(scene)
-  for (const group of [...visitors.flat(), ...legs.flat()]) group.mount(scene, walkers.length * 2)
-  const shadow = occlusion(scene, capacity + 2 * walkers.length + stationary.length)
+  // Install the dye attribute before native pipeline compilation, even
+  // when the starting camera is too high to draw any nearby pedestrians.
+  const first = scene.children.length
+  for (const group of visitors.flat()) group.mount(scene, walkingCapacity * 2)
+  for (const m of scene.children.slice(first))
+    if (m instanceof T.InstancedMesh) m.setColorAt(0, original)
+  for (const group of legs.flat()) group.mount(scene, walkingCapacity * 2)
+  const shadow = occlusion(scene, capacity + 2 * walkingCapacity + stationary.length)
   const dir = new T.Vector3(),
     pedestrianScale = new T.Vector3()
   const rel = new T.Matrix4(),
@@ -527,19 +575,27 @@ export function cityTraffic(scene: T.Scene, roads: Road[], walks: Road[], emit?:
     }
     // First-person and scenic views bypass the chase probe.
     const eye = probeTime === t ? chaseEye : camera.position
-    for (const person of walkers) {
-      // Reject entire sidewalk spans before sampling a walking pose.
-      const { delay, index, speed, height, bounds } = person
+    coverage.active = coverage.near70 = 0
+    const nearby = neighborhoods?.stream(camera.position, t, quality)
+    const count = walkers.length + (nearby?.length ?? 0)
+    for (let i = 0; i < count; i++) {
+      const person = i < walkers.length ? walkers[i] : nearby![i - walkers.length]
+      const { delay, index, speed, height } = person
+      const bounds = 'bounds' in person ? person.bounds : undefined
       if (bounds && (bounds.x - x) ** 2 + (bounds.z - z) ** 2 > (bounds.r + 145 * scale) ** 2)
         continue
       const distance = delay + speed * t
       const frame = walkPose(person, distance)
-      if (!near(frame.x, 23, frame.z, bounds ? 145 : 168)) continue
+      // Streamed candidates already passed a 3D test at their own grade.
+      if (!('dye' in person) && !near(frame.x, 23, frame.z, bounds ? 145 : 168)) continue
+      const dye = 'dye' in person ? dyes[index][person.dye] : original
       const [torso, arms] = visitors[index]
       const [thighs, calves, shoes] = legs[index % legs.length]
       const { fit } = wardrobe[index]
       let py = pavementHeight(frame.x, frame.z)
       person.offset = passingOffset(frame, py, eye, camera.position, person.offset, dt)
+      // A side step must still fit between poles, walls and tree wells.
+      if ('dye' in person) person.offset = T.MathUtils.clamp(person.offset, -0.225, 0.225)
       if (person.offset) {
         frame.x -= frame.dz * person.offset
         frame.z += frame.dx * person.offset
@@ -549,7 +605,10 @@ export function cityTraffic(scene: T.Scene, roads: Road[], walks: Road[], emit?:
       const previousPhase = (delay + speed * previous) / (stride * height) + (index % 2) * 0.33
       const { yaw, dx, dz } = frame
       const width = height * fit
-      const close = (frame.x - x) ** 2 + (py - y) ** 2 + (frame.z - z) ** 2 < 72 ** 2
+      const d2 = (frame.x - x) ** 2 + (py - y) ** 2 + (frame.z - z) ** 2
+      coverage.active++
+      if (d2 < 70 ** 2) coverage.near70++
+      const close = d2 < 72 ** 2
       const contacts = [-1, 1].map((s) => {
         const step = phase + (s < 0 ? 0.5 : 0)
         const foot = shoeContact(
@@ -579,7 +638,7 @@ export function cityTraffic(scene: T.Scene, roads: Road[], walks: Road[], emit?:
       rel
         .makeRotationFromEuler(rotation.set(-0.053, twist, 0.011 * Math.sin(phase * 2 * Math.PI)))
         .setPosition(0.014 * Math.sin(phase * 2 * Math.PI), hip - 0.885, 0.044)
-      torso.move(shoulders.multiplyMatrices(feet, rel))
+      torso.move(shoulders.multiplyMatrices(feet, rel), undefined, dye)
       for (const { s, step, foot, forward, across, level } of contacts) {
         const lean = Math.atan2(across, hip - level)
         const gait = kneeFlex(Math.hypot(hip - level, across), forward)
@@ -633,7 +692,7 @@ export function cityTraffic(scene: T.Scene, roads: Road[], walks: Road[], emit?:
         rel
           .makeRotationFromEuler(rotation.set(-0.107 - 0.79 * forward, 0, s * 0.082))
           .setPosition(0.203 * s, 1.329, 0)
-        arms.move(pose.multiplyMatrices(shoulders, rel))
+        arms.move(pose.multiplyMatrices(shoulders, rel), undefined, dye)
       }
     }
     shadow.instanceMatrix.needsUpdate = true
