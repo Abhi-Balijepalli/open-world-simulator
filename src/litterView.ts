@@ -6,7 +6,7 @@ import { labels, type Piece } from './litter'
 
 // Reuse the same roughness and reflection channels as the street fixtures.
 // That gives trash the same warm bounce from storefronts and street lamps.
-function prop(kind: LitterKind, capacity: number) {
+export function litterMesh(kind: LitterKind, capacity: number) {
   const geometry = litterGeometry(kind)
   const uv = new T.BufferAttribute(new Float32Array(geometry.attributes.position.count * 2), 2)
   const roughness = { bag: 0.37, cup: 0.66, can: 0.275, carton: 0.86 }[kind]
@@ -17,7 +17,7 @@ function prop(kind: LitterKind, capacity: number) {
   m.receiveShadow = true
   return m
 }
-function contactShadow(capacity: number) {
+export function contactShadow(capacity: number) {
   const n = 48,
     data = new Uint8Array(n * n * 4)
   for (let i = 0; i < n * n; i++) {
@@ -47,10 +47,10 @@ export function litterView(scene: T.Scene, capacity: number) {
   // Each site contains at most one instance per kind, including the item
   // that has left the ground. No geometry or meshes are created in flight.
   const props = {
-    bag: prop('bag', capacity),
-    can: prop('can', capacity),
-    cup: prop('cup', capacity),
-    carton: prop('carton', capacity),
+    bag: litterMesh('bag', capacity),
+    can: litterMesh('can', capacity),
+    cup: litterMesh('cup', capacity),
+    carton: litterMesh('carton', capacity),
   }
   const shadows = contactShadow(capacity * 4)
   const batches = [...Object.values(props), shadows]

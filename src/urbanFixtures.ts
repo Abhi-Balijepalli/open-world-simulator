@@ -189,6 +189,8 @@ export function furniture(
   const signals = [signal(0), signal(1)]
   const all = [posts, lights, benches, bins, hydrants, bus, parking, drains, cabinets, ...signals]
   const plan = curbFixtures(buildings)
+  const reserved: (Frame & { radius: number })[] = []
+  const gutters: Frame[] = []
   // Use the very same position and facing for the visible basket and
   // the pickup target. Positive lateral offsets are toward the sidewalk.
   function receptacle(p: Frame, sign: number, lift: number, setting: Basket['setting']) {
@@ -221,6 +223,12 @@ export function furniture(
       const sidewalk = (p: Frame) => pavementKind(p.x, p.z) === 'concrete'
       const place = (group: Fleet, p: Frame, turn = 0) => {
         if (!sidewalk(p)) return
+        reserved.push({
+          ...p,
+          dx: p.dx * sign,
+          dz: p.dz * sign,
+          radius: group === bus ? 3.6 : group === benches ? 1.25 : 0.55,
+        })
         const lift = auroraBridge(road) ? pavementHeight(p.x, p.z) - terrainHeight(p.x, p.z) : 0.15
         if (group === bins) receptacle(p, sign, lift, 'bench')
         else group.place(p, sign, lift, turn)
@@ -244,6 +252,8 @@ export function furniture(
             )
         }
         drains.place(pt(from + 6, -0.34), sign, 0.035)
+        const grate = pt(from + 6, 0)
+        gutters.push({ ...grate, dx: grate.dx * sign, dz: grate.dz * sign })
         if (rand() > 0.66) place(cabinets, pt(from + 9, 2.42))
       }
       if (to - from < 34) continue
@@ -290,9 +300,10 @@ export function furniture(
   }
   names.finish()
   for (const group of all) group.mount(scene)
-  return (t: number, camera: T.Camera, quality: number) => {
+  function update(t: number, camera: T.Camera, quality: number) {
     advanceLights(t)
     names.refresh(camera, quality)
     for (const group of all) group.refresh(camera, quality)
   }
+  return { update, plan, reserved, gutters }
 }

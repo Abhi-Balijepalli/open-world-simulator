@@ -38,7 +38,7 @@ def play(page, args):
         flush=True,
     )
 
-    def visit(name="Street cleanup"):
+    def visit(name="Broad Street bench"):
         press("m")
         page.select_option("#viewpoint", label=name)
         page.click("#visit")
@@ -104,7 +104,7 @@ def play(page, args):
         ),
         flush=True,
     )
-    visit("Broad Street pickup")
+    visit("Broad Street bus stop")
     carry()
     press("r")
     wait("!sim.cleanup.held")
@@ -138,7 +138,7 @@ def play(page, args):
         "!disturbed.q.tilt && Math.hypot(disturbed.q.x-disturbed.x,disturbed.q.z-disturbed.z)>0.03"
     )
     assert ev("sim.cleanup.total===0 && !disturbed.q.disposed")
-    visit("Broad Street pickup")
+    visit("Broad Street bus stop")
     for i in range(2):
         carry()
         press("z")

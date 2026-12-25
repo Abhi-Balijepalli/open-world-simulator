@@ -43,7 +43,9 @@ class Steelwork {
       const gain = project?.(v) ?? 1
       this.xyz.push(v.x, v.y, v.z)
       this.rgb.push(c.r * gain, c.g * gain, c.b * gain)
-      this.uv.push(rough, metal ? -1 : 0)
+      // Powder coat is a dielectric. Keep exposed zinc and bare steel on
+      // the reflective finish and let the enamel take diffuse light.
+      this.uv.push(rough, metal && paint !== this.paint && paint !== this.trim ? -1 : 0)
     }
     for (const i of g.index!.array) this.faces.push(i + base)
   }

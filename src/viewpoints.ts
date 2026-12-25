@@ -167,12 +167,48 @@ export const viewpoints = [
   pose('Westlake Avenue', 554.321, 27.58, 690.263, -0.20938, 0.09),
   pose('Ballard rooftops', 716, 50, -6380, -1.52084, -0.28, 'Ballard'),
   // Stand just inside the Broad Street curb, facing the basket by the bench.
-  pose('Street cleanup', -142.27, terrainHeight(-142.27, 143.916) + sole, 143.916, -1.902, -0.325),
-  pose('Broad Street pickup', 30.02, terrainHeight(30.02, 65.05) + sole, 65.05, 1.061, -0.34),
+  pose(
+    'Broad Street bench',
+    -142.27,
+    terrainHeight(-142.27, 143.916) + sole,
+    143.916,
+    -1.902,
+    -0.325,
+  ),
+  pose('Broad Street bus stop', 30.02, terrainHeight(30.02, 65.05) + sole, 65.05, 1.061, -0.34),
+  pose(
+    'Broad Street curb',
+    -116.659,
+    terrainHeight(-116.659, 135.869) + sole,
+    135.869,
+    3.421,
+    -0.346,
+  ),
+  pose(
+    'Fifth Avenue shops',
+    341.695,
+    terrainHeight(341.695, 1514.07) + sole,
+    1514.07,
+    -2.917,
+    -0.323,
+    'Columbia Center',
+  ),
+  pose(
+    'Ballard curbside',
+    486.356,
+    terrainHeight(486.356, -5371.973) + sole,
+    -5371.973,
+    0.159,
+    -0.338,
+    'Ballard',
+  ),
 ]
 
 export function startingView(name: string | null) {
   if (!name) return -1
+  // Older bookmarked starts predate the street names in the map menu.
+  if (name === 'street-cleanup') name = 'broad-street-bench'
+  if (name === 'broad-street-pickup') name = 'broad-street-bus-stop'
   return viewpoints.findIndex(
     (v) => v.name.toLowerCase().replaceAll(' ', '-') === name.toLowerCase(),
   )

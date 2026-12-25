@@ -46,9 +46,15 @@ The painted curbside parking, visitors and moving car instances are culled by qu
 
 ## Baskets and litter
 
-The [open steel baskets](../../src/basket.ts) use the same positions for rendering and disposal. The bundled map has 781 baskets inside the playable margin and 1,528 [pieces of litter](../../src/litterModels.ts). They follow the modeled sidewalks and shopping streets. Locations are estimated. The [cleanup route](../vertical-slice.md#street-cleanup) starts beside a bench on Broad Street.
+The [open steel baskets](../../src/basket.ts) use the same positions for rendering and optional disposal. The bundled map has 781 baskets inside the playable margin and 1,528 [pieces of litter](../../src/litterModels.ts) near them. They follow the modeled sidewalks and shopping streets. Locations are estimated. The [street guide](../vertical-slice.md#street-clutter) includes three sidewalk viewpoints.
 
-The renderer uses one instanced mesh each for bags, cans, cartons, cups and contact shadows. The display radius ranges from 28 to 68 m. Settled groups reuse their GPU buffers until the nearby set changes. [Jet wash and landing impulses](../../src/litterMotion.ts) move loose pieces up to 1.4 m from their original positions. The simulation checks pavement height and basket clearance. Loose items do not collide with each other.
+The [placement pass](../../src/curbClutter.ts) uses street directions, curb setbacks, building outlines, trees and nearby furniture. On the bundled map, 231 spots have a [commercial dumpster](../../src/dumpster.ts) and 496 other spots have [discarded packaging](../../src/cardboard.ts). Large groups stay at least 34 m apart. An uneven pad or a missing stretch of pavement excludes a dumpster. The positions and contents are illustrative. Importing replacement buildings can change them.
+
+[Leaves, receipts, wrappers and crushed bottles](../../src/gutter.ts) collect in small patches near the curb, poles, drains and bus stops. The active radius ranges from 13 to 33 m for these pieces and 32 to 84 m for the larger groups. [Pavement scuffs](../../src/curbWear.ts) share one procedural texture. All these meshes and markings are original. No additional asset downloads are required.
+
+Grounded pilots and chase cameras use an oriented box around each dumpster. The box stays level even on a slight slope. Pedestrians follow a short detour where the sidewalk has room. Flight through a dumpster, contact with the smaller props and damage to the containers are outside this collision model.
+
+The renderer uses one instanced mesh each for the basket area bags, cans, cartons, cups and contact shadows. Their display radius ranges from 28 to 68 m. Settled groups reuse their GPU buffers until the nearby set changes. [Jet wash and landing impulses](../../src/litterMotion.ts) move loose pieces up to 1.4 m from their original positions. The simulation checks pavement height and obstacle clearance. Loose items do not collide with each other.
 
 ## Open campus promenades
 

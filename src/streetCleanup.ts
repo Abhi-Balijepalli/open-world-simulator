@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { blocks, occupiedLots } from './curbFixtures'
+import { blocks, type occupiedLots } from './curbFixtures'
 import { urbanLand } from './urbanLand'
 import { margin } from './flightArea'
 import { pavementHeight, pavementKind } from './urbanSurface'
@@ -38,7 +38,7 @@ export function streetCleanup(
   scene: T.Scene,
   camera: T.PerspectiveCamera,
   baskets: Basket[],
-  buildings: Building[],
+  lots: ReturnType<typeof occupiedLots<Building>>,
   physics: ReturnType<typeof damage>,
   say: (message: string, location?: boolean) => void,
 ) {
@@ -49,7 +49,6 @@ export function streetCleanup(
   const mark = document.getElementById('cleanupTarget')!
   const motion = litterMotion()
   const draw = litterView(scene, baskets.length)
-  const lots = occupiedLots(buildings, 0.38)
   // Reject boat decks, drive lanes and tight wall returns. The same
   // floor is used for placement and for loose items disturbed by exhaust.
   const probe = { x: 0, z: 0 }

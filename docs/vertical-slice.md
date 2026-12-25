@@ -12,13 +12,19 @@ Run `npm ci` and `npm run dev` with Node 24 and open the loopback address printe
 
 For the northern route, choose **M → Start from → Interbay to Ballard** and hold **W**. Visit [the bridge](asset-library/ballard.md), [the locks](asset-library/locks.md), [Interbay](asset-library/interbay.md) and [Ballard Commons Park](asset-library/commons.md). Read the [flight area notes](north-geography.md) for the new boundary and fog controls.
 
+## Street clutter
+
+Open `?renderer=webgpu&start=broad-street-curb` and press **V**. Look for a blue recycling dumpster with a tied bundle of cardboard, a parcel and an open produce box. Use **M → Start from** to compare **Fifth Avenue shops** downtown and **Ballard curbside** on Leary Avenue NW. The sidewalks, bus stops and storm drains have [procedurally placed clutter](asset-library/streets.md#baskets-and-litter). In normal play there is no cleanup task, marker or score.
+
+Walk into a dumpster to slide along it. Turn the chase camera past the lid and watch it move closer to the pilot. By the curb, use **F** to hover and **Shift + F** to land hard. Loose leaves and paper flutter, bottles roll and packed boxes stay put. Run `python3 tests/street_clutter.py --renderer webgpu` against the development server to check the three starts, contact, scattering and a flight out of range. Use `--renderer webgl` to check WebGL 2.
+
 ## Street cleanup
 
-Start at **Street cleanup** on Broad Street. There are four pieces of litter near the bench. Walk within 2.55 m of one and press **Z**. The ring moves from the item to a reachable green basket. Press **Z** within 4.65 m of a basket to toss the item in. Tapping twice quickly queues a single throw. **V** switches views while carrying. The count next to the prompt tracks that spot, and the notification gives your total.
+The earlier pickup activity remains available through `?cleanup&start=broad-street-bench` or the original `?start=street-cleanup` bookmark. Walk within 2.55 m of a marked item and press **Z**. The ring moves from the item to a reachable green basket. Press **Z** within 4.65 m of a basket to toss the item in. Tapping twice quickly queues a single throw. **V** switches views while carrying. The count next to the prompt tracks that spot, and the notification gives your total.
 
 **Shift + Z** puts the item back. So does **Z** away from a basket. Taking off or changing locations before release leaves the item where you found it. Cleared spots stay clean when you use **R** or travel by map. Reloading the page restores the litter. **P → Restore buildings & restart** restores the litter **and** clears saved building damage.
 
-Visit **Broad Street pickup** for the bus stop and a parked municipal truck. The trucks are scenery and traffic. The player handles the collection. Pick up the can and takeout box, then follow the marker toward the cup. The distance cue changes to **Z** when the cup is in reach. Try a hard landing next to the stop to see cans roll and cups bounce while the tied bags stay put.
+Visit **Broad Street bus stop** for a parked municipal truck. Pick up the can and takeout box, then follow the marker toward the cup. The distance cue changes to **Z** when the cup is in reach.
 
 Run `python3 tests/cleanup.py --renderer webgpu` or `python3 tests/cleanup.py --renderer webgl` against the development server. Add `--pilot` to exercise a linked local pilot. The test checks both cameras, rapid taps, pause, takeoff, return visits, a full reset and a ground impact.
 

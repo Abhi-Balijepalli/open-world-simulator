@@ -37,7 +37,7 @@ Choose **M → Start from → Fifth and Union** or **Ballard and 22nd** for a si
 
 At **Broad Street sidewalk**, walk forward with **W** until the **E** cue appears. Face the pedestrian, then tap **E** or hold it for a [three-hit combination](docs/vertical-slice.md#on-foot).
 
-For [street cleanup](docs/vertical-slice.md#street-cleanup), choose **M → Start from → Street cleanup** or open `?renderer=webgpu&start=street-cleanup`. Walk up to the marked item and press **Z** to pick it up. Press **Z** again near a green basket to toss it in. **Shift + Z** puts it back. Try **Broad Street pickup** to see the cleanup truck at the bus stop.
+For [street clutter](docs/vertical-slice.md#street-clutter), choose **M → Start from → Broad Street curb**, **Fifth Avenue shops** or **Ballard curbside**. Press **V** to look down at the pavement. Look for cardboard bundles, bags, crushed bottles and windblown paper. Try a hard landing by a storm drain to scatter the fallen leaves.
 
 For a [street-level flight](docs/asset-library/architecture.md), try `?renderer=webgpu&start=ballard-avenue`. Hold **W** to fly along the shop windows, then **Shift** to boost. **M → Start from** also offers **Market Street** and **Fifth Avenue**.
 
@@ -97,5 +97,7 @@ Run `python3 tests/startup.py http://127.0.0.1:5173/ --webgpu` to check the titl
 Run `python3 tests/core_beam.py http://127.0.0.1:5173/ --webgpu` for the [tower approach](docs/vertical-slice.md#tower-approach) in an isolated profile. Omit `--webgpu` for WebGL 2. Add `--manual` to test without the optional local character.
 
 Run `python3 tests/melee.py http://127.0.0.1:5173/ --webgpu` to walk up Broad Street, switch cameras during a combination and check that the pedestrian gets back up. The same renderer and model options apply.
+
+Run `python3 tests/street_clutter.py --renderer webgpu` or `python3 tests/street_clutter.py --renderer webgl` to check ordinary play, clearance around dumpsters, impact physics and street details along three sidewalks. Use `--pilot` to test a linked pilot.
 
 For the next development session, use [the local handoff prompt](docs/HANDOFF.md).

@@ -112,3 +112,29 @@ test('pickup and streaming settle only the relevant object, reset clears old anc
   sim.step(0.1, level)
   assert.ok(streamed.x > 100 && streamed.y > 0)
 })
+
+test('windblown paper flutters while a crushed bottle rolls and all four pieces settle', () => {
+  const motion = litterMotion()
+  const items = ['leaf', 'receipt', 'wrapper', 'bottle'].map((kind) => piece(kind))
+  motion.kick(items, 0, 0, 0, 1)
+  const [leaf, paper, wrapper, bottle] = items
+  const peaks = items.map(() => 0)
+  let positive = false,
+    negative = false
+  for (let i = 0; i < 180; i++) {
+    motion.step(1 / 120, level)
+    items.forEach((q, index) => {
+      assert.ok(q.x >= 0 && q.x <= 1.4 && q.y >= 0)
+      peaks[index] = Math.max(peaks[index], q.y)
+    })
+    if (leaf.y > 0.05) {
+      positive ||= leaf.tilt > 0.12
+      negative ||= leaf.tilt < -0.12
+    }
+  }
+  assert.ok(positive && negative)
+  assert.ok(Math.min(...peaks.slice(0, 3)) > peaks[3])
+  assert.ok(bottle.x > leaf.x && wrapper.x > paper.x)
+  assert.equal(motion.active, false)
+  for (const q of items) assert.ok(q.y === 0 && q.tilt === 0)
+})

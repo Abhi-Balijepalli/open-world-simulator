@@ -1,9 +1,11 @@
+import type { GutterKind } from './gutter.ts'
+
 export type Loose = {
   x: number
   y: number
   z: number
   yaw: number
-  kind: 'bag' | 'cup' | 'can' | 'carton'
+  kind: 'bag' | 'cup' | 'can' | 'carton' | GutterKind
   tilt?: number
 }
 
@@ -28,6 +30,10 @@ const response = {
   cup: { speed: 2.08, lift: 2.16, drag: 1.08, friction: 3.5, bounce: 0.26, radius: 0.05 },
   can: { speed: 2.24, lift: 1.15, drag: 0.49, friction: 2.35, bounce: 0.39, radius: 0.033 },
   carton: { speed: 1.72, lift: 1.64, drag: 1.27, friction: 5.7, bounce: 0.17, radius: 0.076 },
+  bottle: { speed: 2.01, lift: 1.24, drag: 0.57, friction: 2.5, bounce: 0.32, radius: 0.034 },
+  receipt: { speed: 2.14, lift: 2.58, drag: 2.18, friction: 5.3, bounce: 0.09, radius: 0.038 },
+  wrapper: { speed: 2.12, lift: 2.35, drag: 1.65, friction: 4.6, bounce: 0.15, radius: 0.044 },
+  leaf: { speed: 2.2, lift: 2.83, drag: 2.73, friction: 6.1, bounce: 0.08, radius: 0.052 },
 }
 
 export function litterMotion() {
@@ -95,6 +101,7 @@ export function litterMotion() {
         continue
       }
       const m = response[item.kind]
+      const flat = item.kind === 'leaf' || item.kind === 'receipt' || item.kind === 'wrapper'
       // At most 19 mm between support samples even on a long frame. Stop
       // at the last valid point above a curb, wall or the local travel limit.
       const time = Math.min(2, dt)
@@ -122,8 +129,10 @@ export function litterMotion() {
           }
         }
         if (b.airborne) {
-          b.height += h * (b.vertical - 4.905 * h)
-          b.vertical -= 9.81 * h
+          // Paper takes longer to fall as its broad face catches the air.
+          const gravity = flat ? 9.81 + b.vertical * Math.abs(b.vertical) * 1.25 : 9.81
+          b.height += h * (b.vertical - gravity * h * 0.5)
+          b.vertical -= gravity * h
           if (b.height <= b.ground) {
             b.height = b.ground
             b.vertical = b.vertical < -0.54 ? -b.vertical * m.bounce : 0
@@ -141,8 +150,16 @@ export function litterMotion() {
         } else b.speed *= 1 - m.drag * h
         // The model pivots at the bottom. Lift the rolling edge back onto
         // the paving for round containers and the flat carton respectively.
-        const tilt = b.spin * Math.sin(b.travel / m.radius) * Math.min(0.86, b.speed * 0.64)
-        const clearance = item.kind === 'carton' ? Math.abs(Math.sin(tilt)) : 1 - Math.cos(tilt)
+        const tilt =
+          flat && b.airborne
+            ? b.spin *
+              Math.sin(b.travel * 9 + b.vertical * 0.78) *
+              Math.min(0.92, (b.height - b.ground) * 8)
+            : b.spin *
+              Math.sin(b.travel / m.radius) *
+              Math.min(0.86, b.speed * (flat ? 0.15 : 0.64))
+        const clearance =
+          flat || item.kind === 'carton' ? Math.abs(Math.sin(tilt)) : 1 - Math.cos(tilt)
         item.tilt = tilt
         item.y = b.height + m.radius * clearance
       }

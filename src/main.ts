@@ -90,6 +90,8 @@ createIcons({
   },
 })
 const el = (id: string) => document.getElementById(id)!
+const launch = new URLSearchParams(location.search)
+const collection = launch.has('cleanup') || launch.get('start') === 'street-cleanup'
 await prepare('graphics')
 const backend = await renderBackend(el('world') as HTMLCanvasElement)
 const { renderer } = backend
@@ -130,11 +132,12 @@ const pilotSky = renderer instanceof T.WebGLRenderer ? pilotProbe(renderer, scen
 await prepare('streets')
 const canopy = vegetation(scene, buildings)
 const lawn = grassland(scene, buildings)
-const particles = streetParticles(scene, backend.device, (x, y, z, strength) =>
-  cleanup.kick(x, y, z, strength),
-)
+const particles = streetParticles(scene, backend.device, (x, y, z, strength) => {
+  cleanup.kick(x, y, z, strength)
+  streetscape.clutter.kick(x, y, z, strength)
+})
 const streetscape = urban(scene, particles.emit, buildings)
-const cleanup = streetCleanup(scene, camera, streetscape.baskets, buildings, physics, say)
+const cleanup = streetCleanup(scene, camera, streetscape.baskets, streetscape.lots, physics, say)
 const mist = cityLight(scene, buildings)
 const lift = flightToggle(pavementHeight)
 const weapons = pilotWeapons(scene, camera, physics, say)
@@ -520,6 +523,7 @@ el('return').onclick = home
 el('reset').onclick = () => {
   resetPedestrians()
   cleanup.reset()
+  streetscape.clutter.reset()
   physics.reset()
   home()
 }
@@ -531,6 +535,7 @@ panel.onclose = () => {
 const shortcuts: Record<string, string> = { KeyH: 'Controls', KeyM: 'City map', KeyP: 'Paused' }
 function pickupEnabled() {
   return (
+    collection &&
     !scenic &&
     !controls.orbit &&
     !personal.active()?.previewing &&
@@ -548,7 +553,7 @@ window.onkeydown = (e) => {
     return
   }
   if (panel.open) return
-  if (e.code === 'KeyZ' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+  if (collection && e.code === 'KeyZ' && !e.ctrlKey && !e.metaKey && !e.altKey) {
     if (pickupEnabled()) cleanup.use(p, e.shiftKey)
     return
   }
@@ -697,7 +702,10 @@ const monitor = inspection(
   scene.userData.lampCenters,
   camera,
 )
-const launch = new URLSearchParams(location.search)
+// Street litter is scenery by default. Keep the earlier pickup interaction
+// available to players who launch that activity explicitly.
+for (const hint of document.querySelectorAll<HTMLElement>('[data-cleanup]'))
+  hint.hidden = !collection
 const inspect = launch.has('inspect')
 const start = startingView(inspect ? 'broad-street-sidewalk' : launch.get('start'))
 if (start >= 0) {
@@ -776,6 +784,7 @@ function tick(now: number, preparing = false) {
   const steps = Math.ceil(dt * 120)
   for (let i = 0; i < steps; i++) {
     previous.set(p.x, p.y, p.z)
+    const walking = p.grounded
     const priorVy = p.vy
     move(
       p,
@@ -789,6 +798,7 @@ function tick(now: number, preparing = false) {
       pavementHeight,
       assisted,
     )
+    if (p.grounded) streetscape.clutter.contact.walk(p, walking ? previous : undefined)
     const result = physics.collide(p, previous)
     // The suit may have moved many metres beyond its point of entry by
     // the end of a long frame. Interpolate inside the crossing substep.
@@ -832,7 +842,11 @@ function tick(now: number, preparing = false) {
     dt,
     first || scenic,
     (eye, desired) =>
-      Math.min(physics.cameraDistance(eye, desired), trafficCameraDistance(eye, desired, elapsed)),
+      Math.min(
+        physics.cameraDistance(eye, desired),
+        trafficCameraDistance(eye, desired, elapsed),
+        streetscape.clutter.contact.cameraDistance(eye, desired),
+      ),
     controls.orbit ? Math.min(controls.distance, 3.07) : controls.distance - 0.42 * focus,
     controls.shake && !scenic && !actor?.previewing,
     controls.orbit,
@@ -870,7 +884,7 @@ function tick(now: number, preparing = false) {
   }
   lighting(elapsed, camera, pref.selectedIndex, climate.selectedIndex, wet)
   weather(elapsed, camera, pref.selectedIndex === 3)
-  streetscape.update(elapsed, camera, pref.selectedIndex)
+  streetscape.update(elapsed, camera, pref.selectedIndex, dt)
   cleanup.tick(dt, p, actor, helmet, pickupEnabled(), pref.selectedIndex)
   particles.update(dt, camera, p, previousYSpeed, wasGrounded, actor?.drive.engines, scenic)
   monitor.sample(p, trafficContacts)
@@ -981,6 +995,7 @@ if (import.meta.env.DEV && new URLSearchParams(location.search).has('qa')) {
       melee: melee.combo,
       trafficContacts,
       cleanup,
+      clutter: streetscape.clutter,
       buildings,
       p,
       controls,
