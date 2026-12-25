@@ -14,6 +14,7 @@ import {
   wgslFn,
 } from 'three/tsl'
 import { skyUniforms } from './climate'
+import { ballardCenter } from './ballardBridge'
 
 // Same solar azimuth, photographic panorama and periodic noise as atmosphere.ts.
 // Return linear radiance. The WebGPU renderer applies exposure and ACES once.
@@ -96,7 +97,10 @@ ${atmosphere}`)
 const waterfront = /* wgsl */ `
   // Project the reflected ray into the already opaque city pass. Fade
   // at the viewport edges and return to the sky outside the field of view.
-  let reflectedDir=vec3f(d.x,-d.y,d.z);
+  // The virtual camera sits twice the eye height below the actual one.
+  // At short range the bridge plane supplies the missing depth estimate.
+  let shift=max(0.,coast.y*dot(d.xz,vec2f(.8660254,.5)));
+  let reflectedDir=vec3f(d.x,-d.y-shift,d.z);
   let clip=projection*vec4f(reflectedDir,0.);
   let reflectedUv=clip.xy/max(clip.w,.001)*vec2f(.5,-.5)+.5;
   let spread=.19+.37*(1.-fresnel);
@@ -104,15 +108,15 @@ const waterfront = /* wgsl */ `
   let city=textureSampleLevel(shore,screenSampler,uvCity,0.).rgb;
   let edge=min(uvCity,1.-uvCity);
   let mask=step(.001,clip.w)*smoothstep(.0,.048,min(edge.x,edge.y));
-  let land=smoothstep(.0002,.004,dot(city,vec3f(.33)))*smoothstep(0.,.004,reflectedDir.y);
-  let weight=(1.-smoothstep(38.,140.,eye.y))*smoothstep(145.,390.,-eye.x);
-  radiance=mix(radiance,city,weight*mask*land);
+  // A fragment behind the bridge cannot reflect its underside.
+  let land=smoothstep(.0002,.004,dot(city,vec3f(.33)))*smoothstep(0.,.004+.29*shift,-d.y-.42*shift);
+  radiance=mix(radiance,city,coast.x*mask*land);
 `
 const sea = (reflect: boolean) =>
   wgslFn(/* wgsl */ `
 fn elliottBay(p:vec3f, eye:vec3f, solar:vec3f, haze:vec3f, weather:vec4f,
   hdr:texture_2d<f32>, pano:sampler, tiles:texture_2d<f32>, linear:sampler,
-  ferry:vec2f, lane:f32${reflect ? ', projection:mat4x4f, shore:texture_2d<f32>, screenSampler:sampler' : ''})->vec4f {
+  ferry:vec2f, lane:f32${reflect ? ', projection:mat4x4f, shore:texture_2d<f32>, screenSampler:sampler, coast:vec2f' : ''})->vec4f {
   let d=normalize(p-eye);
   let t=weather.x;
   let storm=weather.y;
@@ -155,6 +159,34 @@ fn elliottBay(p:vec3f, eye:vec3f, solar:vec3f, haze:vec3f, weather:vec4f,
 }
 ${atmosphere}`)
 
+// In rotated city coordinates, Salmon Bay runs southeast and the Fremont
+// Cut turns sharply toward Lake Union. Fade the single viewport copy over
+// their banks, avoiding a per-pixel range check or any additional render.
+function reflectionWeight({ x, y, z }: T.Vector3) {
+  if (y <= 0 || y >= 140) return 0
+  const smooth = T.MathUtils.smoothstep
+  const sound = smooth(-x, 145, 390)
+  const bay = (1 - smooth(Math.abs(z + 5060 - 0.85 * x), 510, 780)) * (1 - smooth(x, 700, 960))
+  const cut =
+    (1 - smooth(Math.abs(z + 5750 - 2.12 * x), 235, 430)) *
+    smooth(x, 550, 780) *
+    (1 - smooth(x, 1530, 1780))
+  return (1 - smooth(y, 38, 140)) * Math.max(sound, bay, cut)
+}
+
+function bridgeShift({ x, y, z }: T.Vector3) {
+  const dx = ballardCenter.x - x,
+    dz = ballardCenter.z - z
+  const east = 0.8660254 * dx + 0.5 * dz
+  if (Math.abs(east) < 12) return 0
+  const distance = Math.hypot(dx, dz)
+  return (
+    ((2 * y) / east) *
+    T.MathUtils.smoothstep(Math.abs(east), 12, 42) *
+    (1 - T.MathUtils.smoothstep(distance, 145, 290))
+  )
+}
+
 // The original environment closure still advances the simulation clock,
 // ferry positions and quality flags. Replace just the two draw materials.
 export function nativeSky(scene: T.Scene) {
@@ -193,12 +225,14 @@ export function nativeSky(scene: T.Scene) {
       const ferries = uniformArray(source.crossings.value, 'vec2')
       const plane = { ...shared, lane, ferry: ferries.element(int(lane)) }
       // Capture only the opaque pass, before sky and water. No second
-      // scene render is needed, and the copy is skipped outside the bay.
+      // scene render is needed, and the copy is skipped inland.
       const shore = viewportTexture()
+      const coast = uniform(new T.Vector2())
       shore.value.magFilter = shore.value.minFilter = T.LinearFilter
       material.fragmentNode = sea(true)({
         ...plane,
         shore,
+        coast,
         screenSampler: sampler(shore),
         projection: cameraProjectionMatrix.mul(cameraViewMatrix),
       })
@@ -206,10 +240,9 @@ export function nativeSky(scene: T.Scene) {
       basic.fragmentNode = sea(false)(plane)
       setReflection = () => {
         const eye = air?.position
-        m.material =
-          eye && eye.y > 0 && eye.y < 140 && eye.x < -145 && skyUniforms.highDetail.value >= 2
-            ? material
-            : basic
+        const weight = eye && skyUniforms.highDetail.value >= 2 ? reflectionWeight(eye) : 0
+        coast.value.set(weight, weight && eye ? bridgeShift(eye) : 0)
+        m.material = weight > 0 ? material : basic
       }
     } else material.fragmentNode = sky(shared)
     m.material = material
