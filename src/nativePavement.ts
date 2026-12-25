@@ -1,3 +1,4 @@
+import { lampEnergy } from './nativeLamp'
 import { pavementBounce } from './nativeFrontageLight'
 import { contactShadow } from './nativePilot'
 import type * as T from 'three'
@@ -252,8 +253,7 @@ export function nativePavement(mat: T.MeshStandardMaterial) {
     material.normalNode = normalMap(vec3(slope.mul(0.5).add(0.5), normal.z))
   }
   if (pools && trafficBeam) {
-    const tex = city.div(2400).add(0.5)
-    const lamp = texture(pools, vec2(tex.x, tex.y.oneMinus())).r
+    const lamp = lampEnergy(pools)
     const glow = vec3(1, 0.55, 0.225).mul(lamp).mul(tint.mul(1.43).add(0.055))
     const cars = uniformArray(trafficBeam, 'vec4')
     const beams = Fn(() => {

@@ -1,3 +1,4 @@
+import { lampGrid, lampIrradiance, localLamps } from './lampField'
 import type { Building } from './buildings'
 import { frontageLight, frontageSpan } from './frontageLight'
 import { nearestLights, pilotContact } from './pilotLighting'
@@ -33,10 +34,11 @@ const haze = `
 `
 
 // Static lamp irradiance is rasterized once, independently of headlight movement.
+const lampUV = `vec2(${lampGrid.west}.,${lampGrid.north}.)`
 const diffuse = `
   vec3 streetP = cameraPosition+(vec4(-vViewPosition,0.)*viewMatrix).xyz;
-  vec2 pavingUV=streetP.xz/2400.+.5;
-  float warmth=texture2D(pools,vec2(pavingUV.x,1.-pavingUV.y)).r;
+  vec2 pavingUV=(streetP.xz-${lampUV})/${lampGrid.span}.;
+  float warmth=texture2D(pools,pavingUV).r;
   vec2 offsetFront=streetP.xz-frontOrigin;
   float frontFade=1.-smoothstep(73.,100.,length(streetP.xz-cameraPosition.xz));
   vec3 rawFront=texture2D(fronts,offsetFront/${frontageSpan}.+.5).rgb;
@@ -69,24 +71,14 @@ const contact = `
   }
 `
 function lampField(positions: T.Vector3[]) {
-  const canvas = document.createElement('canvas')
-  canvas.width = canvas.height = 1536
-  const c = canvas.getContext('2d')!
-  c.fillStyle = '#000'
-  c.fillRect(0, 0, 1536, 1536)
-  c.translate(768, 768)
-  c.scale(0.64, 0.64)
-  c.globalCompositeOperation = 'lighter'
-  for (const { x, z } of positions) {
-    const light = c.createRadialGradient(x, z, 0, x, z, 16)
-    light.addColorStop(0, '#ffffff')
-    light.addColorStop(0.3, '#cccccc')
-    light.addColorStop(0.68, '#373737')
-    light.addColorStop(1, '#000')
-    c.fillStyle = light
-    c.fillRect(x - 16, z - 16, 32, 32)
-  }
-  return new T.CanvasTexture(canvas)
+  const { side } = lampGrid
+  const map = new T.DataTexture(lampIrradiance(positions), side, side, T.RedFormat)
+  map.name = 'Streetlamp irradiance'
+  map.minFilter = T.LinearMipmapLinearFilter
+  map.magFilter = T.LinearFilter
+  map.generateMipmaps = true
+  map.needsUpdate = true
+  return map
 }
 
 function glow(scene: T.Scene, positions: T.Vector3[]) {
@@ -102,7 +94,8 @@ function glow(scene: T.Scene, positions: T.Vector3[]) {
       void main(){
         vec4 v=modelViewMatrix*vec4(position,1.);
         float d=length(v.xyz);
-        strength=smoothstep(1.,7.,d)*(1.-smoothstep(135.,740.,d));
+        strength=smoothstep(1.,7.,d)*(1.-smoothstep(135.,500.,d));
+        if(d>500.){gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=1.;return;}
         // Shift toward the viewer just enough to clear the metal housing.
         v.xyz*=1.-.46/max(1.,d);
         gl_Position=projectionMatrix*v;
@@ -124,13 +117,15 @@ function glow(scene: T.Scene, positions: T.Vector3[]) {
 }
 
 export function cityLight(scene: T.Scene, buildings: Building[]) {
-  const fronts = frontageLight(buildings)
+  const fronts = frontageLight(buildings, scene.userData.curbFixtures)
   const { pilotPosition, pilotAxis, boot } = pilotContact
   const closestLamp = new T.Vector3()
   const traffic = headlights(scene)
   const m = scene.getObjectByName('Streetlights')
   const poses: T.Matrix4[] = m?.userData.lampPoses ?? []
   const lamps = poses.map((p) => new T.Vector3(-2.36, 8.12, 0).applyMatrix4(p))
+  scene.userData.lampCenters = lamps
+  const nearby = localLamps(lamps)
   const pools = lampField(lamps),
     halos = glow(scene, lamps)
 
@@ -214,8 +209,8 @@ export function cityLight(scene: T.Scene, buildings: Building[]) {
           '#include <opaque_fragment>',
           `
           vec3 fixturePosition=cameraPosition+(vec4(-vViewPosition,0.)*viewMatrix).xyz;
-          vec2 fieldUV=fixturePosition.xz/2400.+.5;
-          float warmth=texture2D(pools,vec2(fieldUV.x,1.-fieldUV.y)).r;
+          vec2 fieldUV=(fixturePosition.xz-${lampUV})/${lampGrid.span}.;
+          float warmth=texture2D(pools,fieldUV).r;
           float upward=inverseTransformDirection(normal,viewMatrix).y;
           float downlight=.32+.68*max(.0,upward);
           vec3 fillLight=vec3(.066,.077,.102)*(.61-.27*upward);
@@ -268,7 +263,7 @@ export function cityLight(scene: T.Scene, buildings: Building[]) {
       else boot[i].set(0, 20, 0)
     }
     pilotAxis.set(Math.cos(pilot.yaw), Math.sin(pilot.yaw))
-    closestLamp.copy(nearestLights(lamps, pilotPosition))
+    closestLamp.copy(nearestLights(nearby(pilotPosition), pilotPosition))
     if (scenic) pilotPosition.y = -10000
     fronts.update(eye)
     traffic.update(eye, pixels)

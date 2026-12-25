@@ -1,3 +1,4 @@
+import { lampEnergy } from './nativeLamp'
 import { pavementBounce } from './nativeFrontageLight'
 import { contactShadow } from './nativePilot'
 import { nativeBlades } from './nativeBlades'
@@ -26,7 +27,7 @@ const cells = streetUniforms.streetCells.value
 const cellSize = Math.ceil(sheet.size / cells.image.width)
 
 // The contact map carries visibility in red, pavement reflectance in green,
-// coverage in blue and the inverse of the lamp field in alpha.
+// coverage in blue. Lamp irradiance comes from the actual fixtures.
 const ground = wgslFn(/* wgsl */ `
 fn streetGround(p:vec2f, photo:vec3f, field:vec4f, footprint:vec2f,
   grain:f32, blade:vec3f, fold:f32, broadTone:f32, stoneTone:f32, plants:f32, closeUp:f32,
@@ -238,7 +239,9 @@ export function nativeTerrain(mat: T.MeshLambertMaterial): T.Material {
   material.colorNode = result.rgb.mul(fronts.visibility)
   const displays = fronts.light.mul(result.rgb.mul(1.12).add(0.038))
   const ambient = result.rgb.mul(vec3(0.035, 0.048, 0.065)).mul(result.a.mul(0.65).add(0.35))
-  const warm = vec3(1, 0.54, 0.22).mul(field.a.oneMinus()).mul(result.rgb.mul(0.66).add(0.023))
+  const warm = vec3(1, 0.55, 0.225)
+    .mul(lampEnergy(mat.userData.pools))
+    .mul(result.rgb.mul(1.43).add(0.055))
   // Three reads emissiveNode in NodeMaterial.setupLighting. The Lambert
   // declarations in this release omit that optional node.
   const bounce = result.rgb

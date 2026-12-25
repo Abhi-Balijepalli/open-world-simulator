@@ -1,3 +1,4 @@
+import { lampEnergy } from './nativeLamp'
 import type { frontageLight } from './frontageLight'
 import { pavementBounce } from './nativeFrontageLight'
 import { DataTexture, type InstancedMesh, type Texture } from 'three'
@@ -50,8 +51,7 @@ class StreetMaterial extends MeshStandardNodeMaterial {
       .mul(mix(vec3(1), vec3(0.57, 0.632, 0.72), tint))
       .add(vec3(0.006, 0.009, 0.013).mul(tint))
     if (pools) {
-      const field = positionWorld.xz.div(2400).add(0.5)
-      const warmth = texture(pools, vec2(field.x, field.y.oneMinus())).r
+      const warmth = lampEnergy(pools)
       const downlight = normalWorld.y.max(0).mul(0.68).add(0.32)
       const bounce = vec3(0.066, 0.077, 0.102).mul(normalWorld.y.mul(-0.27).add(0.61))
       const illumination = vec3(1, 0.58, 0.29).mul(warmth).mul(downlight).mul(0.76).add(bounce)

@@ -101,8 +101,12 @@
         <dt>Rolling tires</dt><dd></dd>
         <dt>Particles</dt><dd></dd>
         <dt>Live particle rebounds</dt><dd></dd>
+        <dt>People walking</dt><dd></dd>
+        <dt>Buildings / damaged sites</dt><dd></dd>
+        <dt>Home doors / shop panes</dt><dd></dd>
+        <dt>Streetlights</dt><dd></dd>
       </dl>
-      <small>Largest gaps within 70 m. Check shoes at 40 mm and tires at 25 mm.</small>
+      <small>Street counts and largest contact gaps within 70 m. Check shoes at 40 mm and tires at 25 mm.</small>
     </aside>
     <dialog id="panel">
       <div class="top">
@@ -278,6 +282,7 @@
             >Seattle basemap</a
           >. Download <a id="buildingDownload" download="buildings.json">central buildings</a>,
           <a id="northDownload" download="north-buildings.json">northern buildings</a>,
+          <a id="passageDownload" download="passages.json">street passage geometry</a>,
           <a id="waterDownload" download="water.json">central water</a> or the
           <a id="shoreDownload" download="shoreline.json">expanded shoreline</a>.
         </p>
@@ -349,6 +354,7 @@
           />
           <datalist id="streetNames"></datalist>
           <button id="streetGo">Track street</button>
+          <button id="streetVisit">Fly here</button>
           <button id="overview">Overview</button>
         </div>
         <div id="travel">

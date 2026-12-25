@@ -3,7 +3,7 @@
   position: fixed;
   top: clamp(68px, 11vh, 114px);
   left: var(--pad);
-  width: min(283px, 90vw);
+  width: min(302px, 90vw);
   padding: 13px 15px;
   border: 1px solid var(--line);
   border-radius: 12px;
@@ -61,4 +61,14 @@
 #inspection dd.warning {
   color: #ffc078;
   font-weight: 700;
+}
+
+#inspection dt:nth-of-type(8), #inspection dd:nth-of-type(8) {
+  padding-top: 7px;
+  border-top: 1px solid var(--line);
+}
+@media (max-height: 425px) {
+  #inspection { top: 48px; font-size: 10px; }
+  #inspection small { display: none; }
+  #inspection dl {gap: 2px 6px; padding-top: 4px;}
 }

@@ -1,3 +1,7 @@
+import type { Building } from './buildings'
+import type { Camera, Vector3 } from 'three'
+import { blockStats } from './blockStats'
+import { pedestrianCoverage } from './urbanTraffic'
 import { pavementHeight, pavementKind } from './urbanSurface'
 import { land, sole, type Player } from './world'
 import type { streetParticles } from './streetParticles'
@@ -12,6 +16,9 @@ export function inspection(
   device: HTMLElement,
   panel: HTMLDialogElement,
   particles: ReturnType<typeof streetParticles>,
+  buildings: Building[],
+  lamps: Vector3[],
+  camera: Camera,
 ) {
   const card = document.getElementById('inspection')!
   const button = document.getElementById('inspect')!
@@ -83,6 +90,11 @@ export function inspection(
     gap(4, traffic.tires, traffic.maxTireGap, 0.025)
     rows[5].textContent = (fx.backend === 'webgpu' ? 'WebGPU' : 'CPU') + ' · ' + fx.active + ' live'
     rows[6].textContent = String(fx.bounces)
+    const block = blockStats(buildings, lamps, camera.position)
+    rows[7].textContent = String(pedestrianCoverage().near70)
+    rows[8].textContent = block.standing + ' / ' + block.damaged
+    rows[9].textContent = block.entries + ' / ' + block.displays
+    rows[10].textContent = String(block.lights)
   }
   return { toggle, sample }
 }

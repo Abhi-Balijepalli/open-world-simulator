@@ -1,7 +1,7 @@
 import { cos30, eastScale, southScale, type Region } from './elevation.ts'
 import { streets } from './streets.ts'
 import { districtRoads } from './urbanNetwork.ts'
-import { land, random, type Point } from './world.ts'
+import { land, type Point } from './world.ts'
 
 type Line = (typeof streets)[number]
 
@@ -111,33 +111,15 @@ export function paintStreets(c: CanvasRenderingContext2D, g: Region) {
       c.stroke()
     }
   }
-  const lamps: Point[] = []
   c.lineCap = 'butt'
   for (const { points, width, begin: entry, end: exit, length } of links) {
-    const a = points[0]
     if (length < entry + exit + 13) continue
-    const rand = random(Math.round(a.x * 85873 + a.z * 16383))
     let along = 0
-    let lampAt = entry + 4 + rand() * 9
-    let side = rand() < 0.5 ? -1 : 1
     for (let j = 1; j < points.length; j++) {
       const p = points[j - 1],
         q = points[j]
       const span = Math.hypot(q.x - p.x, q.z - p.z)
       if (span === 0) continue
-      // Alternate curb sides along each arterial. These are inferred pools
-      // of light for distant views, independent of modeled campus fixtures.
-      while (lampAt < along + span && lampAt < length - exit - 3) {
-        const offset = side * (width * 0.5 - 0.92)
-        const dx = (q.x - p.x) / span,
-          dz = (q.z - p.z) / span
-        lamps.push({
-          x: p.x + dx * (lampAt - along) - dz * offset,
-          z: p.z + dz * (lampAt - along) + dx * offset,
-        })
-        lampAt += (width >= 12 ? 27 : 42) + rand() * 8
-        side *= -1
-      }
       const start = Math.max(0, (entry ? entry + 4.8 : 0) - along)
       const end = Math.min(span, length - (exit ? exit + 4.8 : 0) - along)
       c.save()
@@ -170,19 +152,5 @@ export function paintStreets(c: CanvasRenderingContext2D, g: Region) {
       along += span
     }
   }
-  // Store the falloff in inverse alpha. The straight-colour texture upload
-  // keeps all three surface channels available to the terrain shader.
-  const stamp = document.createElement('canvas')
-  stamp.width = stamp.height = 48
-  const ctx = stamp.getContext('2d')!
-  const glow = ctx.createRadialGradient(24, 24, 0, 24, 24, 24)
-  glow.addColorStop(0, '#000000bf')
-  glow.addColorStop(0.18, '#0000006f')
-  glow.addColorStop(0.58, '#00000021')
-  glow.addColorStop(1, '#00000000')
-  ctx.fillStyle = glow
-  ctx.fillRect(0, 0, 48, 48)
-  c.globalCompositeOperation = 'destination-out'
-  for (const p of lamps) c.drawImage(stamp, p.x - 13, p.z - 13, 26, 26)
   c.restore()
 }

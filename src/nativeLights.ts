@@ -57,7 +57,9 @@ function halos(scene: T.Scene, source: T.Points) {
     .div(shifted.z.negate().max(0.1))
     .clamp(data ? 3 : 4, data ? 102 : 144)
   const delta = positionGeometry.xy.mul(px).mul(2).div(viewportSize).mul(clip.w)
-  m.vertexNode = clip.add(vec4(delta, 0, 0))
+  m.vertexNode = clip.add(
+    vec4(data ? delta : delta.mul(distance.smoothstep(495, 500).oneMinus()), 0, 0),
+  )
   // A custom clip position leaves positionView at the origin of the quad.
   // Depth-test the actual lamp against cars, trees and opaque buildings.
   m.depthNode = viewZToLogarithmicDepth(varying(shifted.z), cameraNear, cameraFar)
@@ -72,7 +74,7 @@ function halos(scene: T.Scene, source: T.Points) {
       streak.add(scatter).mul(light.x),
     )
   } else {
-    const falloff = varying(distance.smoothstep(1, 7).mul(distance.smoothstep(135, 740).oneMinus()))
+    const falloff = varying(distance.smoothstep(1, 7).mul(distance.smoothstep(135, 500).oneMinus()))
     const scatter = r.mul(r).mul(-5).exp().mul(0.185).add(r.mul(-20).exp().mul(2.75))
     m.fragmentNode = vec4(vec3(1, 0.69, 0.37), scatter.mul(falloff))
   }

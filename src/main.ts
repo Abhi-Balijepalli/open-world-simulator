@@ -1,3 +1,4 @@
+import { streetVisits } from './streetVisit'
 import { grassland } from './grassland'
 import { districtName, margin } from './flightArea'
 import { inspection } from './inspection'
@@ -6,7 +7,7 @@ import { pilotWeapons } from './pilotWeapons'
 import { streetParticles } from './streetParticles'
 import { pilotProbe } from './pilotProbe'
 import { renderBackend } from './renderBackend'
-import { trafficCameraDistance, trafficContacts } from './urbanTraffic'
+import { trafficCameraDistance, trafficContacts, pedestrianCoverage } from './urbanTraffic'
 import { optics } from './optics'
 import { startingView, viewpoints, destinations as sites } from './viewpoints'
 import { cityLight } from './cityLight'
@@ -23,7 +24,8 @@ import { daylight, conditions } from './climate'
 import pathData from '../data/paths.json' with { type: 'json' }
 import './style.css'
 import { stored, localMenu, resolveStreetName } from './local'
-import buildingData from '../data/buildings.json' with { type: 'json' }
+import buildingData from '../data/buildings.json'
+import passageData from '../data/passages.json' with { type: 'json' }
 import { northFootprints } from './footprints'
 import roofData from '../data/roof-heights.json' with { type: 'json' }
 import shorelineData from '../data/shoreline.json' with { type: 'json' }
@@ -108,7 +110,7 @@ const pilotSky = renderer instanceof T.WebGLRenderer ? pilotProbe(renderer, scen
 const canopy = vegetation(scene, buildings)
 const lawn = grassland(scene, buildings)
 const particles = streetParticles(scene, backend.device)
-const streetscape = urban(scene, particles.emit)
+const streetscape = urban(scene, particles.emit, buildings)
 const mist = cityLight(scene, buildings)
 const lift = flightToggle(pavementHeight)
 const weapons = pilotWeapons(scene, camera, physics, say)
@@ -407,6 +409,24 @@ el('overview').onclick = () => {
   clearStreet()
   chart(p, buildings, target, true)
 }
+const visits = streetVisits(buildings, pavementHeight)
+function flyHere(visit: ReturnType<typeof visits.section>) {
+  if (!visit) {
+    input.setCustomValidity('No clear street approach inside the flight area. Try Track street.')
+    input.reportValidity()
+    return
+  }
+  resetPilot()
+  Object.assign(p, visit.player)
+  input.value = visit.name
+  followStreet(visit.name, p)
+  panel.close()
+  lastChart = -1
+  say(visit.name)
+}
+el('streetVisit').onclick = () => {
+  if (findStreet()) flyHere(visits.nearest(input.value, p))
+}
 el('streetGo').onclick = () => {
   if (!findStreet()) return
   panel.close()
@@ -415,6 +435,7 @@ el('streetGo').onclick = () => {
 for (const [id, data] of [
   ['dataDownload', pathData],
   ['buildingDownload', buildingData],
+  ['passageDownload', passageData],
   ['northDownload', northFootprints],
   ['waterDownload', waterData],
   ['shoreDownload', shorelineData],
@@ -538,13 +559,27 @@ document.onmousemove = (e) => {
 const key = (s: string) => Number(keys.has(s))
 let last = performance.now(),
   lastChart = -1
-const monitor = inspection(backend.name, canvas, el('device'), panel, particles)
+const monitor = inspection(
+  backend.name,
+  canvas,
+  el('device'),
+  panel,
+  particles,
+  buildings,
+  scene.userData.lampCenters,
+  camera,
+)
 const launch = new URLSearchParams(location.search)
 const inspect = launch.has('inspect')
 const start = startingView(inspect ? 'broad-street-sidewalk' : launch.get('start'))
 if (start >= 0) {
   starts.selectedIndex = start
   el('visit').click()
+}
+const section = launch.get('section')
+if (section && /^\d{1,5}$/.test(section)) {
+  const block = visits.section(Number(section))
+  if (block) flyHere(block)
 }
 if (inspect) {
   monitor.toggle()
@@ -710,6 +745,9 @@ if (import.meta.env.DEV && new URLSearchParams(location.search).has('qa')) {
       launchers: weapons.launchers,
       lift,
       particles,
+      visits,
+      pedestrianCoverage,
+      trafficContacts,
       buildings,
       p,
       controls,

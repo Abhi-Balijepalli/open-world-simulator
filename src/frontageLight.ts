@@ -1,3 +1,4 @@
+import type { curbFixtures } from './curbFixtures'
 import * as T from 'three'
 import type { Building } from './buildings'
 
@@ -28,7 +29,7 @@ export function displayWindows(faces: number[], first: number, positions: number
   return windows.length ? windows : undefined
 }
 
-export function frontageLight(buildings: Building[]) {
+export function frontageLight(buildings: Building[], plan?: ReturnType<typeof curbFixtures>) {
   const bins = new Map<number, Building[]>()
   const key = (x: number, z: number) => z * 65536 + x
   for (const b of buildings) {
@@ -37,6 +38,17 @@ export function frontageLight(buildings: Building[]) {
     bin.push(b)
     bins.set(k, bin)
   }
+  const props = new Map<number, { x: number; z: number; r: number }[]>()
+  if (plan)
+    for (const group of [plan.lamps, plan.hydrants, plan.crossings, plan.bins]) {
+      const r = group === plan.bins ? 0.47 : group === plan.crossings ? 0.21 : 0.32
+      for (const { x, z } of group) {
+        const k = key(Math.floor(x / radius), Math.floor(z / radius))
+        const list = props.get(k) ?? []
+        list.push({ x, z, r })
+        props.set(k, list)
+      }
+    }
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 768
   const c = canvas.getContext('2d', { alpha: false })!
@@ -65,6 +77,7 @@ export function frontageLight(buildings: Building[]) {
     // narrow contact shadow, independent of the baked terrain occlusion.
     c.beginPath()
     const lights: Pane[] = []
+    const overhead: { x: number; z: number }[] = []
     const ix = Math.floor(x / radius),
       iz = Math.floor(z / radius)
     for (let i = ix - 2; i <= ix + 2; i++)
@@ -78,9 +91,12 @@ export function frontageLight(buildings: Building[]) {
             Math.abs(z - b.z) > radius + 8 + b.d / 2
           )
             continue
-          c.moveTo(b.ring[0].x, b.ring[0].z)
-          for (const p of b.ring) c.lineTo(p.x, p.z)
-          c.closePath()
+          if (b.passage?.lights && b.hp === 3) overhead.push(...b.passage.lights)
+          for (const wall of b.passage?.supports ?? [b.ring]) {
+            c.moveTo(wall[0].x, wall[0].z)
+            for (const p of wall) c.lineTo(p.x, p.z)
+            c.closePath()
+          }
           if (b.windows && b.hp === 3)
             for (const w of b.windows) {
               if (Math.abs(x - w.x) < radius + 6 && Math.abs(z - w.z) < radius + 6) lights.push(w)
@@ -97,6 +113,21 @@ export function frontageLight(buildings: Building[]) {
       c.strokeStyle = color
       c.stroke()
     }
+    // A broad penumbra and a tight core under each base at pavement level.
+    for (const spread of [2.7, 1]) {
+      c.beginPath()
+      for (let i = ix - 1; i <= ix + 1; i++)
+        for (let j = iz - 1; j <= iz + 1; j++) {
+          const cell = props.get(key(i, j))
+          if (cell)
+            for (const p of cell) {
+              c.moveTo(p.x + p.r * spread, p.z)
+              c.arc(p.x, p.z, p.r * spread, 0, Math.PI * 2)
+            }
+        }
+      c.fillStyle = spread === 1 ? '#0000ce' : '#00002c'
+      c.fill()
+    }
     // Reserve eight counts in both light channels for the paved apron.
     // This keeps foundation shadows independent of sidewalk coverage.
     c.beginPath()
@@ -110,6 +141,14 @@ export function frontageLight(buildings: Building[]) {
     }
     c.fillStyle = '#080800'
     c.fill()
+    for (const { x, z } of overhead) {
+      const gradient = c.createRadialGradient(x, z, 0, x, z, 7.5)
+      gradient.addColorStop(0, '#545600')
+      gradient.addColorStop(0.52, '#272000')
+      gradient.addColorStop(1, '#000000')
+      c.fillStyle = gradient
+      c.fillRect(x - 7.5, z - 7.5, 15, 15)
+    }
     for (const pane of lights) {
       const { x, z, dx, dz, tile } = pane
       const w = Math.hypot(dx, dz)
