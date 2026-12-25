@@ -63,6 +63,8 @@ export function grassland(scene: T.Scene, buildings: Building[]) {
   scene.add(mesh)
   const last = new T.Vector3(Infinity, Infinity, Infinity)
   let previous = -1
+  const neighborhood = new T.Vector3(Infinity, Infinity, Infinity)
+  let lots: Building[] = []
   return (elapsed: number, camera: T.Camera, quality: number) => {
     time.value = elapsed
     const eye = camera.position
@@ -80,7 +82,15 @@ export function grassland(scene: T.Scene, buildings: Building[]) {
     }
     previous = quality
     last.copy(eye)
-    const count = scatter(eye, quality, cover, paving, buildings, roots, variation)
+    // The largest blade patch reaches 15 m. Cache another 32 m of
+    // surrounding footprints for the next forty placement updates.
+    if (eye.distanceToSquared(neighborhood) > 32 ** 2) {
+      neighborhood.copy(eye)
+      lots = buildings.filter(
+        (b) => Math.abs(b.x - eye.x) < b.w * 0.5 + 48 && Math.abs(b.z - eye.z) < b.d * 0.5 + 48,
+      )
+    }
+    const count = scatter(eye, quality, cover, paving, lots, roots, variation)
     mesh.visible = count > 0
     geometry.instanceCount = count
     if (!count) return

@@ -91,3 +91,9 @@ test('terrain road contacts use the rendered width and sidewalks without overrid
   assert.equal(streetKind(intersection, -1, 15), 'ground')
   assert.equal(streetKind(intersection, 43, 15), 'asphalt')
 })
+
+test('the rounded sidewalk at 22nd and Ballard excludes grass up to its visible edge', () => {
+  assert.equal(streetKind(data, 311, -5851), 'concrete')
+  assert.equal(streetKind(data, 311, -5850), 'concrete')
+  assert.equal(streetKind(data, 311, -5848), 'ground')
+})

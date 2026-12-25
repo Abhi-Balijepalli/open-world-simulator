@@ -228,7 +228,8 @@ export class Fleet {
       m.castShadow = this.shadows
       m.receiveShadow = true
       m.count = 0
-      m.instanceMatrix.setUsage(T.DynamicDrawUsage)
+      // refresh marks the matrix version only after a move or quality change.
+      // DynamicDrawUsage bypasses that check on the native WebGPU backend.
       scene.add(m)
       return m
     }
@@ -255,15 +256,21 @@ export class Fleet {
     m.count = 0
     const radius = this.range * [0.5, 0.75, 1, 1.45][quality]
     this.cutoffSquared = [26, 44, 63, 92][quality] ** 2
-    if (this.far) {
-      this.far.count = 0
-      this.far.instanceMatrix.needsUpdate = true
-    }
+    if (this.far) this.far.count = 0
     for (const pose of this.transforms) {
       const d = this.distance(pose)
       if (d < radius * radius) this.move(pose, d)
     }
-    m.instanceMatrix.needsUpdate = true
+    this.upload(m, force)
+    if (this.far) this.upload(this.far, force)
+  }
+  private upload(mesh: T.InstancedMesh, streaming: boolean) {
+    // Animated fleets append walkers and cars after refresh. Only fixed
+    // street furniture already knows its final visible instance count.
+    const buffer = mesh.instanceMatrix
+    buffer.clearUpdateRanges()
+    if (!streaming && mesh.count > 0) buffer.addUpdateRange(0, mesh.count * 16)
+    if (streaming || mesh.count > 0) buffer.needsUpdate = true
   }
   move(matrix: T.Matrix4, d?: number, dye?: T.Color) {
     const m =

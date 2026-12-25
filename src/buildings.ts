@@ -197,6 +197,9 @@ class Batch {
     const paint = (hp: number) => {
       const pos = this.geometry.getAttribute('position')
       for (let i = begin; i < end; i++) pos.setY(i, hp ? this.originalY[i] : -300)
+      // Several lots in one district may be hit before the next draw.
+      // Queue each changed span instead of replacing the whole district.
+      if (pos instanceof T.BufferAttribute) pos.addUpdateRange(begin * 3, (end - begin) * 3)
       pos.needsUpdate = true
     }
     return { paint, windows }

@@ -112,8 +112,7 @@ export function blades() {
   geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
   geometry.setAttribute('normal', new T.Float32BufferAttribute(normals, 3))
   geometry.setIndex(faces)
-  const attribute = () =>
-    new T.InstancedBufferAttribute(new Float32Array(18000 * 4), 4).setUsage(T.DynamicDrawUsage)
+  const attribute = () => new T.InstancedBufferAttribute(new Float32Array(18000 * 4), 4)
   const roots = attribute(),
     variation = attribute()
   geometry.setAttribute('root', roots)

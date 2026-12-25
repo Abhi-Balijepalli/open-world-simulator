@@ -221,7 +221,8 @@ export function vegetation(scene: T.Scene, buildings: Building[] = []) {
     if (shadow) mesh.customDepthMaterial = depth
     mesh.castShadow = shadow
     mesh.receiveShadow = shadow
-    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+    // Keep versioned uploads. DynamicDrawUsage makes WebGPU resubmit every
+    // matrix in the city even when CanopyView skipped the entire update.
     batches.push(mesh)
     group.add(mesh)
     return mesh

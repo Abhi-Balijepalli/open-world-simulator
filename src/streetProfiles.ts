@@ -127,7 +127,10 @@ export function streetKind(data: ReturnType<typeof streetProfiles>, x: number, z
     p = data.profiles
   const first = range >>> 8,
     limit = first + (range & 255)
-  let walk = false
+  let edge = 7,
+    adjacent = 7,
+    forwardX = 0,
+    forwardZ = 0
   for (let j = first; j < limit; j++) {
     const i = data.refs[j] * 8,
       dx = x - p[i],
@@ -138,9 +141,21 @@ export function streetKind(data: ReturnType<typeof streetProfiles>, x: number, z
     const distance = (dx - along * tx) ** 2 + (dz - along * tz) ** 2
     const half = p[i + 5]
     if (distance <= half * half) return 'asphalt'
-    if (distance <= (half + 3.1) ** 2) walk = true
+    if (distance > (half + 7) ** 2) continue
+    const d = Math.sqrt(distance) - half
+    if (Math.abs(tx * forwardX + tz * forwardZ) < 0.86)
+      adjacent = Math.min(adjacent, Math.max(edge, d))
+    if (d < edge) {
+      edge = d
+      forwardX = tx
+      forwardZ = tz
+    }
   }
-  return walk ? 'concrete' : 'ground'
+  // Match the rounded curb return in both street shaders. The union
+  // of straight sidewalks alone leaves grass rooted in concrete corners.
+  const corner = Math.max(0, 3 - (adjacent - edge))
+  edge -= (corner * corner) / 12
+  return edge <= 0 ? 'asphalt' : edge <= 3.1 ? 'concrete' : 'ground'
 }
 
 // The renderer and contact queries share one CPU array. Looking up a road
