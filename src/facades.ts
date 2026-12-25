@@ -38,6 +38,7 @@ function tile(width: number, seed: number) {
     const glass = new T.CanvasTexture(glazing)
     glass.wrapS = glass.wrapT = T.RepeatWrapping
     glass.anisotropy = 4
+    mat.userData.facade = { style, width, glass }
     // A shared mask keeps tint, specularity and the recessed rooms on
     // the glass, leaving concrete and brick reveals diffuse.
     mat.customProgramCacheKey = () => String(style)
