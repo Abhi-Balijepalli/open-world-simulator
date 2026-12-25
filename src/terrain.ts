@@ -219,6 +219,7 @@ function gridMesh(scene: T.Scene, g: Region, inner?: Region) {
       const uv = new T.BufferAttribute(new Float32Array(size * 2), 2)
       const tint = new T.BufferAttribute(new Float32Array(size * 3), 3)
       const indices: number[] = []
+      let summit = 0
       for (let i = 0; i < size; i++) {
         const col = ix + (i % (nx + 1)),
           row = iz + Math.floor(i / (nx + 1))
@@ -234,6 +235,7 @@ function gridMesh(scene: T.Scene, g: Region, inner?: Region) {
         if (regional && y < 0.2) y = -2
         // Distant terrain includes a first-order correction for Earth curvature.
         if (g.name === 'ranges') y -= Math.max(0, x * x + z * z - 400e6) / 12742000
+        summit = Math.max(summit, y)
         pos.setXYZ(i, x, y, z)
         uv.setXY(i, col / (g.cols - 1), 1 - row / (g.rows - 1))
         if (!mat.map) {
@@ -254,6 +256,9 @@ function gridMesh(scene: T.Scene, g: Region, inner?: Region) {
       const m = new T.Mesh(geo, mat)
       m.name = '3DEP ' + g.name
       m.userData.terrain = true
+      // At sunset the ridge itself blocks direct light on east-facing
+      // slopes. Only elevated city tiles enter the cached shadow pass.
+      m.castShadow = urbanGrid(g) && summit > 40
       if (inner) {
         geo.computeBoundingSphere()
         const { center, radius } = geo.boundingSphere!

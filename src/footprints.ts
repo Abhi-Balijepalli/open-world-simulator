@@ -8,7 +8,11 @@ import type { Outlines } from './local'
 const estimates: Record<number, number> = heights
 export const footprints: Outlines = (original as Outlines).map(([height, ring], index) => [
   height || estimates[index] || 0,
-  ring,
+  // Class 2 returns on both sides of KIRO's south pier show open ground
+  // under the feed lines. Keep the equipment hut and its source record.
+  index === 3258 && ring.length === 8 && ring[0][0] === 47.632993 && ring[0][1] === -122.356592
+    ? ring.slice(3, 7)
+    : ring,
 ])
 
 // New districts are independent of the core's indexed roof heights and

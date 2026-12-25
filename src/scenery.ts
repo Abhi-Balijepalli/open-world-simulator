@@ -2,6 +2,7 @@ import { sceneCulling } from './sceneCulling'
 import { ballardCommons } from './ballardCommons'
 import { interbay } from './interbay'
 import { drawCampus } from './campus'
+import { queenAnne } from './queenAnne'
 import { skyline } from './buildings'
 import { landscape } from './terrain'
 import * as T from 'three'
@@ -50,6 +51,7 @@ export function pipe(p: T.Object3D, c: number, a: T.Vector3, b: T.Vector3, r: nu
 export function city(scene: T.Scene, local?: import('./local').Outlines) {
   landscape(scene)
   drawCampus(scene)
+  queenAnne(scene)
   const buildings = skyline(scene, local)
   waterfront(scene, buildings)
   const bridge = ballardBridge(scene)
@@ -64,7 +66,7 @@ export function city(scene: T.Scene, local?: import('./local').Outlines) {
       !(obj.material instanceof T.MeshBasicMaterial)
     ) {
       obj.receiveShadow = true
-      obj.castShadow = obj.position.y >= 0 && !obj.userData.terrain && !obj.userData.movingLift
+      if (!obj.userData.terrain) obj.castShadow = obj.position.y >= 0 && !obj.userData.movingLift
     }
   })
   return buildings

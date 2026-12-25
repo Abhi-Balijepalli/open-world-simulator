@@ -76,3 +76,18 @@ test('all presets preserve direct terrain contact and the entire Seattle Center 
   assert.equal(terrainStride('ranges', 75000, 2), 2)
   assert.equal(terrainStride('ranges', 75000, 3), 1)
 })
+
+test('distant city meshes keep a local summit missed by all four coarse corners', () => {
+  const { source, pos, pitch } = fixture(32, 24)
+  const peak = 11 * pitch + 5
+  const shoulder = peak + 1
+  pos[3 * peak + 1] = 143.2
+  pos[3 * shoulder + 1] = 142
+  for (const step of [2, 4]) {
+    const indices = terrainIndices(32, 24, source, pos, step, true)
+    assert.ok(indices.includes(peak))
+    assert.ok(indices.includes(shoulder))
+    assert.ok(indices.length < source.length)
+    assert.deepEqual(boundary(indices, pitch), boundary(source, pitch))
+  }
+})

@@ -31,6 +31,19 @@ export function terrainIndices(
       }
       // Leave nested cutouts, sea-level crossings and high peaks untouched.
       if (!complete || (city ? min <= 3 : min <= 0 && max >= 0) || max > 1100) continue
+      // Retain crests that would drop below the four sampled corners.
+      // A steep, continuous grade still gets the normal distance reduction.
+      if (city) {
+        const first = 3 * (z * pitch + x) + 1
+        const last = first + 3 * stride * pitch
+        const highestCorner = Math.max(
+          positions[first],
+          positions[first + 3 * stride],
+          positions[last],
+          positions[last + 3 * stride],
+        )
+        if (max - highestCorner > 0.75) continue
+      }
       simple[(z / stride) * cols + x / stride] = 1
     }
   }

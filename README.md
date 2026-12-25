@@ -51,6 +51,8 @@ For a [street-level flight](docs/asset-library/architecture.md), try `?renderer=
 
 To inspect [building finishes](docs/asset-library/architecture.md#building-finishes), choose **Bellevue Avenue** for red brick, **Westlake Avenue** for slate-colored plaster or **Ballard rooftops** for shingles. Press **Y** for the scenic camera. Mapped colors and materials cover part of the city. The remaining buildings use estimated finishes.
 
+For the [Queen Anne skyline](docs/asset-library/queen-anne.md), choose **M → Start from → Queen Anne Hill**. Try **Queen Anne climb** for the steep stretch above Prospect Street or **Kerry Park** for sunset over downtown. Press **Y** and then **]** to zoom in.
+
 For a northbound flight, open **M → Start from → Interbay to Ballard → Go there** or append `?renderer=webgpu&start=interbay-to-ballard` to the local URL. Hold **W** to cross Salmon Bay, add **Shift** for boost and press **B** to brake. **M** also offers the bridge, locks and a ground-level lawn at Seattle Center. The dashed perimeter marks the fog bank. When the turn cue appears, reverse with **S** or turn the camera and fly back. [Route and coverage](docs/north-geography.md).
 
 Use **M → Street name → Fly here** to arrive above the nearest open section of a named street. **Track street** keeps your position. The [street survey](docs/realism.md#survey-the-city) can also open individual sections by number.

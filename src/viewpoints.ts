@@ -202,6 +202,16 @@ export const viewpoints = [
     -0.338,
     'Ballard',
   ),
+  pose('Queen Anne Hill', -457, 86, -537, -2.36, 0.083),
+  pose(
+    'Queen Anne climb',
+    -24.107,
+    terrainHeight(-24.107, -1068.071) + 2.85,
+    -1068.071,
+    -2.572,
+    0.14,
+  ),
+  pose('Kerry Park', -209.61, terrainHeight(-209.61, -1267.1) + 2.45, -1267.1, -0.105, 0.016),
 ]
 
 export function startingView(name: string | null) {

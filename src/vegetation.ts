@@ -2,6 +2,7 @@ import * as T from 'three'
 import crowns from '../assets/vegetation/crowns.json' with { type: 'json' }
 import northern from '../assets/vegetation/north-crowns.json' with { type: 'json' }
 import { landmarkFootprint } from './campus-sites'
+import { withinTowerBase } from './queenAnne'
 import type { Building } from './buildings'
 import { clamp, grid, random, terrainHeight } from './world'
 import { nearby } from './streets'
@@ -23,7 +24,7 @@ function grove(buildings: Building[]) {
   for (const [e, s, dm, light] of [...crowns, ...northern]) {
     const point = grid(47.6205 - s / 111200, -122.3493 + e / 75000)
     const { x, z } = point
-    if (!urbanLand(x, z) || landmarkFootprint(x, z)) continue
+    if (!urbanLand(x, z) || landmarkFootprint(x, z) || withinTowerBase(x, z)) continue
     const gap = nearby(x, z, 5).clearance
     if (gap < 0.32) continue
     const rnd = random(e * 3667 + s * 37213)
