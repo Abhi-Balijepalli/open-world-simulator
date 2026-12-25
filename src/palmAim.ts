@@ -22,6 +22,8 @@ export function palmAim(body: T.Object3D, camera: T.Camera) {
     })
   })
   let weighted = false,
+    prior = 0,
+    mix = 0,
     age = Infinity
   function prepare() {
     if (!weighted) return
@@ -31,16 +33,20 @@ export function palmAim(body: T.Object3D, camera: T.Camera) {
   return {
     prepare,
     fire() {
+      prior = mix
       age = 0
     },
     reset() {
       prepare()
       age = Infinity
+      mix = prior = 0
     },
     tick(dt: number) {
       age += dt
-      const mix =
-        T.MathUtils.smoothstep(age, 0.018, 0.197) * (1 - T.MathUtils.smoothstep(age, 0.34, 0.6))
+      // A repeat shot can arrive before both elbows have relaxed.
+      mix =
+        T.MathUtils.lerp(prior, 1, T.MathUtils.smoothstep(age, 0.018, 0.197)) *
+        (1 - T.MathUtils.smoothstep(age, 0.34, 0.6))
       if (!mix) return
       camera.getWorldDirection(forward)
       up.setFromMatrixColumn(camera.matrixWorld, 1)

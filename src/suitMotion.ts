@@ -101,7 +101,7 @@ export function flightMixer(model: T.Object3D, clips: T.AnimationClip[]) {
     event = fire = undefined
     lockout = 0
   }
-  function tick(dt: number, p: SuitFrame) {
+  function tick(dt: number, p: SuitFrame, brace = 0) {
     if (preview) {
       state = preview.getClip().name
       mixer.update(dt)
@@ -151,8 +151,8 @@ export function flightMixer(model: T.Object3D, clips: T.AnimationClip[]) {
     const target = falling || swimming ? 1 : smoothstep(fast, 7, 58)
     cruise = damp(
       cruise,
-      grounded || p.braking ? 0 : target,
-      grounded || p.braking ? 14 : 7.5,
+      grounded || p.braking ? 0 : target * (1 - brace),
+      grounded || p.braking || brace ? 14 : 7.5,
       decay,
     )
     sprint = damp(sprint, p.boost && !falling && !p.braking ? 1 : 0, 9, decay)
@@ -162,7 +162,7 @@ export function flightMixer(model: T.Object3D, clips: T.AnimationClip[]) {
     crouch = damp(crouch, p.crouch && grounded && kneel ? 1 : 0, 12, decay)
     bankAngle = damp(
       bankAngle,
-      clamp((turn * 0.24 + p.strafe * 0.34) * (1 - ground), -0.86, 0.86),
+      clamp((turn * 0.24 + p.strafe * 0.34) * (1 - ground) * (1 - brace), -0.86, 0.86),
       7,
       decay,
     )

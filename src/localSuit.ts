@@ -1,4 +1,5 @@
 import { palmAim } from './palmAim'
+import { overdrivePose } from './overdrivePose'
 import { lightPilot } from './pilotLighting'
 import * as T from 'three'
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
@@ -74,6 +75,7 @@ function character(camera: T.PerspectiveCamera, asset: GLTF) {
   const scale = sole / height
   body.scale.multiplyScalar(scale)
   body.position.y = -sole
+  const core = overdrivePose(body, camera)
   // A skinned mesh changes shape as the pilot goes prone. The pilot is
   // already hidden explicitly in helmet and scenery views.
   body.traverse((m) => {
@@ -105,29 +107,40 @@ function character(camera: T.PerspectiveCamera, asset: GLTF) {
   ) {
     rig.visible = !first
     hands.group.visible = first
+    const brace = core.prepare(dt)
     aim.prepare()
-    const pose = mixer.tick(dt, p)
+    const pose = mixer.tick(dt, p, brace)
     rig.position.set(p.x, p.y, p.z)
     rig.rotation.set(pose.pitch, -p.yaw, pose.roll, 'YXZ')
     aim.tick(dt)
+    core.pose(p)
     rig.updateMatrixWorld(true)
+    core.locate()
     for (let i = 0; i < 2; i++) {
       feet[i].setFromMatrixPosition(markers[i].matrixWorld)
       palms[i].setFromMatrixPosition(markers[2 + i].matrixWorld)
     }
     if (first) {
-      hands.update(time, tool, charge, shot, p.speed)
+      hands.update(time, tool, charge, Math.max(shot, brace * 0.52), p.speed)
       return
     }
     localMatrix.copy(rig.matrixWorld).invert()
+    const stabilization = p.grounded || p.wet ? 0 : core.stabilizer
     boots.forEach((holder, i) => {
       holder.position.copy(feet[i]).applyMatrix4(localMatrix)
-      holder.rotation.x = pose.cruise * Math.PI * 0.5
+      holder.rotation.set(
+        pose.cruise * Math.PI * 0.5 + stabilization * 0.27,
+        0,
+        stabilization * (i ? -0.25 : 0.25),
+      )
     })
+    pose.airPower *= 1 + 0.46 * stabilization
     exhaust.burn(time, pose, p)
   }
   return {
     model: rig,
+    overdrive: core.overdrive,
+    emitter: core.emitter,
     feet,
     hands: hands.group,
     animate,
@@ -146,10 +159,12 @@ function character(camera: T.PerspectiveCamera, asset: GLTF) {
       return mixer.state
     },
     reset() {
+      core.reset()
       aim.reset()
       mixer.reset()
     },
     play(name: string) {
+      core.reset()
       aim.reset()
       mixer.play(name)
     },
