@@ -134,6 +134,8 @@ const climate = el('climate') as HTMLSelectElement
 conditions.forEach((cfg) => climate.add(new Option(cfg.name)))
 const sensitivity = el('sensitivity') as HTMLInputElement
 const hints = el('showHints') as HTMLInputElement
+const cameraMotion = el('cameraMotion') as HTMLInputElement
+cameraMotion.checked = !matchMedia('(prefers-reduced-motion: reduce)').matches
 const check = el('check') as HTMLButtonElement
 let sample = 0,
   frames = 0
@@ -182,6 +184,7 @@ function resize() {
 }
 function preferences() {
   el('hints').hidden = !hints.checked
+  controls.shake = cameraMotion.checked
   resize()
   try {
     localStorage.setItem(
@@ -192,6 +195,7 @@ function preferences() {
         hints.checked,
         climate.selectedIndex,
         'sunset',
+        cameraMotion.checked,
       ]),
     )
   } catch {}
@@ -205,10 +209,11 @@ try {
     climate.selectedIndex = settings[4] === 'sunset' && sky === 1 ? 1 : 0
     sensitivity.value = look
     hints.checked = show
+    if (typeof settings[5] === 'boolean') cameraMotion.checked = settings[5]
   }
 } catch {}
 preferences()
-climate.onchange = pref.onchange = sensitivity.onchange = hints.onchange = preferences
+for (const input of [climate, pref, sensitivity, hints, cameraMotion]) input.onchange = preferences
 window.onresize = resize
 check.onclick = () => {
   sample = performance.now()
@@ -216,8 +221,10 @@ check.onclick = () => {
   check.disabled = true
   el('device').textContent = 'Measuring this scene…'
 }
-function say(message: string) {
-  el('notice').textContent = message
+function say(message: string, location = false) {
+  const notice = el('notice')
+  notice.classList.toggle('destination', location)
+  notice.textContent = message
   noticeUntil = elapsed + 2
 }
 // Scenic flight keeps the same navigation, speeds and collision rules.
@@ -329,7 +336,7 @@ function home() {
   target = 0
   clearStreet()
   panel.close()
-  say('Seattle Center')
+  say('Seattle Center', true)
 }
 function openPage(title: string) {
   reactor.cancel()
@@ -381,7 +388,7 @@ el('visit').onclick = () => {
   target = view.target
   panel.close()
   lastChart = -1
-  say(view.name)
+  say(view.name, true)
 }
 const input = el('streetSearch') as HTMLInputElement
 for (const name of streetNames) el('streetNames').append(new Option(name, name))
@@ -429,7 +436,7 @@ function flyHere(visit: ReturnType<typeof visits.section>) {
   followStreet(visit.name, p)
   panel.close()
   lastChart = -1
-  say(visit.name)
+  say(visit.name, true)
 }
 el('streetVisit').onclick = () => {
   if (findStreet()) flyHere(visits.nearest(input.value, p))
@@ -731,7 +738,11 @@ function tick(now: number) {
   el('district').textContent = districtName(p, land(p.x, p.z))
   if (elapsed > noticeUntil) {
     const message = edge.distance < 210 ? 'Map edge · turn ' + edge.direction : ''
-    if (el('notice').textContent !== message) el('notice').textContent = message
+    const notice = el('notice')
+    if (notice.textContent !== message) {
+      notice.classList.remove('destination')
+      notice.textContent = message
+    }
   }
   visor(p, first, (p.y - oldY) / Math.max(0.001, dt))
   compass(p)

@@ -12,6 +12,14 @@ Run `npm ci` and `npm run dev` with Node 24 and open the loopback address printe
 
 For the northern route, choose **M → Start from → Interbay to Ballard** and hold **W**. Visit [the bridge](asset-library/ballard.md), [the locks](asset-library/locks.md), [Interbay](asset-library/interbay.md) and [Ballard Commons Park](asset-library/commons.md). Read the [flight area notes](north-geography.md) for the new boundary and fog controls.
 
+## Powered flight
+
+Choose **Needle flyby** on the map and hold **Shift + W** at the starting heading. The pilot passes west of the Needle in just over two seconds. Hold **B** as the tower goes by, then release the movement keys before letting go of the brake. Releasing only the movement keys lets the suit coast farther. At 350 m/s in level flight, active braking takes about 0.38 seconds and 64 meters. Give yourself extra space for reaction time.
+
+Try **Bay hover** with the linked pilot. Press **U** to hide the instruments and look at the two rings spreading below the boots. Hold **Space** to clear the spray. Once you have room, hold **G** to cut thrust, then **B** to arrest the fall. **V** shows how the gauntlets move through a turn or a hard stop. Turn off camera motion in Settings for a steady view.
+
+The flight controller budgets thrust for gravity, drag and steering. The pilot shifts weight through the shoulders, spine and knees, then extends the arms as the suit brakes. Each nozzle follows an animated socket. Jet direction and brightness use the current acceleration, and the wake records the path the boots took through the air. Ground contact stirs grit. The water effect simulates spreading foam and droplets on the existing surface. The flight dynamics are tuned for fast play and the pilot still uses a simplified collider.
+
 ## Tower approach
 
 Choose **M → Start from → Tower approach → Go there**. With the default map, leave the camera facing the tower. Hold **X** for about half a second and release. The pilot braces, the camera moves over one shoulder and the beam cuts into the wall. Use **3** and **Enter** to scan the remaining structure. Switch views with **V** and try a full charge. The ring takes 1.45 seconds to fill. Hold until the release prompt appears, then let go. **B** arrests the recoil in flight.

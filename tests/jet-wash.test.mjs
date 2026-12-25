@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import { jetContact, jetWash } from '../src/jetWash.ts'
+import { viewpoints, startingView } from '../src/viewpoints.ts'
 import { land } from '../src/world.ts'
 
 const foot = (x, y, z, level = 1) => ({
@@ -51,6 +52,16 @@ test('only the active boot pair raises dust and takeoff produces a short burst',
   run(0.2, camera, { ...p, grounded: true }, false, engines)
   run(0.2, camera, p, false)
   assert.equal(hits.length, 0)
+})
+
+test('Bay hover starts above open water within range of both boot jets', () => {
+  const p = viewpoints[startingView('bay-hover')].player
+  assert.equal(p.grounded, false)
+  for (const dx of [-0.18, 0.18]) {
+    const e = foot(p.x + dx, p.y - 1, p.z)
+    const hit = jetContact(e, () => assert.fail('Unexpected land under the pilot'))
+    assert.ok(e.position.y > 0 && hit.water && hit.strength > 0.5)
+  }
 })
 
 test('Elliott Bay receives bounded, expanding foam and spray that vanish after engine cutoff', () => {

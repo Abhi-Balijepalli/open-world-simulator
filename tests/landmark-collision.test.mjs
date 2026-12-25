@@ -161,6 +161,25 @@ test('a nearer building wins a sweep, while an unobstructed path avoids a second
   b.collide(p, v(-32, 120, 6), () => assert.fail('unexpected duplicate sweep'))
 })
 
+test('a full boost from Needle flyby clears the tower and can brake just past it', () => {
+  const scene = new T.Scene()
+  needle(scene)
+  const m = landmarkCollision(scene)
+  const p = { ...viewpoints.find((view) => view.name === 'Needle flyby').player }
+  let nearest = Infinity
+  for (let i = 0; i < 360; i++) {
+    const previous = v(p.x, p.y, p.z)
+    move(p, 1, 0, 0, true, 1 / 120, p.z >= 0)
+    assert.equal(m.sweep(previous, v(p.x, p.y, p.z)).name, '')
+    const distance = Math.hypot(p.x - campus.needle.x, p.z - campus.needle.z)
+    nearest = Math.min(distance, nearest)
+    if (distance < 40) assert.ok(p.speed > 345)
+  }
+  assert.ok(nearest > 25 && nearest < 40)
+  assert.ok(p.y > 80 && p.z > 45 && p.z < 100)
+  assert.equal(p.speed, 0)
+})
+
 test('observation deck supports walking against the raked glass and vertical departure', () => {
   const scene = new T.Scene()
   needle(scene)

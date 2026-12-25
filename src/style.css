@@ -283,6 +283,15 @@ kbd {
   top: 26%;
   color: var(--mint);
 }
+/* Keep arrival names with the city heading, clear of the tracked landmark. */
+#notice.destination {
+  left: var(--pad);
+  top: calc(var(--pad) * 0.85 + 62px);
+  max-width: 40vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transform: none;
+}
 #notice:empty {
   display: none;
 }

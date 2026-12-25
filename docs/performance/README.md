@@ -2,6 +2,21 @@
 
 The Realistic preset averaged **71.2 FPS** cruising over Seattle Center on the test Mac. Rapid changes in view still cause long frames. A boosted approach to Broad Street averaged **35.8 FPS**. Use Balanced for headroom on this hardware, especially at street level.
 
+## Powered flight over Elliott Bay
+
+The [four-engine flight check](../../tests/vector_flight.py) warms both views with the linked pilot, then times cruise, boost, a right bank and an active stop over open water. Each run reached 372 m/s. These are browser animation intervals on the Apple M5 Pro in Chromium 145.0.7632.6, Realistic at 1280 × 720 with the HUD visible. Each sample covers about 3.3 seconds. The city takes more work to draw at street level. The short flight excludes loading, recording and shader warmup.
+
+| Renderer | Camera | Intervals | Mean FPS | p95 interval | Slowest interval |
+| --- | --- | ---: | ---: | ---: | ---: |
+| WebGPU | Chase | 393 | 118.8 | 8.7 ms | 16.7 ms |
+| WebGPU | Helmet | 397 | 120.0 | 10.0 ms | 10.4 ms |
+| WebGL 2 | Chase | 344 | 104.0 | 16.7 ms | 17.0 ms |
+| WebGL 2 | Helmet | 341 | 103.1 | 16.7 ms | 18.1 ms |
+
+Run `python3 tests/vector_flight.py http://127.0.0.1:5173/ --webgpu --measure` on loopback Vite with the pilot linked. Omit `--webgpu` for WebGL 2. The test checks socket alignment, steering, the trail, firing, freefall, landing and reset before timing the flight. It saves no character images.
+
+At a level starting altitude of 185 m and 120 physics steps per second, [the flight solver](../../tests/propulsion.test.mjs) stops from 350 m/s in 0.383 seconds over 64.0 m with **B**. Releasing movement without braking takes 0.867 seconds over 138.1 m. At 62 m/s, active braking takes 0.117 seconds over 3.1 m. These are simulated distances after input reaches the controller.
+
 ## Tower approach and collapse
 
 The [tower flight check](../../tests/core_beam.py) uses a fresh Chromium 145.0.7632.6 profile on the Apple M5 Pro at 1280 × 720, Realistic, with the local pilot and HUD visible. The test first fires a short helmet shot and repairs the map. It records browser animation intervals from the next charge through five seconds after release in chase view. These are short runs with a stationary aim and warm pipelines. Initial load, capture and video encoding are outside the measurement.

@@ -1,5 +1,5 @@
 import { campus, campusSites } from './campus-sites.ts'
-import { sites, spawn, terrainHeight, sole, grid } from './world.ts'
+import { sites, spawn, terrainHeight, sole, grid, land } from './world.ts'
 
 export const northSites = [
   { name: 'Interbay', ...grid(47.6468, -122.3766), h: 6 },
@@ -32,7 +32,15 @@ function pose(
   return {
     name,
     target,
-    player: { ...spawn(), x, y, z, yaw, pitch, grounded: y <= terrainHeight(x, z) + sole + 0.001 },
+    player: {
+      ...spawn(),
+      x,
+      y,
+      z,
+      yaw,
+      pitch,
+      grounded: land(x, z) && y <= terrainHeight(x, z) + sole + 0.001,
+    },
   }
 }
 
@@ -131,6 +139,10 @@ export const viewpoints = [
   ),
   // Clear line of sight to the middle floors from either pilot camera.
   pose('Tower approach', -207.46, 75.16, 202.68, 1.4, -0.06),
+  // Keep the boot sockets above the surface and within reach of the spray.
+  pose('Bay hover', -1200, 1.74, 160, -1.703, 0.045),
+  // Hold the initial heading to pass west of the Needle at full boost.
+  pose('Needle flyby', 256, 208, -616, 0.44, -0.146),
 ]
 
 export function startingView(name: string | null) {
