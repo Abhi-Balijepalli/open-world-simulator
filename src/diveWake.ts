@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { bedHeight } from './bathymetry.ts'
 import type { Engine } from './thrustVector.ts'
 import { random, type Player } from './world.ts'
 
@@ -62,7 +63,10 @@ export function diveWake(parent: T.Group) {
   const faces = []
   for (let i = 0; i < 4 * capacity; i += 4) faces.push(i, i + 1, i + 2, i + 2, i + 1, i + 3)
   geo.setIndex(faces)
-  geo.computeVertexNormals()
+  geo.setDrawRange(0, 0)
+  const normal = new T.BufferAttribute(new Float32Array(capacity * 12), 3)
+  for (let i = 0; i < normal.count; i++) normal.setZ(i, 1)
+  geo.setAttribute('normal', normal)
   const mesh = new T.Mesh(
     geo,
     new T.MeshBasicMaterial({
@@ -136,7 +140,13 @@ export function diveWake(parent: T.Group) {
     quality: number,
   ) => {
     body.set(p.x, p.y, p.z)
-    if (dt <= 0 || p.y >= 0 || dt > 0.15 || (live && body.distanceTo(last) > 3 + dt * 110)) {
+    if (
+      !Number.isFinite(dt + p.speed + p.x + p.y + p.z + p.vx + p.vy + p.vz) ||
+      dt <= 0 ||
+      p.y >= 0 ||
+      dt > 0.15 ||
+      (live && body.distanceTo(last) > 3 + dt * 110)
+    ) {
       if (live) {
         for (const q of pool) q.life = q.age = 0
         for (const s of outlets) s.running = false
@@ -159,17 +169,28 @@ export function diveWake(parent: T.Group) {
     for (let i = 0; i < outlets.length; i++) {
       const s = outlets[i],
         e = engines?.[i]
-      if (!e || e.level < 0.015 || e.position.y >= 0) {
+      if (
+        !e ||
+        e.level < 0.015 ||
+        e.position.y >= 0 ||
+        // Ignore a stale socket if the actor has just warped or changed rigs.
+        body.distanceToSquared(e.position) > 16 ||
+        !(e.axis.x ** 2 + e.axis.y ** 2 + e.axis.z ** 2 > 0.001) ||
+        !Number.isFinite(
+          e.level + e.position.x + e.position.y + e.position.z + e.axis.x + e.axis.y + e.axis.z,
+        )
+      ) {
         s.running = false
         continue
       }
-      if (!s.running) {
+      if (!s.running || s.origin.distanceTo(e.position) > 3 + dt * 110) {
         s.origin.copy(e.position)
         s.axis.copy(e.axis)
         s.running = true
         s.remainder = 0.85
       }
-      const rate = (28 + 74 * e.level + Math.min(40, p.speed) * 2.2) * density
+      const level = Math.min(2.4, e.level)
+      const rate = (28 + 74 * level + Math.min(40, p.speed) * 2.2) * density
       s.remainder += dt * rate
       while (s.remainder >= 1) {
         s.remainder--
@@ -178,18 +199,22 @@ export function diveWake(parent: T.Group) {
         origin.lerpVectors(s.origin, e.position, u)
         axis.lerpVectors(s.axis, e.axis, u).normalize()
         origin.addScaledVector(axis, 0.03)
-        release(p, dt - before, 4.5 + 6 * e.level, rand() < 0.33)
+        release(p, dt - before, 4.5 + 6 * level, rand() < 0.33)
       }
       s.origin.copy(e.position)
       s.axis.copy(e.axis)
     }
     // Trapped air sheds at the shoulders and seams on entry. A small
     // residual stream also follows an unrigged player's movement.
-    const rate = (185 * air + Math.min(40, p.speed) * (engines?.length ? 0.24 : 1.35)) * density
-    remainder += dt * rate
+    // Integrate the decaying trapped-air supply over this interval.
+    const released = air * -Math.expm1(-3.1 * dt)
+    const amount =
+      ((185 * released) / 3.1 + dt * Math.min(40, p.speed) * (engines?.length ? 0.24 : 1.35)) *
+      density
+    remainder += amount
     while (remainder >= 1) {
       remainder--
-      const u = 1 - remainder / (rate * dt)
+      const u = 1 - remainder / amount
       origin.lerpVectors(last, body, u)
       const angle = rand() * tau
       origin.x += Math.sin(angle) * 0.27
@@ -197,7 +222,7 @@ export function diveWake(parent: T.Group) {
       origin.y += rand() * 0.95 - 0.47
       release(p, u * dt, 0)
     }
-    air *= Math.exp(-3.1 * dt)
+    air -= released
     last.copy(body)
 
     right.setFromMatrixColumn(camera.matrixWorld, 0)
@@ -221,6 +246,18 @@ export function diveWake(parent: T.Group) {
         q.life = 0
         continue
       }
+      // A downward jet spreads across the sediment. Redirect the lost
+      // vertical speed outwards before the air rises clear of the bed.
+      const bed = q.at.y < -2.5 ? bedHeight(q.at.x, q.at.z) : -Infinity
+      if (q.at.y < bed + q.radius) {
+        q.at.y = bed + q.radius
+        if (q.velocity.y < 0) {
+          const kick = Math.min(3, -q.velocity.y * 0.55)
+          q.velocity.x += Math.cos(q.phase) * kick
+          q.velocity.z += Math.sin(q.phase) * kick
+          q.velocity.y = kick * 0.16
+        }
+      }
       const range = q.at.distanceTo(eye)
       const fade =
         smoothstep(range, 0.26, 1.15) *
@@ -229,11 +266,14 @@ export function diveWake(parent: T.Group) {
       if (!fade) continue
       // Radius follows the cube root of the pressure ratio. A little
       // oblate wobble breaks up the silhouettes of the larger pockets.
-      const size = q.mist
+      const radius = q.mist
         ? q.radius + q.age * 0.79
         : q.radius * Math.cbrt(q.pressure / (10.3 - q.at.y)) * (1 - 0.38 * Math.exp(-24 * q.age))
       const squash = q.mist ? 1 : 0.9 + 0.085 * Math.sin(q.phase + 11 * q.age)
-      const alpha = fade * (q.mist ? 0.16 : 0.89) * smoothstep(-q.at.y, 0, size)
+      const alpha = fade * (q.mist ? 0.16 : 0.89) * smoothstep(-q.at.y, 0, radius)
+      // A tilted billboard can reach above its centre by more than its
+      // radius. Allow for its diagonal and the local seabed slope.
+      const size = Math.min(radius, -q.at.y * 0.7, (q.at.y - bed) * 0.58)
       for (let corner = 0; corner < 4; corner++) {
         const u = corner % 2,
           v = corner >> 1

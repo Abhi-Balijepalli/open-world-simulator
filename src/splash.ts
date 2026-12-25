@@ -69,6 +69,7 @@ export function surfaceSplash(scene: T.Scene) {
   const faces = []
   for (let i = 0; i < total * 4; i += 4) faces.push(i, i + 1, i + 2, i + 2, i + 1, i + 3)
   geo.setIndex(faces)
+  geo.setDrawRange(0, 0)
   geo.setAttribute('position', pos)
   geo.setAttribute('uv', uv)
   geo.setAttribute('color', color)
@@ -91,6 +92,7 @@ export function surfaceSplash(scene: T.Scene) {
   scene.add(mesh)
   let cursor = 0
   function splash(p: Player, speed = p.speed) {
+    if (!Number.isFinite(p.x + p.z + p.vx + p.vz + speed)) return
     const w = impacts[cursor]
     cursor = (cursor + 1) % slots
     w.x = p.x
@@ -106,6 +108,7 @@ export function surfaceSplash(scene: T.Scene) {
     velocity = new T.Vector3(),
     view = new T.Vector3()
   function tick(dt: number, camera: T.Camera) {
+    if (!Number.isFinite(dt) || dt < 0) return
     let j = 0
     view.setFromMatrixColumn(camera.matrixWorld, 2)
     for (const w of impacts) {
@@ -173,7 +176,7 @@ export function surfaceSplash(scene: T.Scene) {
           pos.setXYZ(
             j,
             px + side.x * width + velocity.x * exposure,
-            py + side.y * width + velocity.y * exposure,
+            Math.max(0, py + side.y * width + velocity.y * exposure),
             pz + side.z * width + velocity.z * exposure,
           )
           uv.setXY(j, u, 0.5 + 0.5 * v)

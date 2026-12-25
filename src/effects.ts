@@ -1,9 +1,9 @@
-import { surfaceSplash } from './splash'
-import { plumes } from './plumes'
-import { debris } from './debris'
+import { surfaceSplash } from './splash.ts'
+import { plumes } from './plumes.ts'
+import { debris } from './debris.ts'
 import * as T from 'three'
-import { emitter, integrate, type SecondaryContact } from './particles'
-import { clamp, land, terrainHeight, type Player } from './world'
+import { emitter, integrate, type SecondaryContact } from './particles.ts'
+import { clamp, land, terrainHeight, type Player } from './world.ts'
 
 export function particles(scene: T.Scene) {
   const capacity = 1800
@@ -135,6 +135,7 @@ export function particles(scene: T.Scene) {
     player?: Player,
     hasEngines = false,
   ) {
+    if (!Number.isFinite(dt) || dt < 0) return
     skim -= dt
     if (player) propulsion(dt, player, hasEngines)
     water.tick(dt, camera)
@@ -144,7 +145,9 @@ export function particles(scene: T.Scene) {
       ring.material.opacity = 0.57 * (wave / duration) ** 2
       ring.visible = wave > 0
     }
-    remainder += dt
+    // Limit physics catch-up after a suspended tab. Surface timing uses
+    // the full interval so old splashes expire before rendering resumes.
+    remainder += Math.min(dt, 0.25)
     while (remainder >= 1 / 120) {
       for (const q of pool) if (q.age < q.life) integrate(q, 1 / 120, contact)
       remainder -= 1 / 120
@@ -198,17 +201,26 @@ export function particles(scene: T.Scene) {
     water.splash(p, speed)
     skim = 0.58
   }
+  function clearWater() {
+    water.clear()
+    skim = wake = 0
+  }
   return {
     ...debris(emit),
     emit,
     tick,
     splash,
+    clearWater,
     clear() {
       for (const q of pool) q.age = q.life
-      for (const m of meshes) m.visible = false
+      for (const m of meshes) {
+        m.visible = false
+        m.count = 0
+      }
+      mist.mesh.geometry.setDrawRange(0, 0)
       mist.mesh.visible = ring.visible = supersonic = false
-      water.clear()
-      skim = remainder = wake = 0
+      clearWater()
+      remainder = 0
     },
   }
 }
