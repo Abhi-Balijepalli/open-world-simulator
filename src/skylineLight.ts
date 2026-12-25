@@ -136,6 +136,7 @@ export function districtLighting(materials: T.Material[], buildings: Building[])
   const map = skylineField(buildings)
   materials.forEach((mat, i) => {
     if (!(mat instanceof T.MeshStandardMaterial)) return
+    mat.userData.skyline = { map, west, north, span, ceiling }
     const compile = mat.onBeforeCompile
     const cacheKey = mat.customProgramCacheKey()
     const windowed = i < 4
