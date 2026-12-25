@@ -5,6 +5,7 @@ import { createServer } from 'vite'
 import { sole, spawn, terrainHeight } from '../src/world.ts'
 import { overlaps, radius } from '../src/structure.ts'
 import { shoulderJets } from '../src/shoulderJets.ts'
+import { reticleTop } from '../src/reticle.ts'
 
 let vite, damage
 before(async () => {
@@ -80,6 +81,31 @@ test('punches only reach a nearby facade, with no damage through protected landm
   assert.match(physics.punch(v(0, 53, 19), aim, 1), /Structure/)
   assert.ok(block.hp > 0 && block.hp < 3)
   assert.equal(saves[0][0][1][0].joules, 138000)
+})
+
+test('chase sights clear a low roof and helmet sights return to the center ray', (t) => {
+  const low = { ...building(18), h: 15.4 }
+  const far = building(45)
+  const { camera, physics } = fixture(t, [low, far])
+  camera.rotateZ(0.13)
+  assert.equal(reticleTop(camera, false), '39%')
+  for (const [fov, aspect] of [[57, 16 / 9], [74, 4 / 3]]) {
+    camera.fov = fov
+    camera.aspect = aspect
+    camera.updateProjectionMatrix()
+    const target = physics.aim(camera)
+    assert.ok(Math.abs(target.z - 35) < 1e-6)
+    const projected = target.clone().project(camera)
+    assert.ok(Math.abs(projected.x) < 1e-6 && Math.abs(projected.y - 0.22) < 1e-6)
+    const scan = new T.Vector3()
+    physics.use(camera, 2, scan)
+    assert.ok(scan.distanceTo(target) < 1e-6)
+  }
+  physics.use(camera, 0)
+  assert.equal(low.hp, 3)
+  assert.ok(far.hp < 3)
+  assert.equal(reticleTop(camera, true), '50%')
+  assert.ok(physics.aim(camera).distanceTo(v(0, 53, 8)) < 1e-6)
 })
 
 test('aim and scanner follow the cut, falling facade, rubble and restored wall', (t) => {

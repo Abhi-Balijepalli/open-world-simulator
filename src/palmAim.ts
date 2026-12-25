@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { aimDirection } from './reticle.ts'
 
 // For a prone pilot the chest is rotated almost a quarter turn from the
 // standing discharge clip. Steer each arm after sampling the authored pose,
@@ -48,7 +49,7 @@ export function palmAim(body: T.Object3D, camera: T.Camera) {
         T.MathUtils.lerp(prior, 1, T.MathUtils.smoothstep(age, 0.018, 0.197)) *
         (1 - T.MathUtils.smoothstep(age, 0.34, 0.6))
       if (!mix) return
-      camera.getWorldDirection(forward)
+      aimDirection(camera, forward)
       up.setFromMatrixColumn(camera.matrixWorld, 1)
       right.setFromMatrixColumn(camera.matrixWorld, 0)
       weighted = true

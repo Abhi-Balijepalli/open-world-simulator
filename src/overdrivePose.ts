@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { aimDirection } from './reticle.ts'
 import type { SuitFrame } from './suitMotion.ts'
 
 const { clamp, damp, smoothstep } = T.MathUtils
@@ -179,7 +180,7 @@ export function overdrivePose(body: T.Object3D, camera: T.Camera) {
     for (const { joint, rest } of joints) rest.copy(joint.quaternion)
     applied = true
     heading.setFromAxisAngle(up, -p.yaw)
-    const pitch = clamp(Math.asin(clamp(camera.getWorldDirection(target).y, -1, 1)), -0.57, 0.64)
+    const pitch = clamp(Math.asin(clamp(aimDirection(camera, target).y, -1, 1)), -0.57, 0.64)
     const kick = impulse * weight
     const pull = draw * (1 - reach)
     spine(0, 1, -0.09 * pull - 0.43 * kick + 0.07 * reach, weight)

@@ -29,6 +29,7 @@ import {
 } from './fracture'
 import { particleScale, particleHalfHeight, restOn, type SecondaryContact } from './particles'
 import type { WeaponCue } from './weaponAudio'
+import { aimDirection } from './reticle.ts'
 
 // Successive shots excavate the floor of the same recess. Build one
 // larger opening on that face so the old back wall cannot cap a new cut.
@@ -363,7 +364,7 @@ export function damage(
   }
   function sight(camera: T.Camera) {
     camera.getWorldPosition(ray.origin)
-    camera.getWorldDirection(ray.direction)
+    aimDirection(camera, ray.direction)
     return firstSurface(range)
   }
 

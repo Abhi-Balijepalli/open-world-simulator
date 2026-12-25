@@ -70,6 +70,7 @@ import {
   Play,
 } from 'lucide'
 import { chase } from './chase'
+import { reticleTop } from './reticle'
 import { clamp, move, spawn, land, grid, terrainHeight, sole } from './world'
 import { city, detailLevel } from './scenery'
 import { environment } from './atmosphere'
@@ -341,6 +342,7 @@ function displayView(helmet: boolean) {
   const label = first ? 'Helmet view' : helmet ? 'Auto helmet' : 'Third person'
   if (displayedView === label) return
   displayedView = label
+  el('aim').style.top = reticleTop(camera, helmet)
   el('hud').classList.toggle('first', helmet)
   el('view').querySelector('span')!.textContent = label
 }
@@ -893,6 +895,8 @@ function tick(now: number, preparing = false) {
     focus,
   )
   intro.frame(!!actor)
+  // A shortened chase boom can engage auto helmet on the firing frame.
+  if (!scenic) displayView(helmet)
   lod(pref.selectedIndex, camera.position, p.speed)
   camera.updateMatrixWorld()
   const motion = {
@@ -952,7 +956,6 @@ function tick(now: number, preparing = false) {
       notice.textContent = message
     }
   }
-  if (!scenic) displayView(helmet)
   visor(motion, helmet && !scenic, (p.y - oldY) / Math.max(0.001, dt), camera)
   compass(p)
   el('hud').classList.toggle('diving', wet)

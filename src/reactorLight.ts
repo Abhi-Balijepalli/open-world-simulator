@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { aimDirection } from './reticle.ts'
 import type { coreCharge } from './coreCharge'
 import type { localSuit } from './localSuit'
 
@@ -145,7 +146,7 @@ export function reactorLight(scene: T.Scene) {
     origin.copy(emitter)
     if (first) origin.set(0, -0.42, -0.32).applyQuaternion(camera.quaternion).add(camera.position)
     if (on) axis.subVectors(end, origin).normalize()
-    else camera.getWorldDirection(axis)
+    else aimDirection(camera, axis)
     blue.position.copy(emitter).addScaledVector(axis, 0.33)
     blue.intensity = (amount ** 2 * 0.44 + blast * 1.7) * flare
     amber.position.copy(end).addScaledVector(axis, -2.8)

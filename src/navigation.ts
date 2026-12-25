@@ -292,7 +292,16 @@ export function track(camera: T.Camera, i: number) {
     label.style.left = (v.x + 1) * 50 + '%'
     label.style.top = (1 - v.y) * 50 + '%'
     // Keep the diamond on the landmark and move its text clear of the header.
-    label.classList.toggle('below', (1 - v.y) * innerHeight * 0.5 < 136)
+    const below = (1 - v.y) * innerHeight * 0.5 < 136
+    label.classList.toggle('below', below)
+    // On short screens the label can flip down over the sight. Move only
+    // the text aside and let the crosshair take over a coincident pin.
+    const dx = v.x * innerWidth * 0.5
+    const dy = ((camera.userData.reticleY ?? 0) - v.y) * innerHeight * 0.5
+    const near = Math.abs(dx) < 145 && Math.abs(dy + (below ? 26 : -40)) < 54
+    label.classList.toggle('beside', near)
+    label.classList.toggle('west', near && dx < 0)
+    label.classList.toggle('aligned', Math.hypot(dx, dy - 7.5) < 38)
   }
   const text = label.querySelector('span')!
   if (text.firstChild?.nodeValue !== s.name)

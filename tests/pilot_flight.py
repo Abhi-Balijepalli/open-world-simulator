@@ -45,9 +45,15 @@ def exercise(page):
           })
         window.pulses = () => ["Left", "Right"].every((side, i) => {
           const beam = camera.getObjectByName(side + " palm pulse")
+          if (!beam.visible) return false
+          const aim = document.getElementById("aim").getBoundingClientRect()
+          const y = aim.top + aim.height / 2
+          if (Math.abs(y / innerHeight - (suit.hands.visible ? .5 : .39)) > .001) return false
+          v.set(0,0,.5).applyMatrix4(beam.matrix).applyMatrix4(camera.projectionMatrix)
+          if (Math.abs((1-v.y)*innerHeight/2 - y) > 1 || Math.abs(v.x*innerWidth/2) > 1) return false
           const origin = suit.hands.visible ? suit.muzzles[i] :
             camera.worldToLocal(suit.palms[i].clone())
-          return beam.visible && v.set(0,0,-.5).applyMatrix4(beam.matrix).distanceTo(origin) < .001
+          return v.set(0,0,-.5).applyMatrix4(beam.matrix).distanceTo(origin) < .001
         })
     }"""
     )
@@ -95,7 +101,7 @@ def exercise(page):
         !sim.scene.getObjectByName('Shoulder jet '+s).visible &&
         !sim.scene.getObjectByName('Shoulder plume '+s).visible)"""
     )
-    print("Chase and helmet beam origins, scanner, shoulder launch and reset passed", flush=True)
+    print("Chase and helmet beam origins, aim, scanner, shoulder launch and reset passed", flush=True)
 
     visit("Broad Street sidewalk")
     wait("sim.p.grounded && nozzles(0,false)")

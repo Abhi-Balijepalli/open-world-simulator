@@ -29,8 +29,12 @@ canvas {
   height: 100%;
 }
 #world {
-  cursor: crosshair;
+  /* The unlocked mouse drags the view. Only the HUD marks the shot. */
+  cursor: grab;
   touch-action: none;
+}
+#world:active {
+  cursor: grabbing;
 }
 #hud {
   pointer-events: none;
@@ -202,6 +206,15 @@ kbd {
 #poi.below {
   flex-direction: column;
   transform: translate(-50%, -15px);
+}
+#poi.beside span {
+  transform: translateX(calc(50% + 44px));
+}
+#poi.beside.west span {
+  transform: translateX(calc(-50% - 44px));
+}
+#poi.aligned #pin {
+  visibility: hidden;
 }
 #poi span,
 #notice {
