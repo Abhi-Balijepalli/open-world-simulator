@@ -4,6 +4,7 @@ import * as T from 'three'
 import { inside, land, random, terrainHeight, type Player } from './world'
 import { intersection, type Building } from './buildings'
 import { pavementHeight } from './urbanSurface'
+import { nearby } from './streets'
 import { particles } from './effects'
 import {
   collisionGrid,
@@ -11,6 +12,8 @@ import {
   footHeight,
   integrity,
   moveAgainstBuildings,
+  overlaps,
+  radius,
   structureKey,
   type Strike,
 } from './structure'
@@ -45,6 +48,48 @@ export function damage(scene: T.Scene, buildings: Building[], sun: T.Directional
   const keys = buildings.map(structureKey)
   let player: Player | undefined
 
+  function clearCollapse(b: Building, p: Player) {
+    if (!b.passage || p.y > b.passage.underside || !overlaps(b.ring, p, radius)) return
+    // This runs once when a span fails around the pilot. Search outward
+    // for an open curb, leaving room for rubble extending up to 3 m.
+    const reach = Math.hypot(b.w, b.d) + 24
+    const lots = colliders.filter(
+      (c) => Math.abs(c.x - p.x) < reach + c.w / 2 + 1 && Math.abs(c.z - p.z) < reach + c.d / 2 + 1,
+    )
+    let exit: { x: number; y: number; z: number } | undefined
+    let best = Infinity
+    for (let d = 4; d <= Math.min(reach, best); d += 3) {
+      for (let j = 0; j < 32; j++) {
+        const a = (j * Math.PI) / 16
+        const x = p.x + d * Math.cos(a),
+          z = p.z + d * Math.sin(a)
+        const q = { x, z, y: 0 }
+        if (!land(x, z) || overlaps(b.ring, q, 3 + radius)) continue
+        if (
+          lots.some(
+            (c) =>
+              Math.abs(x - c.x) < c.w / 2 + 1 &&
+              Math.abs(z - c.z) < c.d / 2 + 1 &&
+              overlaps(c.ring, q, radius + 0.2),
+          )
+        )
+          continue
+        q.y = pavementHeight(x, z) + footHeight
+        if (landmarks.sweep({ x, z, y: q.y + 20 }, q).name) continue
+        const curb = nearby(x, z, 12).clearance
+        const cost = d + (curb > 3 ? 18 : curb < 0 ? 6 : 0)
+        if (cost >= best) continue
+        best = cost
+        exit = q
+      }
+    }
+    // A fully enclosed block can still carry the pilot on its falling roof.
+    if (exit) Object.assign(p, exit)
+    else p.y = b.base + b.h + footHeight
+    p.vx = p.vy = p.vz = p.speed = 0
+    p.grounded = true
+  }
+
   function removeShell(i: number) {
     const old = shells.get(i)
     if (!old) return
@@ -57,12 +102,12 @@ export function damage(scene: T.Scene, buildings: Building[], sun: T.Directional
     b.hp = 3 * integrity(b, hits)
     removeShell(i)
     b.paint(0)
-    // Both the fractured shell and settled rubble span the whole footprint.
-    // Retain the original building metadata so repair reopens the passage.
-    colliders[i].passage = undefined
+    // Fractured supports still carry the span. Only the falling stack and
+    // settled rubble occupy the road across the original footprint.
+    colliders[i].passage = b.hp ? b.passage : undefined
     colliders[i].fixtures = undefined
     const settled = restore && !b.hp
-    const g = settled ? rubbleGeometry(b) : shellGeometry(b, hits)
+    const g = settled ? rubbleGeometry(b) : shellGeometry(colliders[i], hits)
     const mesh = new T.Mesh(g, settled ? interior : [b.wall, b.roof, interior])
     mesh.name = 'Fractured exterior'
     mesh.layers.enable(reflectionLayer)
@@ -71,7 +116,10 @@ export function damage(scene: T.Scene, buildings: Building[], sun: T.Directional
     scene.add(mesh)
     if (b.hp === 0) {
       if (restore) colliders[i].h = rubbleHeight(b)
-      else falling.set(i, { age: 0, band: 0, deform: crush(b, g) })
+      else {
+        if (player) clearCollapse(b, player)
+        falling.set(i, { age: 0, band: 0, deform: crush(b, g) })
+      }
     }
     sun.shadow.needsUpdate = true
   }

@@ -17,7 +17,7 @@ export const radius = 0.34
 
 // A rising head or camera can graze the edge of a ceiling even when its
 // centre is outside the footprint. Check the circular cap against each edge.
-function overlaps(ring: Point[], p: Point, r: number) {
+export function overlaps(ring: Point[], p: Point, r: number) {
   if (inside(ring, p)) return true
   for (let i = 0; i < ring.length; i++) {
     const a = ring[i],
@@ -254,7 +254,8 @@ export function moveAgainstBuildings(
   impact: (index: number, hit: Strike) => string,
 ) {
   let start = previous
-  let result: string | undefined
+  let strike: Strike | undefined,
+    struck = -1
   for (let step = 0; step < 3; step++) {
     const { t, index, nx, ny, nz } = sweep(start, p)
     if (index < 0) break
@@ -265,13 +266,14 @@ export function moveAgainstBuildings(
     // A 210 kg equipped pilot transfers part of normal kinetic energy to the
     // load path. Glancing motion remains with the moving suit.
     const joules = 0.5 * 210 * normalSpeed ** 2 * 0.68
-    if (joules > 125000 && !result) {
-      result = impact(index, {
+    if (joules > 125000 && !strike) {
+      struck = index
+      strike = {
         x: x - radius * nx,
         y: y - ny * footHeight,
         z: z - radius * nz,
         joules,
-      })
+      }
     }
     p.vx -= nx * normalSpeed
     p.vy -= ny * normalSpeed
@@ -294,7 +296,9 @@ export function moveAgainstBuildings(
     }
     start = { x, y, z }
   }
-  return result
+  // A collapse can move the pilot clear of a failing passage. Resolve the
+  // full slide first so no remaining displacement can undo that move.
+  if (strike) return impact(struck, strike)
 }
 
 // Keep all unmatched keys across geometry revisions. A changed height or

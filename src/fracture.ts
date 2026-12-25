@@ -2,7 +2,15 @@ import * as T from 'three'
 import { type Strike } from './structure.ts'
 import { clamp, random, terrainHeight, type Point } from './world.ts'
 
-type Shell = { x: number; z: number; base: number; h: number; ring: Point[] }
+type Shell = {
+  x: number
+  z: number
+  base: number
+  h: number
+  ring: Point[]
+  foundationBottom?: number
+  passage?: { underside: number; supports: Point[][] }
+}
 type Polygon = T.Vector2[]
 
 // Partition a convex patch against the sides of a convex punch. Every outside
@@ -49,14 +57,14 @@ export function shellGeometry(b: Shell, hits: Strike[]) {
   const ring = b.ring.map((p) => new T.Vector2(p.x, p.z))
   if (!T.ShapeUtils.isClockWise(ring)) ring.reverse()
   const top = b.base + b.h
-  function panel(origin: T.Vector3, u: T.Vector3, v: T.Vector3, patches: Polygon[], roof = false) {
+  function panel(origin: T.Vector3, u: T.Vector3, v: T.Vector3, patches: Polygon[], material = 0) {
     const n = new T.Vector3().crossVectors(u, v)
     const world = (p: T.Vector2, depth = 0) =>
       origin.clone().addScaledVector(u, p.x).addScaledVector(v, p.y).addScaledVector(n, -depth)
     const add = (q: T.Vector3, st: T.Vector2, brightness: number) => {
       pos.push(q.x, q.y, q.z)
       colors.push(brightness, brightness, brightness)
-      uv.push(st.x, roof ? -st.y : st.y)
+      uv.push(st.x, material === 1 ? -st.y : st.y)
     }
     const patch = (face: Polygon, depth = 0) => {
       const j = pos.length / 3
@@ -69,8 +77,7 @@ export function shellGeometry(b: Shell, hits: Strike[]) {
         }
         add(q, p, depth ? 0.057 : light)
       }
-      for (let i = 2; i < face.length; i++)
-        groups[depth ? 2 : roof ? 1 : 0].push(j, j + i - 1, j + i)
+      for (let i = 2; i < face.length; i++) groups[depth ? 2 : material].push(j, j + i - 1, j + i)
     }
     for (const h of hits) {
       const rel = new T.Vector3(h.x, h.y, h.z).sub(origin)
@@ -115,35 +122,55 @@ export function shellGeometry(b: Shell, hits: Strike[]) {
     new T.Vector3(1, 0, 0),
     new T.Vector3(0, 0, -1),
     T.ShapeUtils.triangulateShape(plan, []).map((face) => face.map((i) => plan[i])),
-    true,
+    1,
   )
-  for (let i = 0; i < ring.length; i++) {
-    const p = ring[i],
-      q = ring[(i + 1) % ring.length],
-      w = p.distanceTo(q)
-    if (w < 0.001) continue
-    // Separate floor bands buckle as the load path fails from the bottom up.
-    const bands: Polygon[] = []
-    const bottom = Math.min(
-      -2,
-      terrainHeight(p.x, p.y) - b.base - 2,
-      terrainHeight(q.x, q.y) - b.base - 2,
-    )
-    for (let y = bottom; y < b.h; y += 4) {
-      const end = Math.min(y + 4, b.h)
-      bands.push([
-        new T.Vector2(0, y),
-        new T.Vector2(w, y),
-        new T.Vector2(w, end),
-        new T.Vector2(0, end),
-      ])
+  function walls(points: Polygon, low: number | undefined, high: number, material: number) {
+    if (!T.ShapeUtils.isClockWise(points)) points.reverse()
+    for (let i = 0; i < points.length; i++) {
+      const p = points[i],
+        q = points[(i + 1) % points.length],
+        w = p.distanceTo(q)
+      if (w < 0.001) continue
+      // Separate floor bands buckle as the load path fails from the bottom up.
+      const bands: Polygon[] = []
+      const bottom = low ?? Math.min(b.base, terrainHeight(p.x, p.y), terrainHeight(q.x, q.y)) - 2
+      for (let y = bottom - b.base; y < high - b.base; y += 4) {
+        const end = Math.min(y + 4, high - b.base)
+        bands.push([
+          new T.Vector2(0, y),
+          new T.Vector2(w, y),
+          new T.Vector2(w, end),
+          new T.Vector2(0, end),
+        ])
+      }
+      panel(
+        new T.Vector3(p.x, b.base, p.y),
+        new T.Vector3(q.x - p.x, 0, q.y - p.y).normalize(),
+        new T.Vector3(0, 1, 0),
+        bands,
+        material,
+      )
     }
+  }
+  walls(ring, b.passage?.underside, top, 0)
+  // The load-bearing walls remain below the bridge until it actually falls.
+  // A shot from the street recesses the soffit upward into the slab.
+  if (b.passage) {
+    const y = b.passage.underside
     panel(
-      new T.Vector3(p.x, b.base, p.y),
-      new T.Vector3(q.x - p.x, 0, q.y - p.y).normalize(),
-      new T.Vector3(0, 1, 0),
-      bands,
+      new T.Vector3(0, y, 0),
+      new T.Vector3(1, 0, 0),
+      new T.Vector3(0, 0, 1),
+      T.ShapeUtils.triangulateShape(ring, []).map((face) => face.map((i) => ring[i])),
+      2,
     )
+    for (const support of b.passage.supports)
+      walls(
+        support.map((p) => new T.Vector2(p.x, p.z)),
+        b.foundationBottom ?? b.base - 5,
+        y,
+        2,
+      )
   }
   const g = new T.BufferGeometry()
   g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))

@@ -2,7 +2,8 @@ import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import { createServer } from 'vite'
-import { terrainHeight } from '../src/world.ts'
+import { sole, spawn, terrainHeight } from '../src/world.ts'
+import { overlaps, radius } from '../src/structure.ts'
 import { shoulderJets } from '../src/shoulderJets.ts'
 
 let vite, damage
@@ -91,7 +92,7 @@ test('jet sweep includes its endpoint and damages only the first wall', (t) => {
   assert.match(physics.use(camera, 0), /Structure/)
 })
 
-test('camera and projectiles follow passage supports, fractured walls, rubble and repair', (t) => {
+function overpass() {
   const block = building(30)
   block.base = 59
   block.foundationBottom = 44
@@ -106,7 +107,14 @@ test('camera and projectiles follow passage supports, fractured walls, rubble an
       ],
     ],
   }
-  const { camera, saves, physics } = fixture(t, [block])
+  return block
+}
+
+test('street remains open under damaged supports until collapse, then reopens on repair', (t) => {
+  const block = overpass()
+  const { camera, saves, physics, scene } = fixture(t, [block])
+  const pilot = { ...spawn(), x: 0, y: 53, z: 30, vx: 4, speed: 4 }
+  physics.collide(pilot, v(0, 53, 29))
   const depth = (x) => physics.cameraDistance(v(x, 53, 0), v(x, 53, 48))
   const through = () => physics.projectile(camera.position, v(0, 0, 1), 48)
   assert.equal(depth(0), 48)
@@ -116,11 +124,26 @@ test('camera and projectiles follow passage supports, fractured walls, rubble an
   assert.equal(physics.projectile(v(0, 53, 30), v(0, 1, 0), 12), true)
   assert.equal(saves[0][0][1][0].y, 65)
   assert.ok(block.hp > 0 && block.hp < 3)
-  assert.ok(Math.abs(depth(0) - 19.83) < 1e-6)
-  // The shell extends below base - 5 on the downhill side of this lot.
-  assert.ok(physics.aim(camera).distanceTo(v(0, 53, 20)) < 1e-6)
-  for (let i = 0; i < 24 && block.hp; i++) assert.equal(through(), true)
+  assert.equal(depth(0), 48)
+  assert.equal(through(), false)
+  assert.equal(pilot.z, 30)
+  assert.equal(pilot.speed, 4)
+  // Check the rendered shell as well as the swept contacts and scanner.
+  const mesh = scene.getObjectByName('Fractured exterior')
+  const cast = (eye, direction) => new T.Raycaster(eye, direction, 0, 48).intersectObject(mesh)
+  assert.equal(cast(v(0, 53, 0), v(0, 0, 1)).length, 0)
+  assert.equal(cast(v(6, 53, 0), v(0, 0, 1))[0].point.z, 23)
+  assert.ok(cast(v(0, 53, 30), v(0, 1, 0))[0].point.y > 65)
+  camera.position.x = 6
+  assert.ok(physics.aim(camera).distanceTo(v(6, 53, 23)) < 1e-6)
+  camera.position.x = 0
+  for (let i = 0; i < 24 && block.hp; i++)
+    assert.equal(physics.projectile(v(0, 53, 30), v(0, 1, 0), 12), true)
   assert.equal(block.hp, 0)
+  assert.ok(!overlaps(block.ring, pilot, 3 + radius))
+  assert.equal(pilot.speed, 0)
+  assert.equal(pilot.grounded, true)
+  assert.equal(pilot.y, terrainHeight(pilot.x, pilot.z) + sole)
   physics.tick(4, camera)
   assert.ok(Math.abs(depth(0) - 19.83) < 1e-6)
   physics.reset()
@@ -129,6 +152,30 @@ test('camera and projectiles follow passage supports, fractured walls, rubble an
   assert.equal(through(), false)
   assert.equal(physics.projectile(v(6, 53, 0), v(0, 0, 1), 23), true)
   assert.equal(saves.at(-1)[0][1][0].z, 23)
+})
+
+test('a ceiling impact cannot undo the relocation when the span fails around the pilot', (t) => {
+  const block = overpass()
+  const neighbor = building(51)
+  const { physics } = fixture(t, [block, neighbor])
+  const pilot = { ...spawn(), x: 0, y: 67, z: 30, vy: 370, speed: 370 }
+  physics.collide(pilot, v(0, 61, 30))
+  assert.equal(block.hp, 0)
+  assert.equal(pilot.y, terrainHeight(pilot.x, pilot.z) + sole)
+  assert.ok(!overlaps(block.ring, pilot, radius))
+  assert.ok(!overlaps(neighbor.ring, pilot, radius))
+  assert.equal(pilot.grounded, true)
+})
+
+test('a remote collapse never cancels flight outside the opening', (t) => {
+  const block = overpass()
+  const { physics } = fixture(t, [block])
+  const pilot = { ...spawn(), x: 0, y: 53, z: 13, vz: 8, speed: 8 }
+  physics.collide(pilot, v(0, 53, 12))
+  const before = { ...pilot }
+  for (let i = 0; i < 24 && block.hp; i++) physics.projectile(v(0, 53, 30), v(0, 1, 0), 12)
+  assert.equal(block.hp, 0)
+  assert.deepEqual(pilot, before)
 })
 
 test('both pods reach a locked wall during a slow frame and stop after one impact each', (t) => {
