@@ -1,0 +1,126 @@
+"""Check the Firebase edition through its public UI and network requests.
+
+Run python3 tests/hosting.py [http://127.0.0.1:5055/] [--output path]
+"""
+
+import argparse
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from playwright.sync_api import expect, sync_playwright
+from realism import chromium
+
+
+def check(page, site, folder):
+    def snap(name):
+        if folder:
+            folder.mkdir(parents=True, exist_ok=True)
+            page.screenshot(
+                path=folder / (name + ".jpg"), type="jpeg", quality=86, animations="disabled"
+            )
+
+    errors = []
+    requests = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.on("request", lambda req: requests.append(urlsplit(req.url).path))
+    response = page.goto(site)
+    assert response.ok and "no-cache" in response.headers["cache-control"]
+    watch = page.locator("#watchTrailer")
+    expect(watch).to_be_visible()
+    page.evaluate("document.fonts.ready")
+    for w, h in [
+        (320, 320),
+        (390, 420),
+        (480, 550),
+        (320, 568),
+        (375, 667),
+        (667, 375),
+        (540, 540),
+        (768, 1024),
+        (1280, 720),
+    ]:
+        page.set_viewport_size({"width": w, "height": h})
+        assert page.evaluate(
+            """() => {
+          for (const id of ['play','watchTrailer','useGL','useGPU']) {
+            const el = document.getElementById(id)
+            const r = el.getBoundingClientRect()
+            if (r.x < 0 || r.y < 0 || r.right > innerWidth || r.bottom > innerHeight) return false
+            if (!el.contains(document.elementFromPoint(r.x + r.width/2,r.y + r.height/2))) return false
+          }
+          return true
+        }"""
+        ), (w, h)
+    snap("title")
+    assert not any(p.startswith("/media/") for p in requests)
+    print(
+        "Title transfer",
+        page.evaluate(
+            "performance.getEntriesByType('resource').reduce((n,e)=>n+e.encodedBodySize,0)"
+        ),
+    )
+    watch.focus()
+    page.keyboard.press("Enter")
+    expect(page.locator("#trailer")).to_be_visible()
+    video = page.locator("#trailer video")
+    page.wait_for_function("document.querySelector('#trailer video').currentTime > 0.3")
+    assert video.evaluate("v => !v.muted && v.videoWidth===1920 && Math.abs(v.duration-25.6)<.2")
+    assert not any(p.endswith((".glb", ".mp3", ".webm")) for p in requests)
+    snap("trailer")
+    page.keyboard.press("Escape")
+    expect(page.locator("#trailer")).to_be_hidden()
+    expect(watch).to_be_focused()
+    assert video.evaluate("v => v.paused && !v.hasAttribute('src')")
+    watch.click()
+    page.click("#closeTrailer")
+    expect(watch).to_be_focused()
+    expect(page.locator("#play")).to_be_visible()
+    print("Trailer playback, keyboard, focus, close and lazy loading passed")
+    requests.clear()
+    page.click("#play")
+    expect(page.locator("#arrival")).to_have_count(0, timeout=90000)
+    expect(page.locator("#characterStatus")).to_contain_text("19 motions • included suit")
+    expect(page.locator("#view span")).to_have_text("Third person")
+    assert len([p for p in requests if p.endswith("/DeltaPilot.glb")]) == 1
+    assert not any(p.endswith(".mp4") or "/__local/" in p for p in requests)
+    print(
+        "Play transfer excluding trailer",
+        page.evaluate(
+            """performance.getEntriesByType('resource')
+      .filter(e=>!e.name.endsWith('.mp4')).reduce((n,e)=>n+e.encodedBodySize,0)"""
+        ),
+    )
+    snap("game")
+    page.keyboard.press("v")
+    expect(page.locator("#view span")).to_have_text("Helmet view")
+    page.wait_for_timeout(350)
+    snap("helmet")
+    page.keyboard.press("p")
+    page.click('[data-page="Credits"]')
+    for name in ["Grant Riley", "AC/DC", "City of Seattle"]:
+        expect(page.locator("#credits")).to_contain_text(name)
+    expect(page.locator('#credits a[href="/NOTICE.txt"]')).to_be_visible()
+    expect(page.locator("#characterCredit")).to_be_hidden()
+    snap("credits")
+    page.click("#resume")
+    page.click("#settings")
+    page.click("details summary")
+    page.click("#reloadSuit")
+    expect(page.locator("#characterStatus")).to_contain_text(
+        "19 motions • included suit", timeout=30000
+    )
+    assert not errors, errors[:3]
+    print("DeltaPilot, views, credits and restore passed")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("url", nargs="?", default="http://127.0.0.1:5055/")
+    parser.add_argument("--output", type=Path)
+    args = parser.parse_args()
+    with sync_playwright() as pw:
+        browser = chromium(pw, False)
+        try:
+            check(browser.new_page(reduced_motion="reduce"), args.url, args.output)
+        finally:
+            browser.close()

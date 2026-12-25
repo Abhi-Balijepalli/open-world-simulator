@@ -5,6 +5,10 @@
   "scripts": {
     "dev": "vite",
     "preview": "vite preview",
+    "hosting:verify": "node tools/validation/hosting.mjs && node tools/validation/assets.mjs --dist && node tools/validation/notices.mjs",
+    "hosting:build": "npm run build && node tools/hosting/stage.mjs && npm run hosting:verify",
+    "hosting:emulate": "firebase emulators:start --project demo-emerald-city --only hosting",
+    "hosting:publish": "firebase deploy --only hosting --project emerald",
     "build": "tsc --noEmit && vite build",
     "test": "node --experimental-strip-types --test tests/*.test.mjs"
   },

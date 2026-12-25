@@ -1,0 +1,23 @@
+Emerald City • Seattle flight edition
+
+DeltaPilot is an adaptation of Iron Man by Grant Riley
+https://sketchfab.com/grandriley
+https://sketchfab.com/3d-models/iron-man-69dde1ad49e94852984e3d83928efd65
+Creative Commons Attribution-NonCommercial 4.0 International
+https://creativecommons.org/licenses/by-nc/4.0/
+
+The supplied adaptation changes the armor, rig, materials and animations.
+The game loads that export unchanged and adjusts the poses, lights and
+material response at runtime. The model license also applies to the model
+as depicted in the opening and trailer.
+
+The opening and Seattle at dusk trailer use excerpts from the supplied
+Iron Man 2 workshop scene and AC/DC's Shoot to Thrill. Those recordings
+retain their respective rights. The game code's Apache license and the
+model's Creative Commons license do not cover the recordings.
+
+This independent fan project has no official affiliation or endorsement.
+For code, fonts, data and other asset notices see /licensing/notices.txt
+and the Credits screen in the game. The optional map importer uses mgrs
+1.0.0 through Proj4. The unmodified module source is at /licensing/mgrs.txt
+and the full package is at https://registry.npmjs.org/mgrs/-/mgrs-1.0.0.tgz
