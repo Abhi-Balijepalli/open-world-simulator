@@ -1,8 +1,8 @@
 import * as T from 'three'
 import type { StreetKit } from './urbanKit.ts'
 
-const enamel = 0x225a48
-const recess = 0x12382f
+const enamel = 0x31846b
+const recess = 0x184836
 const steel = 0x99aaa7
 const ink = 0xf3efe1
 const liner = 0x131a1c

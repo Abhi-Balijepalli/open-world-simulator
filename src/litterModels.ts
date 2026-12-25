@@ -77,7 +77,7 @@ class Prop {
 }
 
 function bag(m: Prop) {
-  const film = 0x303b47
+  const film = 0x545f70
   // Heavy contents spread at the pavement. Irregular tension ridges
   // converge on the gathered neck and turn into pleats above the tie.
   const body = [

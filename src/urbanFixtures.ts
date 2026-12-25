@@ -1,3 +1,5 @@
+import { basket } from './basket'
+import type { Basket } from './litter'
 import { auroraBridge, pavementHeight, pavementKind } from './urbanSurface'
 import type { Building } from './buildings'
 import { curbFixtures } from './curbFixtures'
@@ -110,14 +112,7 @@ function bench() {
 }
 function bin() {
   const g = new StreetKit()
-  g.pole(green, 0, 0.411, 0, 0.58, 0.874)
-  g.pole(dark, 0, 0.84, 0, 0.63, 0.11)
-  g.pole(green, 0, 1.045, 0, 0.644, 0.093)
-  for (const s of [-1, 1]) g.box(green, 0, 0.9, s * 0.25, 0.15, 0.24, 0.079)
-  for (let k = 0; k < 13; k++) {
-    const a = (k * Math.PI * 2) / 13
-    g.box(dark, 0.29 * Math.cos(a), 0.438, 0.29 * Math.sin(a), 0.022, 0.68, 0.022)
-  }
+  basket(g)
   return new Fleet('Litter baskets', g, 163)
 }
 function shelter() {
@@ -169,7 +164,13 @@ function utility() {
   return new Fleet('Utility cabinets', g, 145)
 }
 
-export function furniture(scene: T.Scene, roads: Road[], walks: Road[], buildings: Building[]) {
+export function furniture(
+  scene: T.Scene,
+  roads: Road[],
+  walks: Road[],
+  buildings: Building[],
+  baskets: Basket[],
+) {
   const lights = lamp(),
     benches = bench(),
     bins = bin(),
@@ -188,6 +189,19 @@ export function furniture(scene: T.Scene, roads: Road[], walks: Road[], building
   const signals = [signal(0), signal(1)]
   const all = [posts, lights, benches, bins, hydrants, bus, parking, drains, cabinets, ...signals]
   const plan = curbFixtures(buildings)
+  // Use the very same position and facing for the visible basket and
+  // the pickup target. Positive lateral offsets are toward the sidewalk.
+  function receptacle(p: Frame, sign: number, lift: number, setting: Basket['setting']) {
+    bins.place(p, sign, lift)
+    baskets.push({
+      x: p.x,
+      z: p.z,
+      y: terrainHeight(p.x, p.z) + lift,
+      dx: p.dx * sign,
+      dz: p.dz * sign,
+      setting,
+    })
+  }
   scene.userData.curbFixtures = plan
   const names = streetBlades(scene)
   const rand = random(662)
@@ -208,7 +222,8 @@ export function furniture(scene: T.Scene, roads: Road[], walks: Road[], building
       const place = (group: Fleet, p: Frame, turn = 0) => {
         if (!sidewalk(p)) return
         const lift = auroraBridge(road) ? pavementHeight(p.x, p.z) - terrainHeight(p.x, p.z) : 0.15
-        group.place(p, sign, lift, turn)
+        if (group === bins) receptacle(p, sign, lift, 'bench')
+        else group.place(p, sign, lift, turn)
       }
       if (anchor.name) {
         const corner = pt(from + 4.9, 0.63)
@@ -236,6 +251,10 @@ export function furniture(scene: T.Scene, roads: Road[], walks: Road[], building
         (name === 'BROAD ST' && length > 125 && sign === -1) ||
         (width > 12 && rand() > 0.88 && to - from > 62)
       if (transit) place(bus, pt(from + 19, 1.73))
+      if (transit && name === 'BROAD ST') {
+        const stop = pt(from + 25.1, 0.49)
+        if (sidewalk(stop)) receptacle(stop, sign, 0.15, 'stop')
+      }
       if (rand() > 0.42) place(hydrants, pt(from + 12, 0.47))
       if (rand() > 0.6) place(parking, pt(from + 27, 0.51))
       if (rand() > 0.49 || name === 'BROAD ST') {
@@ -264,7 +283,7 @@ export function furniture(scene: T.Scene, roads: Road[], walks: Road[], building
   // Outside the modeled campus, concrete is shaded directly on the terrain.
   for (const p of plan.lamps) lights.place(p, p.sign, 0)
   for (const p of plan.hydrants) hydrants.place(p, p.sign, 0)
-  for (const p of plan.bins) bins.place(p, p.sign, 0)
+  for (const p of plan.bins) receptacle(p, p.sign, 0, 'street')
   for (const p of plan.crossings) {
     posts.place(p, p.sign, 0)
     names.add(p, p.other, p.across)

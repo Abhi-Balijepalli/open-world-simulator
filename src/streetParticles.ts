@@ -126,7 +126,11 @@ function display(scene: T.Scene, state: Float32Array) {
   }
 }
 
-export function streetParticles(scene: T.Scene, device?: GPUDevice) {
+export function streetParticles(
+  scene: T.Scene,
+  device?: GPUDevice,
+  disturb?: (x: number, y: number, z: number, strength: number) => void,
+) {
   const state = new Float32Array(stride * capacity)
   const spawns = new Float32Array(state.length)
   const draw = display(scene, state)
@@ -177,6 +181,7 @@ export function streetParticles(scene: T.Scene, device?: GPUDevice) {
     const surface = pavementKind(x, z)
     if (Math.abs(floor - y) > 0.39) return
     const k = clamp(strength, 0, 1)
+    if (kind === 'jet' || kind === 'impact') disturb?.(x, y, z, k)
     const blast = kind === 'impact',
       jet = kind === 'jet',
       tire = kind === 'tire'

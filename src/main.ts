@@ -2,6 +2,7 @@ import { prepare } from './startup'
 import { texturesReady } from './worldTextures'
 import { coreBeam } from './coreBeam'
 import { closeCombat } from './closeCombat'
+import { streetCleanup } from './streetCleanup'
 import { dive } from './dive'
 import { bedHeight } from './bathymetry'
 import { fullCost } from './coreCharge'
@@ -129,8 +130,11 @@ const pilotSky = renderer instanceof T.WebGLRenderer ? pilotProbe(renderer, scen
 await prepare('streets')
 const canopy = vegetation(scene, buildings)
 const lawn = grassland(scene, buildings)
-const particles = streetParticles(scene, backend.device)
+const particles = streetParticles(scene, backend.device, (x, y, z, strength) =>
+  cleanup.kick(x, y, z, strength),
+)
 const streetscape = urban(scene, particles.emit, buildings)
+const cleanup = streetCleanup(scene, camera, streetscape.baskets, buildings, physics, say)
 const mist = cityLight(scene, buildings)
 const lift = flightToggle(pavementHeight)
 const weapons = pilotWeapons(scene, camera, physics, say)
@@ -358,6 +362,7 @@ function deploy() {
 }
 function resetPilot() {
   clearWake()
+  cleanup.cancel()
   melee.reset()
   lastChart = -1
   drag = undefined
@@ -514,6 +519,7 @@ for (const [id, data] of [
 el('return').onclick = home
 el('reset').onclick = () => {
   resetPedestrians()
+  cleanup.reset()
   physics.reset()
   home()
 }
@@ -523,6 +529,17 @@ panel.onclose = () => {
   check.disabled = false
 }
 const shortcuts: Record<string, string> = { KeyH: 'Controls', KeyM: 'City map', KeyP: 'Paused' }
+function pickupEnabled() {
+  return (
+    !scenic &&
+    !controls.orbit &&
+    !personal.active()?.previewing &&
+    !lift.active &&
+    !melee.combo.busy &&
+    !reactor.state.locked &&
+    weapons.ready
+  )
+}
 window.onkeydown = (e) => {
   if (e.repeat || e.target instanceof HTMLInputElement) return
   if (shortcuts[e.code]) {
@@ -531,6 +548,10 @@ window.onkeydown = (e) => {
     return
   }
   if (panel.open) return
+  if (e.code === 'KeyZ' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    if (pickupEnabled()) cleanup.use(p, e.shiftKey)
+    return
+  }
   if (e.code === 'Space' || e.code === 'Enter') e.preventDefault()
   if (/^(Key[QBG]|Space|ControlLeft)$/.test(e.code)) lift.reset()
   if (e.code === 'KeyE') {
@@ -832,7 +853,8 @@ function tick(now: number, preparing = false) {
     braking: braking || lift.braking,
     hit,
     punch: melee.combo.pose,
-    crouch: !!key('KeyC'),
+    crouch: !!key('KeyC') || cleanup.reaching,
+    grip: pickupEnabled() ? cleanup.grip : undefined,
   }
   const recoil = weapons.prepare(actor, dt)
   if (actor) {
@@ -848,7 +870,8 @@ function tick(now: number, preparing = false) {
   }
   lighting(elapsed, camera, pref.selectedIndex, climate.selectedIndex, wet)
   weather(elapsed, camera, pref.selectedIndex === 3)
-  streetscape(elapsed, camera, pref.selectedIndex)
+  streetscape.update(elapsed, camera, pref.selectedIndex)
+  cleanup.tick(dt, p, actor, helmet, pickupEnabled(), pref.selectedIndex)
   particles.update(dt, camera, p, previousYSpeed, wasGrounded, actor?.drive.engines, scenic)
   monitor.sample(p, trafficContacts)
   tickCampus(elapsed)
@@ -957,6 +980,7 @@ if (import.meta.env.DEV && new URLSearchParams(location.search).has('qa')) {
       pedestrianTargets,
       melee: melee.combo,
       trafficContacts,
+      cleanup,
       buildings,
       p,
       controls,

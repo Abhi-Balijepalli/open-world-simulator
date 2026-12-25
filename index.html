@@ -99,6 +99,11 @@
       </div>
       <div id="notice" role="status"></div>
       <div id="melee" hidden><kbd>E</kbd><span></span><i></i></div>
+      <div id="cleanupTarget" aria-hidden="true" hidden></div>
+      <div id="cleanup" role="status" hidden>
+        <kbd>Z</kbd><span id="cleanupAction"></span>
+        <span id="cleanupCount"></span>
+      </div>
       <section id="radar">
         <button id="map" title="Open Seattle map (M)" aria-label="Open Seattle map">
           <canvas width="384" height="384" id="mini"></canvas>
@@ -198,6 +203,8 @@
           <dd>Hold click or Enter</dd>
           <dt>Punch · hold for a three-hit combo</dt>
           <dd>E</dd>
+          <dt>Pick up trash · toss into a bin</dt>
+          <dd>Z</dd>
           <dt>Charge chest beam · release to fire</dt>
           <dd>Hold X</dd>
           <dt>Shoulder jets</dt>
@@ -206,6 +213,8 @@
           <dd>M · P · R</dd>
         </dl>
         <p>
+          Choose Street cleanup on the map. Walk up to litter and press Z. Press Z again near
+          a green basket to toss it in, or Shift + Z to put it back.
           Face a nearby pedestrian or wall. Tap E for a single punch or hold E for a
           three-hit combination. Hold X with at least 55% energy. Release early to breach a wall or at full power to
           collapse an ordinary building. Scan to check distance and integrity. Damage persists

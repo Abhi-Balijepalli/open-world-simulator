@@ -155,5 +155,13 @@ export function litterMotion() {
     now = 0
   }
 
-  return { kick, step, stop, reset }
+  return {
+    kick,
+    step,
+    stop,
+    reset,
+    get active() {
+      return moving.size > 0
+    },
+  }
 }

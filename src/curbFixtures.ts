@@ -151,5 +151,32 @@ export function curbFixtures(buildings: Footprint[], crossing = streetCorners) {
       }
     }
   }
+  // Fill gaps along shopping streets after the original fixtures have
+  // reserved their spots. Keep the road and walking-route seeds unchanged.
+  const corridors = new Set([
+    'BALLARD AVE NW',
+    'NW MARKET ST',
+    '22ND AVE NW',
+    '15TH AVE W',
+    '1ST AVE',
+    '2ND AVE',
+    '4TH AVE',
+    '5TH AVE',
+    'PIKE ST',
+    'UNION ST',
+    'WESTLAKE AVE',
+  ])
+  for (const [road, r] of roadbeds.entries()) {
+    if (r.length - r.begin - r.end < 38) continue
+    if (!corridors.has(r.name) && (r.width < 10 || road % 5 !== 0)) continue
+    const path = streetLine(r.name, r.width, r.points, 0, r)
+    if (!path.pieces.length) continue
+    for (const sign of [1, -1]) {
+      const at = sign === 1 ? r.begin + 13 : r.length - r.end - 13
+      const p = { ...path.frame(at, sign * (r.width * 0.5 + 0.43)), sign, road }
+      if (bins.some((b) => (p.x - b.x) ** 2 + (p.z - b.z) ** 2 < 44 ** 2)) continue
+      if (clear(p, 3.5)) bins.push(p)
+    }
+  }
   return { lamps, crossings, hydrants, bins }
 }

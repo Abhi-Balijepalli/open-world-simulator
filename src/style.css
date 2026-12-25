@@ -298,6 +298,7 @@ kbd {
 #notice:empty {
   display: none;
 }
+#cleanup:not([hidden]),
 #melee:not([hidden]) {
   display: flex;
   position: absolute;
@@ -313,6 +314,42 @@ kbd {
   color: #e9fffc;
   white-space: nowrap;
   font-size: 13px;
+}
+#cleanup:not([hidden]) {
+  bottom: 15%;
+  min-height: 37px;
+  background: #051820ed;
+  border-color: #bcffed5c;
+}
+#cleanup kbd {
+  border: 0;
+  border-radius: 3px;
+  color: #041f20;
+  padding: 3px 6px;
+  font: 700 13px 'Space Grotesk', sans-serif;
+  background: var(--mint);
+  text-shadow: none;
+}
+#cleanupCount {
+  font-variant-numeric: tabular-nums;
+  border-left: 1px solid #bcffed55;
+  padding-left: 10px;
+  margin-left: 3px;
+  color: var(--mint);
+}
+#cleanupTarget {
+  position: absolute;
+  left: -6px;
+  top: -17px;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--mint);
+  border-radius: 50%;
+  background: #052729a6;
+  box-shadow: 0 0 1px 1px #002023d9, 0 0 10px #60fdda60;
+}
+#hud:has(#cleanup:not([hidden])) #melee:not([hidden]) {
+  bottom: calc(15% + 45px);
 }
 #melee.connected {
   color: var(--mint);
