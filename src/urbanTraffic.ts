@@ -6,6 +6,7 @@ import { circuits, advance } from './urbanRoutes'
 import { shopTraffic } from './shopTraffic'
 import { neighborhoodWalks, walkerBudget } from './neighborhoodWalks'
 import type { Building } from './buildings'
+import { trafficView } from './trafficView'
 import { cameraSweep, type CarBody } from './trafficCamera'
 import { random } from './world'
 import { pavementHeight, pavementKind } from './urbanSurface'
@@ -501,24 +502,6 @@ export function cityTraffic(
     : undefined
   coverage = { ...(neighborhoods?.info ?? empty), active: 0, near70: 0 }
   const walkers = [...campus, ...shops.walkers]
-  const walkingCapacity = walkers.length + (neighborhoods ? Math.max(...walkerBudget) : 0)
-  const capacity = routes.reduce((n, r) => n + r.cars.length, 0)
-  wheels.mount(scene, 4 * capacity)
-  brakes.mount(scene, capacity)
-  motorists.mount(scene, () => capacity)
-  parked.mount(scene, (group) => stationary.filter(({ body }) => group === body).length)
-  // Install the dye attribute before native pipeline compilation, even
-  // when the starting camera is too high to draw any nearby pedestrians.
-  const first = scene.children.length
-  for (const group of visitors.flat()) group.mount(scene, walkingCapacity * 2)
-  for (const m of scene.children.slice(first))
-    if (m instanceof T.InstancedMesh) m.setColorAt(0, original)
-  for (const group of legs.flat()) group.mount(scene, walkingCapacity * 2)
-  const shadow = occlusion(scene, capacity + 3 * walkingCapacity + stationary.length)
-  const dir = new T.Vector3(),
-    pedestrianScale = new T.Vector3()
-  const rel = new T.Matrix4(),
-    shoulders = new T.Matrix4()
   let order = 0
   const moving = routes.flatMap((route) =>
     route.cars.map((car) => ({
@@ -533,6 +516,39 @@ export function cityTraffic(
       travel: new TireTravel(car.at),
     })),
   )
+  const reserve = neighborhoods ? Math.max(...walkerBudget) : 0
+  const walkingCapacity = walkers.length + reserve
+  const fleetStart = scene.children.length
+  wheels.mount(scene, 4 * moving.length)
+  brakes.mount(scene, moving.length)
+  motorists.mount(scene, (group) => moving.filter(({ body }) => group === body).length)
+  parked.mount(scene, (group) => stationary.filter(({ body }) => group === body).length)
+  // The native instance node can upload an entire backing array. Reserve
+  // only the assigned outfits plus a full stream of new arrivals per style.
+  // Install dyes before pipeline compilation even at a high-altitude start.
+  const first = scene.children.length
+  visitors.forEach(([body, sleeves], i) => {
+    const count = walkers.filter(({ index }) => index === i).length + reserve
+    body.mount(scene, count)
+    sleeves.mount(scene, count * 2)
+  })
+  for (const m of scene.children.slice(first))
+    if (m instanceof T.InstancedMesh) m.setColorAt(0, original)
+  legs.forEach((groups, i) => {
+    const count = walkers.filter(({ index }) => index % legs.length === i).length + reserve
+    for (const group of groups) group.mount(scene, count * 2)
+  })
+  const shadow = occlusion(scene, moving.length + 3 * walkingCapacity + stationary.length)
+  const restoreTraffic = trafficView(
+    scene,
+    scene.children
+      .slice(fleetStart)
+      .filter((m): m is T.InstancedMesh => m instanceof T.InstancedMesh),
+  )
+  const dir = new T.Vector3(),
+    pedestrianScale = new T.Vector3()
+  const rel = new T.Matrix4(),
+    shoulders = new T.Matrix4()
   // Chase runs before display. Share one traffic step between them and build
   // a road-aligned pose lazily, only if a car is visible or near the camera.
   let lastTime: number | undefined
@@ -576,6 +592,7 @@ export function cityTraffic(
   }
   let displayed: number | undefined
   return (t: number, camera: T.Camera, quality: number) => {
+    restoreTraffic()
     advanceTraffic(t)
     const previous = displayed ?? t
     const dt = t - previous
