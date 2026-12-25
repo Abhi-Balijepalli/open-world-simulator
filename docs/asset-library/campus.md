@@ -1,6 +1,6 @@
 # Seattle Center architecture
 
-The Emerald City team wrote these exterior models as procedural Three.js geometry. The Apache-2.0 source files are in [src/campus.ts](../../src/campus.ts) and its sibling modules. They generate the meshes when the city loads and require no separate model downloads. The models share a single detail level. Meshes are batched per site and finish for frustum culling. Static physical meshes carry the `campusSolid` flag. The moving train, lettering, spray and beacon are visual effects.
+The Emerald City team wrote these exterior models as procedural Three.js geometry. The Apache-2.0 source files are in [src/campus.ts](../../src/campus.ts) and its sibling modules. They generate the meshes when the city loads and require no separate model downloads. The models share a single detail level. Meshes are batched per site and finish for frustum culling. Static physical meshes carry the `campusSolid` flag. The Needle’s beacon, terrace and glass barrier participate in collisions. Moving lift cars, the train, lettering and spray are visual effects.
 
 ## Measurements and rights
 
@@ -10,7 +10,7 @@ The architectural links below supplied dimensions and visual references. No thir
 
 | Site | Triangles | Geometry bytes | Main details |
 | --- | ---: | ---: | --- |
-| Space Needle | 33,268 | 2,058,612 | Six curved beam assemblies, lifts, louvers, viewing decks, beacon, uplighting |
+| Space Needle | 42,680 | 2,469,868 | Tapered legs, spiral pavilion, three moving lifts, crown, 48 glass panels, terrace and beacon |
 | Climate Pledge Arena | 15,438 | 855,560 | Ruled roof quadrants, tripods, atrium photovoltaics, skylight and entry plaza |
 | [Memorial Stadium](stadium.md) | 43,550 | 2,682,408 | Construction-phase terraces, steel canopies, memorial wall and site equipment |
 | Museum of Pop Culture | 21,110 | 659,036 | Six lofted metal surfaces, varied cladding, track passage |
@@ -45,8 +45,22 @@ Coordinates in this section use meters east and south of each site's local origi
 
 The [roof tests](../../tests/campus-roofs.test.mjs) sample the physical surfaces with downward rays and check four draws per venue, including signs. The pool shader perturbs the environment reflection. The basins are static and the shallow pools retain the campus collision mesh.
 
-## Space Needle glazing comparison
+## Space Needle survey and browser views
 
-A [close view before](needle-before.jpg) and [the same camera after](needle-after.jpg) show the difference between full-floor emission and the revised dark glass with local ceiling strips. Both captures use the browser renderer at grid position (−39, −53), 152 m above terrain, yaw −0.63 and pitch 0.06. The [renovation fact sheet](https://www.spaceneedle.com/wp-content/uploads/2018/08/Fact-Sheet-Renovation-Construction.pdf) informed the 48 outward-leaning guard panel edges, with visible bench supports and low brackets. The rim hardware suggests the glass. The outer guard has no continuous transparent sheet. The roof uses [the restored white finish](https://www.longpainting.com/projects/space-needle/), with radial seams and shaded inner edges. Lobby framing and uplights are approximations. Lift cars remain stationary.
+[View the current terrace from the air](needle-terrace.webp). The [first](needle-before.jpg) and [second](needle-after.jpg) glazing studies are historical captures with a different camera. All three images came from the game.
 
-The Needle retains five mesh batches. Replacing some circular components with rectangular support members saves 1,380 triangles. The additional flat faces raise vertex and index storage by 309,816 bytes. The existing [collision tests](../../tests/landmark-collision.test.mjs) cover the open waist, mast and occupied floors.
+The [survey script](../../tools/geography/needle.py) runs with the LiDAR dependencies in the [source guide](../../data/SOURCES.md). Run `python tools/geography/needle.py CACHE` and use `--offline` to repeat the measurement from the same cache. The 14 King County 2021 USGS elevation tiles, concatenated in sorted key order, produced SHA-256 `d198dcb30c989383a20f2d2e5fcf7d1057cf29a263c5812360c4118cd02cab5c`.
+
+The sample includes 49,358 returns of all classes within 33 m of the game origin. Local east and south distances use factors of 0.67525 and 0.674 on the Web Mercator offsets. The survey axis lies 1.27 m east and 0.37 m north of the game origin. Survey slices use this correction while the game keeps the existing map pin and grid. The 41.60 m NAVD88 plaza datum puts the highest return at 226.24 m and the modeled tip at 226.00 m.
+
+The script folds the legs over 120° and measures the structure at 4 m intervals. The crown uses 0.5 m concentric bands and points between 150 and 165 m above the plaza. These medians guided the roof and overhang.
+
+| Distance from tower axis in m | 7 | 10 | 12 | 14.5 | 17 | 21 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Median height above plaza in m | 164.10 | 163.04 | 162.34 | 161.43 | 157.65 | 157.04 |
+
+[Exterior photographs](https://www.spaceneedle.com/press), the [renovation fact sheet](https://www.spaceneedle.com/wp-content/uploads/2018/08/Fact-Sheet-Renovation-Construction.pdf) and [elevator information](https://www.spaceneedle.com/elevators) inform the parts obscured in overhead data. The transparent guard and 24 glass benches share one batch. The floor, gutter, roof seams and pane edges respond to viewing distance. Gallery counters and lights use view-dependent shading. Car timing, visitors, doors and the [base pavilion](https://www.spaceneedle.com/about) are approximations. Visitors cannot enter the lift cars or the window interiors.
+
+Five opaque batches and the guard contain 41,672 triangles. Each moving car adds 336 triangles in two draws. The byte budget counts the shared car geometry once and excludes visitors and effects. The [geometry tests](../../tests/campus-needle.test.mjs) check the model against the fitted dimensions. The [collision tests](../../tests/landmark-collision.test.mjs) check traversal and contact. These tests use the same survey fit as the model. Independent geographic accuracy checks remain in the [control observations](../geographic-controls.md).
+
+Run `python3 tests/needle_flight.py http://127.0.0.1:5173/ --webgpu --screenshots test-results/needle-webgpu` against the development server. Omit `--webgpu` to check WebGL 2. The test approaches the glass on foot, checks the barrier, takes off, and captures the skyline, crosswalk and Broad Street at 2880 × 1800.
