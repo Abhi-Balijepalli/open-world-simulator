@@ -69,7 +69,10 @@ function artwork(c: CanvasRenderingContext2D, rooms?: CanvasImageSource) {
           c.translate(256, 0)
           c.scale(-1, 1)
         }
-        c.drawImage(rooms, style * 256, 0, 256, 320, 0, 0, 256, 320)
+        // Leave a clear path through the double doors. Use the set-back
+        // tables and reception desk instead of a table or plant at the sill.
+        const room = door && style === 0 ? 2 : door && style === 4 ? 7 : style
+        c.drawImage(rooms, room * 256, 0, 256, 320, 0, 0, 256, 320)
         c.restore()
       } else rect(0, 0, 256, 320, grade(0, 320, '#122236', '#8a8274', '#141910'))
       // Let the moving district reflection provide the highlights. The
