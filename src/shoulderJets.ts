@@ -65,8 +65,10 @@ function airfoils() {
 // actual path so plume length and curvature are independent of frame rate.
 function exhaust(material: T.Material) {
   const n = 20,
-    positions = new T.BufferAttribute(new Float32Array(n * 12), 3)
+    positions = new T.BufferAttribute(new Float32Array(n * 12), 3),
+    normals = new T.BufferAttribute(new Float32Array(n * 12), 3)
   positions.setUsage(T.DynamicDrawUsage)
+  normals.setUsage(T.DynamicDrawUsage)
   const colors: number[] = [],
     indices: number[] = []
   for (let i = 0; i < n; i++) {
@@ -81,6 +83,7 @@ function exhaust(material: T.Material) {
   const g = new T.BufferGeometry()
   g.setIndex(indices)
   g.setAttribute('position', positions)
+  g.setAttribute('normal', normals)
   g.setAttribute('color', new T.Float32BufferAttribute(colors, 4))
   const trail = new T.Mesh(g, material)
   trail.frustumCulled = false
@@ -113,9 +116,14 @@ function exhaust(material: T.Material) {
           point.y + w * across.y,
           point.z + w * across.z,
         )
+        // WebGPU reads normals even for an unlit ribbon. Use the nozzle
+        // frame so a collapsed trail on the launch frame stays well-defined.
+        if (j < 2) normals.setXYZ(i * 4 + j, up.x, up.y, up.z)
+        else normals.setXYZ(i * 4 + j, -side.x, -side.y, -side.z)
       }
     }
     positions.needsUpdate = true
+    normals.needsUpdate = true
   }
   return { trail, update }
 }

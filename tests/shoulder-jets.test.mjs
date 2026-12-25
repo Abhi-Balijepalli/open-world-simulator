@@ -101,6 +101,13 @@ test('sweeps join continuously, stop at the first hit and reach the copied targe
       .getObjectByName('Shoulder plume L')
       .geometry.attributes.position.array.every(Number.isFinite),
   )
+  const { normal, position } = scene.getObjectByName('Shoulder plume L').geometry.attributes
+  assert.equal(normal.count, position.count)
+  const n = new T.Vector3()
+  for (let i = 0; i < normal.count; i++) {
+    n.fromBufferAttribute(normal, i)
+    assert.ok(Math.abs(n.lengthSq() - 1) < 1e-5)
+  }
   jets.tick(1.49, impact)
   assert.equal(hits, 1)
   near(last, target)
