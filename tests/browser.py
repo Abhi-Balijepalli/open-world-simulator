@@ -92,6 +92,8 @@ def check_viewpoints(page: Page) -> None:
     expect(page.locator("#poi")).to_contain_text("International Fountain")
     expect(page.locator("#alt")).to_have_text(start)
     for width, height, viewpoint in (
+        (1440, 900, "Fifth and Union"),
+        (1280, 720, "Ballard and 22nd"),
         (740, 520, "Broad Street sidewalk"),
         (610, 520, "Elliott Bay"),
         (860, 570, "Museum of Pop Culture"),
@@ -111,12 +113,23 @@ def check_viewpoints(page: Page) -> None:
         visit.click()
         expect(page.locator("#panel")).not_to_be_visible()
         expect(page.locator("#spd")).to_have_text("0")
-        if viewpoint == "Broad Street sidewalk":
+        if viewpoint in ("Fifth and Union", "Ballard and 22nd"):
+            street, cross = (
+                ("5TH AVE", "UNION ST")
+                if viewpoint == "Fifth and Union"
+                else ("22ND AVE NW", "BALLARD AVE NW")
+            )
+            expect(page.locator("#nearStreet")).to_have_text(street)
+            expect(page.locator("#crossStreet")).to_have_text(re.compile(cross + r" · \d+ m"))
+            expect(page.locator("#crossStreet")).to_be_in_viewport()
+        elif viewpoint == "Broad Street sidewalk":
             expect(page.locator("#nearStreet")).to_have_text("BROAD ST")
             expect(page.locator("#district")).to_have_text("Seattle Center")
+            expect(page.locator("#crossStreet")).to_be_hidden()
         elif viewpoint == "Elliott Bay":
             expect(page.locator("#district")).to_have_text("Elliott Bay")
             expect(page.locator("#nearStreet")).to_be_empty()
+            expect(page.locator("#crossStreet")).to_be_empty()
         else:
             expect(page.locator("#poi")).to_contain_text(viewpoint)
             expect(page.locator("#district")).to_have_text("Seattle Center")

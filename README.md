@@ -29,6 +29,10 @@ To explore underwater, choose **M → Start from → Elliott Bay dive → Go the
 
 To try the chest beam, open **M → Start from → Tower approach → Go there** or add `?renderer=webgpu&start=tower-approach`. The bundled map starts you facing the middle floors of an office tower. With at least 55% energy, hold **X** until the ring fills and release. A short burst cuts a local recess. A full shot can bring down the tower. **P → Restore buildings & restart** clears saved damage across the map.
 
+Choose **M → Start from → Fifth and Union** or **Ballard and 22nd** for a sidewalk view of the street signs. Press **V** for the helmet view. At low speed near the ground the radar zooms in. Under the street name, **+** marks the closest cross street and the distance to its intersection.
+
+At **Broad Street sidewalk**, walk forward with **W** until the **E** cue appears. Face the pedestrian, then tap **E** or hold it for a [three-hit combination](docs/vertical-slice.md#on-foot).
+
 For a [street-level flight](docs/asset-library/architecture.md), try `?renderer=webgpu&start=ballard-avenue`. Hold **W** to fly along the shop windows, then **Shift** to boost. **M → Start from** also offers **Market Street** and **Fifth Avenue**.
 
 For a northbound flight, open **M → Start from → Interbay to Ballard → Go there** or append `?renderer=webgpu&start=interbay-to-ballard` to the local URL. Hold **W** to cross Salmon Bay, add **Shift** for boost and press **B** to brake. **M** also offers the bridge, locks and a ground-level lawn at Seattle Center. The dashed perimeter marks the fog bank. When the turn cue appears, reverse with **S** or turn the camera and fly back. [Route and coverage](docs/north-geography.md).

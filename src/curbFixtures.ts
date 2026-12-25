@@ -3,7 +3,7 @@ import { grid, inside, land, random, terrainHeight, type Point } from './world.t
 import { roadbeds } from './distantStreets.ts'
 import { sharedStreetProfiles, streetKind } from './streetProfiles.ts'
 import { streetLine } from './urbanNetwork.ts'
-import { junction, signJunctions } from './streetBlades.ts'
+import { junction, streetCorners } from './streetBlades.ts'
 import { margin } from './flightArea.ts'
 import crowns from '../assets/vegetation/crowns.json' with { type: 'json' }
 import northern from '../assets/vegetation/north-crowns.json' with { type: 'json' }
@@ -97,7 +97,7 @@ function clearance(buildings: Footprint[]) {
 
 // Place one pair of street blades at a verified intersection, including
 // nodes shared by the terrain streets and Seattle Center geometry.
-export function curbFixtures(buildings: Footprint[], crossing = signJunctions()) {
+export function curbFixtures(buildings: Footprint[], crossing = streetCorners) {
   const clear = clearance(buildings)
   const signed = new Set<number>()
   const lamps: Fixture[] = [],

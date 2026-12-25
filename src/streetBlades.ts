@@ -27,13 +27,18 @@ export const junction = (p: Point) => Math.round(p.x * 2) * 65536 + Math.round(p
 // roadbed painter. A bend or carriageway split is not a named cross street.
 export function signJunctions(roads: Road[] = districtRoads()) {
   const nodes = new Map<number, Arm[]>()
+  const streets = new Map<string, (Point & Axis)[]>()
   function add(name: string, width: number, p: Point, a: number, b: number) {
     const k = junction(p)
     const length = Math.hypot(a, b)
     if (length < 0.01) return
     const list = nodes.get(k) ?? []
-    list.push({ name, width, dx: a / length, dz: b / length })
+    const direction = { dx: a / length, dz: b / length }
+    list.push({ name, width, ...direction })
     nodes.set(k, list)
+    let ends = streets.get(name)
+    if (!ends) streets.set(name, (ends = []))
+    ends.push({ x: p.x, z: p.z, ...direction })
   }
   for (const { name, width, points: q } of roadbeds) {
     const p = q[0],
@@ -48,7 +53,7 @@ export function signJunctions(roads: Road[] = districtRoads()) {
       add(name, width, p, p.dx, p.dz)
     }
   }
-  return (point: Point, name: string, axis: Axis) => {
+  function crossing(point: Point, name: string, axis: Axis) {
     let best: Arm | undefined
     for (const arm of nodes.get(junction(point)) ?? []) {
       if (arm.name === name || Math.abs(arm.dx * axis.dz - arm.dz * axis.dx) <= 0.5) continue
@@ -56,7 +61,25 @@ export function signJunctions(roads: Road[] = districtRoads()) {
     }
     return best
   }
+  // Share the sign bearings and names with the HUD. A second nearest
+  // centerline could be a parallel road or an elevated span.
+  function nearest(street: string, p: Point, radius = 120) {
+    let name = ''
+    for (const q of streets.get(street) ?? []) {
+      const d = Math.hypot(q.x - p.x, q.z - p.z)
+      if (d >= radius) continue
+      const arm = crossing(q, street, q)
+      if (arm) {
+        name = arm.name
+        radius = d
+      }
+    }
+    if (name) return { name, distance: Math.round(radius) }
+  }
+  return Object.assign(crossing, { nearest })
 }
+
+export const streetCorners = signJunctions()
 
 type Tile = { u: number; v: number; w: number; h: number; meters: number }
 

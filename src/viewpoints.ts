@@ -144,6 +144,24 @@ export const viewpoints = [
   // Hold the initial heading to pass west of the Needle at full boost.
   pose('Needle flyby', 256, 208, -616, 0.44, -0.146),
   pose('Elliott Bay dive', -1200, -7, 160, -1.703, 0.25),
+  pose(
+    'Fifth and Union',
+    358.15,
+    terrainHeight(358.15, 1607.7) + sole,
+    1607.7,
+    2.48,
+    0.195,
+    'Columbia Center',
+  ),
+  pose(
+    'Ballard and 22nd',
+    310.72,
+    terrainHeight(310.72, -5851.65) + sole,
+    -5851.65,
+    -2.72,
+    0.18,
+    'Ballard',
+  ),
 ]
 
 export function startingView(name: string | null) {

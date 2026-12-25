@@ -731,12 +731,30 @@ dialog:has(#atlas:not([hidden])) {
 #nearStreet {
   order: 1;
   color: var(--mint);
-  font-size: 11px;
+  font-size: 14px;
   font-weight: 700;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.065em;
 }
+#crossStreet {
+  order: 2;
+  margin-top: -6px;
+  color: #e1f6fd;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.035em;
+}
+#crossStreet::before {
+  content: '+';
+  color: var(--mint);
+  margin-right: 0.45em;
+}
+#crossStreet:empty,
 #nearStreet:empty {
   display: none;
+}
+@media (max-width: 900px), (max-height: 600px) {
+  #nearStreet {font-size: 11px;}
+  #crossStreet {display:none;}
 }
 #radar {
   gap: 8px;

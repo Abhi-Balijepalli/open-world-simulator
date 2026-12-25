@@ -1,7 +1,7 @@
 import { auroraBridge, pavementHeight, pavementKind } from './urbanSurface'
 import type { Building } from './buildings'
 import { curbFixtures } from './curbFixtures'
-import { signJunctions, streetBlades } from './streetBlades.ts'
+import { streetCorners, streetBlades } from './streetBlades.ts'
 import * as T from 'three'
 import { random, terrainHeight } from './world'
 import type { Road } from './urbanNetwork'
@@ -187,8 +187,7 @@ export function furniture(scene: T.Scene, roads: Road[], walks: Road[], building
   const posts = new Fleet('Street name posts', mast, 390)
   const signals = [signal(0), signal(1)]
   const all = [posts, lights, benches, bins, hydrants, bus, parking, drains, cabinets, ...signals]
-  const crossing = signJunctions(roads)
-  const plan = curbFixtures(buildings, crossing)
+  const plan = curbFixtures(buildings)
   scene.userData.curbFixtures = plan
   const names = streetBlades(scene)
   const rand = random(662)
@@ -215,7 +214,7 @@ export function furniture(scene: T.Scene, roads: Road[], walks: Road[], building
         const corner = pt(from + 4.9, 0.63)
         if (sidewalk(corner)) {
           const node = frame(sign === 1 ? length : 0, 0)
-          const across = crossing(node, name, node)
+          const across = streetCorners(node, name, node)
           if (anchor.signal) {
             const phase = phaseFor(name)
             signals[phase].place(corner, sign)

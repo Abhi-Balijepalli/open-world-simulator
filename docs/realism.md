@@ -14,6 +14,8 @@ Start with `npm ci` and `npm run dev`. Append `?renderer=webgpu&inspect` to the 
 | `&inspect` after a renderer option | Scenic camera and live panel | Unchanged |
 | `&start=ballard-avenue` | Shop windows, doors and street activity | Unchanged |
 | `&start=fifth-avenue` | Downtown façades and traffic | Unchanged |
+| `&start=fifth-and-union` | Walk past the Fifth Avenue and Union Street signs | Unchanged |
+| `&start=ballard-and-22nd` | Oblique street signs and storefronts on Ballard Avenue NW | Unchanged |
 | `&start=market-street` | Brick corner at NW Market and 22nd | Unchanged |
 | `&start=interbay-to-ballard` | Level northbound flight over 15th Avenue | Unchanged |
 
@@ -22,6 +24,12 @@ The renderer badge reports the active backend. The particles row reports its own
 The static build accepts a compatible local GLB through Settings. The [private pilot](vertical-slice.md) stays outside the build. See [geography and licensing](geographic-controls.md) before distributing the data.
 
 ## Survey the city
+
+Try **M → Start from → Fifth and Union**. The radar shows **5TH AVE** and the distance to **UNION ST**. Press **V** to read both signs in the helmet. At **Ballard and 22nd**, the two sign blades follow the oblique bearings of the intersecting streets. Signpost positions come from road widths and estimated sidewalk clearance. The map contains no survey of individual signposts.
+
+The HUD uses the same street endpoints as the signposts. On wide screens it shows the nearest cross street within 120 m when flying below 55 m above grade or walking. Distances are horizontal to the junction center and include streets behind the pilot. The zoomed minimap uses a small set of nearby labels to leave the heading marker visible.
+
+The façades use baked panel joints, masonry, sills and rain streaks. Near glass has 16 room layouts with varied lamps, shelving, plants and blinds. These details fade with distance. Each room is a visual effect behind a pane. Individual building interiors and businesses are illustrative.
 
 Press **M**, enter a Seattle street name and select **Fly here** for an approach above traffic. The destination follows the nearest available section, with enough room for the pilot and chase camera. **Track street** can still point to a mapped street without moving the pilot. Try `?renderer=webgpu&section=3061` on Ballard Avenue or `?renderer=webgpu&section=535` beneath the buildings over Convention Place.
 

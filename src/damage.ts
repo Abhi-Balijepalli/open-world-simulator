@@ -84,6 +84,7 @@ export function damage(scene: T.Scene, buildings: Building[], sun: T.Directional
   const district = scene.children.find((m) => m.userData.district) as T.Mesh | undefined
   const falling = new Map<number, { age: number; band: number; deform: ReturnType<typeof crush> }>()
   const keys = buildings.map(structureKey)
+  let mapVersion = 0
   let player: Player | undefined
 
   function clearCollapse(b: Building, p: Player) {
@@ -178,6 +179,7 @@ export function damage(scene: T.Scene, buildings: Building[], sun: T.Directional
     damaged.add(i)
     scene.add(mesh)
     if (b.hp === 0) {
+      mapVersion++
       if (restore) colliders[i].h = rubbleHeight(b)
       else {
         if (player) clearCollapse(b, player)
@@ -376,6 +378,9 @@ export function damage(scene: T.Scene, buildings: Building[], sun: T.Directional
       return landmarks.sweep(p, end.set(p.x, p.y + 0.16, p.z)).name
     },
     saveWarning: journal.warning,
+    get mapVersion() {
+      return mapVersion
+    },
     aim(camera: T.Camera) {
       const target = sight(camera)
       return ray.at(target?.distance ?? 220, new T.Vector3())
@@ -486,6 +491,7 @@ export function damage(scene: T.Scene, buildings: Building[], sun: T.Directional
       secondary.clear()
     },
     reset() {
+      mapVersion++
       for (const i of shells.keys()) {
         buildings[i].hp = 3
         buildings[i].paint(3)

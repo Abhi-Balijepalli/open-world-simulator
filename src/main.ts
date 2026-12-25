@@ -30,6 +30,7 @@ import { tickCampus } from './campus'
 import { tickBallardTraffic } from './ballardTraffic'
 import { tickWaterfront } from './waterfront'
 import { streetNames, nearby } from './streets'
+import { streetCorners, bladeLabel } from './streetBlades'
 import { followStreet, streetTarget } from './navigation'
 import { daylight, conditions } from './climate'
 import pathData from '../data/paths.json' with { type: 'json' }
@@ -385,7 +386,7 @@ function openPage(title: string) {
     localMaps: 'Local maps',
   }))
     el(id).hidden = title !== page
-  if (title === 'City map') chart(p, buildings, target, true)
+  if (title === 'City map') chart(p, buildings, target, true, physics.mapVersion)
   if (!panel.open) panel.showModal()
 }
 for (const [id, page] of Object.entries({
@@ -438,7 +439,7 @@ function findStreet() {
   }
   input.setCustomValidity('')
   input.value = name
-  chart(p, buildings, target, true)
+  chart(p, buildings, target, true, physics.mapVersion)
   return true
 }
 input.oninput = () => input.setCustomValidity('')
@@ -453,7 +454,7 @@ input.onkeydown = (e) => {
 }
 el('overview').onclick = () => {
   clearStreet()
-  chart(p, buildings, target, true)
+  chart(p, buildings, target, true, physics.mapVersion)
 }
 const visits = streetVisits(buildings, pavementHeight, physics.cameraDistance)
 function flyHere(visit: ReturnType<typeof visits.section>) {
@@ -868,12 +869,20 @@ function tick(now: number) {
   if (wet) el('poi').hidden = true
   else track(camera, target)
   if (elapsed - lastChart > 0.1) {
-    el('nearStreet').textContent = wet
+    const street = wet
       ? 'Bottom ' + (p.y - bedHeight(p.x, p.z)).toFixed(1) + ' m below'
       : land(p.x, p.z)
         ? nearby(p.x, p.z).name
         : ''
-    chart(p, buildings, target)
+    const cross =
+      !wet && street && p.y - terrainHeight(p.x, p.z) < 55
+        ? streetCorners.nearest(street, p)
+        : undefined
+    const line = cross ? bladeLabel(cross.name).toUpperCase() + ' · ' + cross.distance + ' m' : ''
+    const label = wet ? street : bladeLabel(street).toUpperCase()
+    if (el('nearStreet').textContent !== label) el('nearStreet').textContent = label
+    if (el('crossStreet').textContent !== line) el('crossStreet').textContent = line
+    if (!el('hud').hidden) chart(p, buildings, target, false, physics.mapVersion)
     lastChart = elapsed
   }
   mist(

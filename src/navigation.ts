@@ -3,13 +3,17 @@ import { bounds, margin, perimeterPoints } from './flightArea'
 import { mainDestinations, northSites, destinations as sites } from './viewpoints'
 import type { Building } from './buildings'
 import { sheet, surface, streets } from './streets'
+import { mapBlocks, miniLabels } from './chartLayers'
 import { shorelines, terrainHeight, rad, type Player } from './world'
 import * as T from 'three'
 
 const ctx = (id: string) => (document.getElementById(id) as HTMLCanvasElement).getContext('2d')!
 const names = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW']
+let lastHeading = Infinity
 export function compass(p: Player) {
   const a = (p.yaw / rad + 150 + 360) % 360
+  if (Math.abs(lastHeading - a) < 0.05 && Math.round(lastHeading) === Math.round(a)) return
+  lastHeading = a
   const c = ctx('compass')
   c.clearRect(0, 0, 920, 112)
   c.shadowColor = '#082636'
@@ -109,17 +113,50 @@ function perimeter(c: CanvasRenderingContext2D, scale: number, overview: boolean
   }
   c.restore()
 }
-export function chart(p: Player, buildings: Building[], target: number, large = false) {
-  const c = ctx(large ? 'bigMap' : 'mini')
+let blocks: ReturnType<typeof mapBlocks> | undefined
+let coastline: Path2D | undefined
+let lastMini:
+  | {
+      x: number
+      z: number
+      angle: number
+      scale: number
+      version: number
+      target: number
+      road: typeof streetTarget
+    }
+  | undefined
+export function chart(
+  p: Player,
+  buildings: Building[],
+  target: number,
+  large = false,
+  version = 0,
+) {
+  const clearance = p.y - terrainHeight(p.x, p.z)
   const overview = large && !streetTarget
+  const c = ctx(large ? 'bigMap' : 'mini')
   const cx = c.canvas.width / 2,
     cy = c.canvas.height / 2
   const scale = overview
     ? Math.min((cx * 2 - 140) / width, (cy * 2 - 130) / height)
     : large
       ? 1.15
-      : 0.245
+      : 0.245 + 0.68 * (1 - T.MathUtils.smoothstep(Math.max(clearance, p.speed * 1.5), 12, 85))
   const focus = large ? (streetTarget ?? center) : p
+  if (!large) {
+    if (
+      lastMini &&
+      lastMini.target === target &&
+      lastMini.version === version &&
+      lastMini.road === streetTarget &&
+      Math.abs(lastMini.angle - p.yaw) < 0.002 &&
+      Math.abs(lastMini.scale - scale) < 0.001 &&
+      Math.hypot(lastMini.x - p.x, lastMini.z - p.z) * scale < 0.36
+    )
+      return
+    lastMini = { x: p.x, z: p.z, angle: p.yaw, scale, version, target, road: streetTarget }
+  }
   c.fillStyle = '#094252'
   c.fillRect(0, 0, cx * 2, cy * 2)
   c.save()
@@ -127,19 +164,21 @@ export function chart(p: Player, buildings: Building[], target: number, large = 
   c.rotate(large ? -Math.PI / 6 : Math.PI - p.yaw)
   c.scale(scale, scale)
   c.translate(-focus.x, -focus.z)
-  c.beginPath()
-  for (const ring of shorelines) {
-    c.moveTo(ring[0].x, ring[0].z)
-    for (const pt of ring) c.lineTo(pt.x, pt.z)
-    c.closePath()
+  if (!coastline) {
+    coastline = new Path2D()
+    for (const ring of shorelines) {
+      coastline.moveTo(ring[0].x, ring[0].z)
+      for (const pt of ring) coastline.lineTo(pt.x, pt.z)
+      coastline.closePath()
+    }
   }
   c.fillStyle = '#152932'
-  c.fill('evenodd')
+  c.fill(coastline, 'evenodd')
   c.strokeStyle = '#72b0ab'
   c.lineWidth = 6
-  c.stroke()
+  c.stroke(coastline)
   c.save()
-  c.clip('evenodd')
+  c.clip(coastline, 'evenodd')
   if (!cached) {
     cached = document.createElement('canvas')
     cached.width = cached.height = 3072
@@ -147,14 +186,8 @@ export function chart(p: Player, buildings: Building[], target: number, large = 
   }
   c.drawImage(cached, sheet.x, sheet.z, sheet.size, sheet.size)
   c.fillStyle = '#8caaa936'
-  for (const b of buildings) {
-    if (!b.hp || (!overview && (Math.abs(focus.x - b.x) > 1200 || Math.abs(focus.z - b.z) > 1200)))
-      continue
-    c.beginPath()
-    for (const pt of b.ring) c.lineTo(pt.x, pt.z)
-    c.closePath()
-    c.fill()
-  }
+  blocks ??= mapBlocks(buildings)
+  blocks(c, focus, (large ? Math.hypot(cx, cy) : cx) / scale, version)
   if (large && streetTarget) labelRoads(c, scale, -Math.PI / 6)
   if (streetTarget) {
     c.strokeStyle = '#76ffdc'
@@ -181,6 +214,7 @@ export function chart(p: Player, buildings: Building[], target: number, large = 
   }
   c.restore()
   perimeter(c, scale, overview)
+  if (!large) miniLabels(c, p, scale, Math.PI - p.yaw)
   const selected = sites[target]
   sites.forEach((s, i) => {
     const northern = i >= sites.length - northSites.length
@@ -254,13 +288,16 @@ export function track(camera: T.Camera, i: number) {
   const label = document.getElementById('poi')!
   v.project(camera)
   label.hidden = v.z > 1 || v.z < 0 || Math.abs(v.x) > 0.85 || v.y > 0.65 || v.y < -0.69
-  label.style.left = (v.x + 1) * 50 + '%'
-  label.style.top = (1 - v.y) * 50 + '%'
-  // Keep the diamond on the landmark and move its text clear of the header.
-  label.classList.toggle('below', (1 - v.y) * innerHeight * 0.5 < 136)
+  if (!label.hidden) {
+    label.style.left = (v.x + 1) * 50 + '%'
+    label.style.top = (1 - v.y) * 50 + '%'
+    // Keep the diamond on the landmark and move its text clear of the header.
+    label.classList.toggle('below', (1 - v.y) * innerHeight * 0.5 < 136)
+  }
   const text = label.querySelector('span')!
-  text.textContent = s.name
-  const range = document.createElement('em')
-  range.textContent = dist < 1000 ? Math.round(dist) + ' m' : (dist / 1000).toFixed(1) + ' km'
-  text.append(range)
+  if (text.firstChild?.nodeValue !== s.name)
+    text.replaceChildren(s.name, document.createElement('em'))
+  const range = text.lastElementChild!
+  const reading = dist < 1000 ? Math.round(dist) + ' m' : (dist / 1000).toFixed(1) + ' km'
+  if (range.textContent !== reading) range.textContent = reading
 }
