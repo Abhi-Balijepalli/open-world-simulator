@@ -171,6 +171,39 @@ test('boot jets preserve useful length throughout the pulse cycle and turn off w
   }
 })
 
+test('pressure follows a throttle step without jumping the exhaust clock or firing a cut engine', (t) => {
+  const { engines, burn } = poweredRig(t)
+  const drive = engines.map((mesh) => mesh.material.uniforms.drive.value)
+  const idle = [1, 1, 0.38, 0.38]
+  const brake = [0.5, 0.5, 1.25, 0]
+  burn(idle, 4300)
+  const phase = drive[2].x
+  burn(brake, 4300 + 1 / 60)
+  const peak = engines[2].scale.y
+  const bright = drive[2].y
+  assert.ok(drive[2].x - phase > 0.016 && drive[2].x - phase < 0.021)
+  assert.equal(engines[3].visible, false)
+  assert.equal(drive[3].y, 0)
+  for (let n = 2; n <= 45; n++) burn(brake, 4300 + n / 60)
+  assert.ok(peak > 1.12 * engines[2].scale.y)
+  assert.ok(bright > 1.12 * drive[2].y)
+})
+
+test('ignition and decay follow elapsed time at both 30 and 120 Hz', (t) => {
+  const trace = (hz) => {
+    const { engines, burn } = poweredRig(t)
+    burn([1, 1, 0.38, 0.38], 0)
+    const samples = []
+    for (let n = 1; n <= hz; n++) {
+      burn([2.4, 2, 0.8, 0.71], n / hz)
+      if (n % (hz / 30) === 0) samples.push(...engines.map((m) => m.scale.y))
+    }
+    return samples
+  }
+  const slow = trace(30)
+  trace(120).forEach((length, i) => assert.ok(Math.abs(length - slow[i]) < 1e-8))
+})
+
 test('the gas volume has entry and exit faces along axial, oblique and side rays', (t) => {
   const { root, engines, burn } = poweredRig(t)
   burn([1, 2.4, 0.38, 1.25])
