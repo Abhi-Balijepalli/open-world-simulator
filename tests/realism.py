@@ -88,10 +88,12 @@ def exercise(page, args, report):
     ev = page.evaluate
     page.goto(args.url, timeout=90000)
     page.wait_for_function(
-        "window.sim?.p && document.querySelector('#alt')?.textContent", timeout=90000
+        "window.sim?.p && !document.querySelector('#arrival') && document.querySelector('#alt')?.textContent",
+        timeout=90000,
     )
     ev(Path(__file__).with_suffix(".js").read_text())
-    page.keyboard.press("y")
+    if not ev("document.querySelector('#hud').hidden"):
+        page.keyboard.press("y")
     ev(
         """name=>{sim.pref.selectedIndex=Array.from(sim.pref.options).findIndex(o=>o.text.startsWith(name));sim.resize()}""",
         args.quality,
@@ -153,6 +155,10 @@ def exercise(page, args, report):
             scene["subject"] = ev("walker=>audit.subject(walker)", key == "pedestrians")
             page.wait_for_timeout(180)
         if key == "pavement":
+            # Scenic flight suppresses the pilot's wash and contact effects.
+            # Descend in gameplay, then return to the same camera for the still.
+            page.keyboard.press("y")
+            before = ev("audit.particles().impact")
             page.keyboard.down("q")
             try:
                 page.wait_for_function("sim.p.grounded", timeout=4000)
@@ -160,11 +166,14 @@ def exercise(page, args, report):
                 page.keyboard.up("q")
             above = ev("sim.p.y-sim.pavementHeight(sim.p.x,sim.p.z)")
             scene["abovePavementM"] = above
+            impacts = scene["descentImpacts"] = ev("audit.particles().impact") - before
             check(
-                abs(above - 1.02) < 0.015,
+                abs(above - 1.02) < 0.015 and impacts > 0,
                 "Touchdown",
-                f"Player origin {above:.3f} m above the road · expected 1.020 m",
+                f"Player origin {above:.3f} m above the road · expected 1.020 m · {impacts} impact emissions",
             )
+            page.keyboard.press("y")
+            page.wait_for_function("!sim.camera.visible && document.querySelector('#hud').hidden")
 
         def shot():
             path = f"{key}-{len(scene['images'])+1}.jpg"
