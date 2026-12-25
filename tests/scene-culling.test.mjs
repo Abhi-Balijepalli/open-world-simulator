@@ -62,10 +62,16 @@ test('thin rotated 3DEP tiles leave the draw list only when fully beyond the fru
     camera.rotation.x = angle
     camera.updateMatrixWorld()
     scene.onBeforeRender(renderer, scene, camera)
+    assert.equal(mesh.renderOrder, 8)
     assert.equal(mesh.visible, angle < 0)
     scene.onAfterRender(renderer, scene, camera)
     assert.equal(mesh.visible, true)
   }
+  camera.coordinateSystem = T.WebGPUCoordinateSystem
+  camera.updateProjectionMatrix()
+  scene.onBeforeRender(renderer, scene, camera)
+  assert.equal(mesh.renderOrder, 0)
+  scene.onAfterRender(renderer, scene, camera)
 })
 
 test('flight and reflection culling retain nearby storefronts, walls and crowns and recover on braking', () => {

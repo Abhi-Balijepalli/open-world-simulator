@@ -26,12 +26,13 @@ export function optics(renderer: T.WebGLRenderer | WebGPURenderer, device?: GPUD
 // native MSAA resolve avoids a second full-size multisampled HDR depth target
 // and leaves all DOM instrumentation unaffected. No readback to the CPU.
 function webglOptics(renderer: T.WebGLRenderer, motion: ReturnType<typeof speedBlur>) {
+  const gl = renderer.getContext() as WebGL2RenderingContext
   const camera = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1)
   const scene = new T.Scene()
   const uniforms = {
     flow: { value: motion.flow },
     pilot: { value: motion.guard },
-    frame: { value: null as T.FramebufferTexture | null },
+    frame: { value: null as T.Texture | null },
     glare: { value: null as T.Texture | null },
     scale: { value: new T.Vector2() },
   }
@@ -85,13 +86,14 @@ function webglOptics(renderer: T.WebGLRenderer, motion: ReturnType<typeof speedB
   const quad = new T.Mesh(new T.PlaneGeometry(2, 2), down)
   quad.frustumCulled = false
   scene.add(quad)
+  let frame: T.WebGLRenderTarget | undefined
   let small: T.WebGLRenderTarget | undefined
   function resize(w: number, h: number, ultra: boolean) {
-    const tex = uniforms.frame.value
-    const same = tex?.image.width === w && tex.image.height === h
+    const same = frame?.width === w && frame.height === h
     if (same && !!small === ultra) return
     if (!same) {
-      tex?.dispose()
+      frame?.dispose()
+      frame = undefined
       uniforms.frame.value = null
     }
     small?.dispose()
@@ -103,13 +105,13 @@ function webglOptics(renderer: T.WebGLRenderer, motion: ReturnType<typeof speedB
     uniforms.glare.value = small.texture
   }
   function allocate(w: number, h: number) {
-    const image = new T.FramebufferTexture(w, h)
-    // main.ts requests an opaque WebGL canvas. WebGL 2 requires a sized
-    // RGB destination when copying from that framebuffer on Metal.
-    image.format = T.RGBFormat
-    image.internalFormat = 'RGB8'
-    image.magFilter = image.minFilter = T.LinearFilter
-    uniforms.frame.value = image
+    // Match the opaque WebGL canvas exactly for the MSAA color resolve.
+    frame = new T.WebGLRenderTarget(w, h, {
+      format: T.RGBFormat,
+      internalFormat: 'RGB8',
+      depthBuffer: false,
+    })
+    uniforms.frame.value = frame.texture
     uniforms.scale.value.set(1 / w, 1 / h)
   }
   return {
@@ -120,14 +122,20 @@ function webglOptics(renderer: T.WebGLRenderer, motion: ReturnType<typeof speedB
     resize,
     draw() {
       if (!small && !motion.flow.x) return
-      if (!uniforms.frame.value) allocate(renderer.domElement.width, renderer.domElement.height)
-      renderer.copyFramebufferToTexture(uniforms.frame.value!)
+      const { width, height } = renderer.domElement
+      if (!frame) allocate(width, height)
+      // Resolve the canvas straight into the texture sampled by both filters.
+      // setRenderTarget binds both attachments. Change only the read source
+      // for this blit, then hand both bindings back to Three before drawing.
+      renderer.setRenderTarget(frame!)
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null)
+      gl.blitFramebuffer(0, 0, width, height, 0, 0, width, height, gl.COLOR_BUFFER_BIT, gl.NEAREST)
       if (small) {
         quad.material = down
         renderer.setRenderTarget(small)
         renderer.render(scene, camera)
-        renderer.setRenderTarget(null)
       }
+      renderer.setRenderTarget(null)
       quad.material = small ? finish : blur
       renderer.render(scene, camera)
     },

@@ -70,10 +70,29 @@ test('camera motion off, scenic view, water contact and landing cancel the effec
 test('WebGL skips normal frames, reuses the frame copy and folds blur into Ultra bloom', () => {
   const copies = [],
     draws = []
+  let target, read
+  const gl = {
+    READ_FRAMEBUFFER: 0x8ca8,
+    COLOR_BUFFER_BIT: 0x4000,
+    NEAREST: 0x2600,
+    bindFramebuffer(binding, source) {
+      assert.equal(binding, this.READ_FRAMEBUFFER)
+      read = source
+    },
+    blitFramebuffer(...args) {
+      assert.equal(read, null)
+      assert.deepEqual(args, [0, 0, 800, 500, 0, 0, 800, 500, this.COLOR_BUFFER_BIT, this.NEAREST])
+      assert.equal(target.texture.internalFormat, 'RGB8')
+      assert.equal(target.depthBuffer, false)
+      copies.push(target)
+    },
+  }
   const renderer = Object.assign(Object.create(T.WebGLRenderer.prototype), {
     domElement: { width: 800, height: 500 },
-    copyFramebufferToTexture: (tex) => copies.push(tex),
-    setRenderTarget() {},
+    getContext: () => gl,
+    setRenderTarget(next) {
+      target = read = next
+    },
     render: (scene) => draws.push(scene.children[0].material),
   })
   const lens = optics(renderer)
@@ -85,6 +104,8 @@ test('WebGL skips normal frames, reuses the frame copy and folds blur into Ultra
   lens.draw(pilot, camera, true, false, 50)
   assert.equal(copies[0], copies[1])
   assert.equal(draws.length, 2)
+  assert.equal(draws[0].uniforms.frame.value, copies[0].texture)
+  assert.equal(target, null)
   lens.resize(800, 500, true)
   lens.draw(pilot, camera, true, false, 70)
   assert.equal(copies.length, 3)
@@ -92,5 +113,11 @@ test('WebGL skips normal frames, reuses the frame copy and folds blur into Ultra
   lens.draw()
   assert.equal(lens.strength, 0)
   assert.equal(draws.length, 6)
+  assert.equal(target, null)
+  let released = false
+  copies[0].addEventListener('dispose', () => {
+    released = true
+  })
   lens.resize(1, 1, false)
+  assert.ok(released)
 })

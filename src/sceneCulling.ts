@@ -96,7 +96,12 @@ export function sceneCulling(scene: T.Scene, meshes: T.Mesh[]) {
       camera.coordinateSystem,
       camera.reversedDepth,
     )
+    // Let the WebGL depth buffer reject the costly street and ground shaders
+    // below opaque buildings. Native log depth writes in the fragment stage,
+    // so keep its existing tie order. Water (9) and the sky still draw last.
+    const groundOrder = camera.coordinateSystem === T.WebGLCoordinateSystem ? 8 : 0
     for (const { mesh, bounds } of land) {
+      mesh.renderOrder = groundOrder
       if (mesh.visible && mesh.matrixWorld.equals(identity) && !frustum.intersectsBox(bounds)) {
         mesh.visible = false
         hidden.push(mesh)
