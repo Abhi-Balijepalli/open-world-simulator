@@ -96,6 +96,34 @@ test('a house has a single inexpensive timber threshold and no storefront signs'
   assert.ok(g.uv[1] >= 0.375 && g.uv[1] < 0.6875)
 })
 
+test('adjacent displays vary across the door and crops keep their glass and light tiles', () => {
+  const crops = new Set()
+  const x = 70,
+    z = 72
+  for (let seed = 0; seed < 80; seed++) {
+    const g = district()
+    storefronts(g, x, z, Math.cos(2.824), Math.sin(2.824), 14.1, terrainHeight(x, z) + 15, seed, 4)
+    const panes = displayWindows(g.faces[7], 0, g.positions, g.uv)
+    let previous,
+      count = 0
+    for (let j = 0; j < g.faces[7].length; j += 6) {
+      const i = g.faces[7][j]
+      const v = g.uv[2 * i + 1]
+      if (v < 0.375) continue
+      const pane = panes[count++]
+      if (v < 0.6875) continue
+      const l = g.uv[2 * i] * 8
+      const r = g.uv[2 * (i + 1)] * 8
+      assert.ok(l > pane.tile && r < pane.tile + 1)
+      assert.notEqual(pane.tile, previous)
+      previous = pane.tile
+      if (r - l < 0.95) crops.add(pane.tile)
+    }
+    assert.equal(count, panes.length)
+  }
+  assert.deepEqual(crops, new Set([2, 5, 7]))
+})
+
 const block = northFootprints[176][1].map((p) => grid(...p))
 const a = block[17],
   b = block[16]

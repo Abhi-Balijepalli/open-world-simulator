@@ -41,7 +41,7 @@ export function furnish(c: CanvasRenderingContext2D) {
     rect(x - 8, base - 10, 16, 10, 22)
     rect(x - 9, base - 11, 18, 2, 34)
     for (let i = 0; i < 11; i++) {
-      const dx = (rng() - 0.5) * 25
+      const dx = (rng() - 0.5) * Math.min(29, h * 0.85)
       const top = base - 12 - h * (0.32 + 0.68 * rng())
       c.beginPath()
       c.moveTo(x, base - 11)
@@ -50,7 +50,7 @@ export function furnish(c: CanvasRenderingContext2D) {
       c.lineWidth = 1
       c.stroke()
       c.beginPath()
-      c.ellipse(x + dx, top, 4, 10, dx * 0.11, 0, Math.PI * 2)
+      c.ellipse(x + dx, top, 1 + h * 0.047, 3 + h * 0.13, dx * 0.11, 0, Math.PI * 2)
       c.fillStyle = paint(6 + Math.floor(rng() * 17))
       c.fill()
     }
@@ -67,6 +67,16 @@ export function furnish(c: CanvasRenderingContext2D) {
       }
       rect(x, base, w, 1, 43)
     }
+  }
+  function framedPrint(x: number, y: number, w: number, h: number) {
+    rect(x, y, w, h, 12)
+    rect(x + 1.5, y + 1.5, w - 3, h - 3, 97, 104)
+    rect(x + 4, y + 4, w - 8, h - 8, 48, 178)
+    rect(x + 4, y + 0.49 * h, w - 8, h * 0.51 - 4, 21)
+  }
+  function books(x: number, y: number) {
+    for (let i = 1; i <= 5; i++)
+      rect(x + (i % 3) * 1.7, y - i * 3, 17 - (i % 2), 2.8, i % 2 ? 32 : 9)
   }
   for (let i = 0; i < 16; i++) {
     c.save()
@@ -85,35 +95,72 @@ export function furnish(c: CanvasRenderingContext2D) {
       rect(x, 74, 46, 17, 7)
       rect(x + 21, 72, 4, 2, 9)
       if (k > 1) rect(x + 2, 75, 42, 14, 67, 252)
-      if (k !== 2) plant(k % 2 ? 27 : 96, 100, 19 + 7 * k)
+      if (k === 0) plant(96, 100, 17)
+      if (k === 1) {
+        // A vertical secondary monitor follows the same desk height.
+        rect(44, 86, 4, 14, 6)
+        rect(34, 52, 24, 35, 8)
+        rect(35, 54, 22, 31, 23, 161)
+      }
+      if (k === 2) books(84, 100)
+      if (k === 3) framedPrint(22, 35, 28, 38)
       rect(x - 7, 87, 32, 22, 12)
       rect(x + 5, 109, 4, 19, 10)
     } else if (i < 8) {
-      if (k === 1 || k === 3) shelving(63, 44, 53)
-      else plant(94, 115, 45)
-      lamp(33, 44 + k * 6, true)
+      if (k === 0) plant(94, 115, 45)
+      if (k === 1) shelving(63, 44, 53)
+      if (k === 2) {
+        framedPrint(21, 43, 24, 29)
+        framedPrint(51, 43, 24, 29)
+      }
+      if (k === 3) {
+        books(24, 85)
+        rect(47, 65, 27, 21, 9)
+        rect(50, 66, 21, 2, 41)
+      }
+      lamp(k >= 2 ? 92 : 33, 41 + k * 6, k !== 3)
       rect(5, 86, 117, 42, 18)
       rect(3, 85, 121, 3, 8)
       rect(6, 88, 115, 2, 73, 65)
       for (let u = 15; u < 120; u += 19) rect(u, 91, 1, 37, 8)
-    } else {
-      if (i >= 12) {
-        const cabinet = k % 2 ? 14 : 68
-        rect(cabinet, 105, 46, 23, 11)
-        shelving(cabinet, 36, 46)
+    } else if (i < 12) {
+      // Living rooms share one atlas row. Vary the dominant silhouette
+      // across the opening, where a row of identical plants reads clearly.
+      if (k === 0) {
+        framedPrint(42, 39, 52, 26)
+        rect(32, 80, 67, 29, 18)
+        rect(40, 77, 21, 14, 32)
+        rect(67, 74, 16, 15, 8)
+        rect(12, 89, 22, 25, 11)
+        lamp(23, 64, false)
+      } else if (k === 1) {
+        // Low console and a cool screen behind the curtains.
+        rect(35, 57, 56, 32, 6)
+        rect(37, 59, 52, 28, 47, 218)
+        rect(37, 77, 52, 10, 29, 174)
+        rect(59, 89, 8, 6, 5)
+        rect(21, 95, 86, 23, 13)
+      } else if (k === 2) {
+        plant(37, 114, 44)
+        rect(54, 87, 56, 29, 21)
+        lamp(84, 45, true)
       } else {
-        const stand = k % 2 ? 34 : 94
-        rect(stand - 11, 106, 22, 2, 9)
-        rect(stand - 9, 108, 2, 20, 9)
-        rect(stand + 7, 108, 2, 20, 9)
-        plant(stand, 106, [33, 18, 51, 41][k])
+        rect(38, 69, 31, 37, 13)
+        rect(36, 70, 33, 3, 31)
+        rect(73, 88, 25, 19, 17)
+        books(76, 88)
       }
-      const x = k % 2 ? 83 : 43
+    } else {
+      const cabinet = k % 2 ? 14 : 68
+      rect(cabinet, 105, 46, 23, 11)
+      if (k === 1) framedPrint(21, 42, 35, 41)
+      else shelving(cabinet, k === 2 ? 57 : 36, 46)
+      const x = k % 2 ? 88 : 38
       rect(x - 24, 89, 48, 39, 16)
       rect(x - 26, 88, 52, 2, 8)
-      if (k === 3 && i >= 12) plant(x, 88, 26)
-      else lamp(x, k < 2 ? 68 : 45 + Math.floor(rng() * 14), k >= 2)
-      if (i >= 12 && k < 3) plant(k % 2 ? 52 : 72, 128, 31)
+      if (k === 3) plant(x, 88, 23)
+      else if (k === 1) books(80, 88)
+      else lamp(x, k === 0 ? 68 : 42, k === 2)
     }
     c.restore()
   }

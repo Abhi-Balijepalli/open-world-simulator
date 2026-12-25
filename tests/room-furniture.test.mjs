@@ -5,15 +5,18 @@ import { apertures, roomGLSL, roomWGSL } from '../src/windowRooms.ts'
 import { bayCounts, floorPitch } from '../src/wallLayout.ts'
 
 // Collect painted features in atlas coordinates, before the browser uploads them.
-function trace() {
+function trace(plantTiles = new Set()) {
   const tiles = new Map()
-  let tile
+  let tile, index
   const ctx = new Proxy(
     {
       translate(x, y) {
-        const index = (x + 4 * y) / tilePixels
+        index = (x + 4 * y) / tilePixels
         tile = []
         tiles.set(index, tile)
+      },
+      ellipse() {
+        plantTiles.add(index)
       },
       rect(x, y, w, h) {
         assert.deepEqual([x, y, w, h], [0, 0, tilePixels, tilePixels])
@@ -34,6 +37,15 @@ function trace() {
   furnish(ctx)
   return tiles
 }
+
+test('plants are an occasional silhouette in each of the four room types', () => {
+  const plants = new Set()
+  trace(plants)
+  for (let row = 0; row < 4; row++) {
+    const count = [...plants].filter((i) => Math.floor(i / 4) === row).length
+    assert.equal(count, 1)
+  }
+})
 
 test('all sixteen interior arrangements put fixtures above the sill inside the glazed area', () => {
   const tiles = trace()

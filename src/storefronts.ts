@@ -28,10 +28,12 @@ const fabrics: Tint[] = [
 ]
 // Give each use a coherent set of interiors: seating, stock, planting,
 // or screened lobby. The timber entrance in door column 6 is houses only.
-const seating = [0, 2, 5, 2, 4, 0, 2, 7]
-const stock = [1, 7, 1, 5, 1, 4, 7, 1]
-const planted = [4, 5, 7, 2, 4, 5, 7, 4]
-const lobby = [7, 5, 4, 7, 5, 7, 2, 5]
+const seating = [0, 2, 7, 0, 5, 2, 1, 7]
+const stock = [1, 7, 1, 5, 1, 2, 7, 5]
+const planted = [4, 7, 2, 1, 5, 4, 2, 7]
+const lobby = [7, 1, 5, 2, 7, 1, 0, 5]
+const gallery = [5, 7, 1, 2, 7, 5, 0, 1]
+const market = [1, 7, 4, 1, 0, 7, 1, 4]
 const bar = [3, 2, 0, 3, 5, 2, 3, 0]
 const cycles = [1, 7, 6, 5, 6, 1, 6, 7]
 const displays = [
@@ -40,18 +42,31 @@ const displays = [
   planted,
   seating,
   bar,
-  stock,
-  planted,
+  market,
+  gallery,
   lobby,
   stock,
-  planted,
+  gallery,
   bar,
   cycles,
-  lobby,
+  gallery,
   lobby,
   lobby,
   lobby,
 ]
+// Vary the crop of the back wall within each display. A reception desk,
+// banquette or sofa can face the street without its corner plant filling
+// every pane. Keep vertical bounds fixed to align the transoms, and keep
+// both u coordinates inside the same tile for light spill and parallax.
+function displayTile(room: number, variant: number): Swatch {
+  const tile = glassTile(room)
+  if ((variant & 3) === 0) return tile
+  const [u, v, w, h] = tile
+  if (room === 5) return [u + 8, v, w - 84, h]
+  if (room === 7 || room === 2) return [u + 67, v, w - 67, h]
+  return tile
+}
+
 const corridors = new Set([
   'BALLARD AVE NW',
   'LEARY AVE NW',
@@ -281,7 +296,8 @@ export function storefronts(
             ? steel
             : iron
     const stockroom = displays[sign]
-    const display = stockroom === lobby ? 7 : stockroom[Math.floor(rand() * 2)]
+    // The optical shop, gallery and tower lobbies retain a reception desk.
+    const display = sign === 7 || sign >= 12 ? 7 : stockroom[Math.floor(rand() * 2)]
     const door = arcade ? 1.21 : masonry || vik ? 0.91 : 1
     const doorDepth = arcade ? 0.41 : covered ? 0.29 : pyle ? 0.065 : masonry ? 0.135 : 0.2
     const depth = arcade ? 0.53 : covered ? 0.42 : pyle ? 0.6 : masonry ? 0.425 : 0.37
@@ -372,6 +388,7 @@ export function storefronts(
     }
     const transom = ceiling - 0.47
     lip(left, right, transom, 0.074, doorDepth, doorDepth + 0.083, metal)
+    let pane = 0
     for (const side of [-1, 1]) {
       const joint = shift + side * (door + 0.046)
       frame(joint - 0.052, joint + 0.052, -0.07, ceiling, doorDepth - 0.012, ledge, metal)
@@ -426,16 +443,11 @@ export function storefronts(
       }
       for (let k = 0; k < n; k++) {
         const u = l + k * step
-        sheet(
-          glassTile(stockroom[(k + (side < 0 ? 0 : n)) % stockroom.length]),
-          u,
-          u + step,
-          sill,
-          ceiling,
-          depth,
-          white,
-          awning ? 0.44 : 0.73,
-        )
+        // Count across both sides. An offset entrance can have more
+        // windows on its left, so the right pane count is not its offset.
+        const tile = displayTile(stockroom[pane % stockroom.length], seed + 3 * pane + unit)
+        pane++
+        sheet(tile, u, u + step, sill, ceiling, depth, white, awning ? 0.44 : 0.73)
         if (k) frame(u - 0.032, u + 0.032, sill, ceiling, depth - 0.008, depth + 0.078, metal)
         // Framed enamel kick panels terminate at the same uprights as
         // the windows. Leave the historic concrete and sandstone exposed.
