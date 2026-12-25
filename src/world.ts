@@ -1,7 +1,7 @@
 import { elevation } from './elevation.ts'
 import { grid, shorelines, bedHeight } from './bathymetry.ts'
 import { propel, cruise, gravity, airDrag } from './propulsion.ts'
-import { constrain } from './flightArea.ts'
+import { constrain, margin } from './flightArea.ts'
 export { grid, shorelines }
 // Local meters. Grid south follows the approximate downtown avenue bearing.
 export const rad = Math.PI / 180
@@ -64,6 +64,39 @@ export function land(x: number, z: number) {
   }
   return hit
 }
+// Endpoints alone miss a pilot cutting across the corner of a pier. Sweep
+// the water-side step against the exact edges used by land(), including
+// short spans at canal bends. High passes clear the top of the wall.
+function seawall(p: Player, x: number, z: number, dt: number, height: typeof terrainHeight) {
+  const dx = x - p.x,
+    dz = z - p.z
+  const last = Math.floor(Math.max(p.z, z) / 50)
+  let first = Infinity
+  let tangent: Point | undefined
+  for (let band = Math.floor(Math.min(p.z, z) / 50); band <= last; band++) {
+    for (const [a, b] of edges.get(band) ?? []) {
+      const ex = b.x - a.x,
+        ez = b.z - a.z
+      const det = dx * ez - dz * ex
+      if (Math.abs(det) < 1e-10) continue
+      const ax = a.x - p.x,
+        az = a.z - p.z
+      const t = (ax * ez - az * ex) / det
+      if (t < 0 || t > 1 || t >= first) continue
+      const u = (ax * dz - az * dx) / det
+      if (u < 0 || u > 1) continue
+      // A spawn exactly on the water side may move away from the edge.
+      if (t === 0 && !land(p.x + dx * 1e-6, p.z + dz * 1e-6)) continue
+      const y = p.y + p.vy * dt * t
+      if (y >= 0 && y >= height(p.x + dx * t, p.z + dz * t) + sole) continue
+      first = t
+      const length = Math.hypot(ex, ez)
+      tangent = { x: ex / length, z: ez / length }
+    }
+  }
+  return tangent
+}
+
 export type Block = { x: number; z: number; w: number; d: number; h: number }
 export const sole = 1.02
 export function spawn() {
@@ -95,9 +128,11 @@ export function move(
   brake = false,
   freefall = false,
   surfaceHeight = terrainHeight,
+  assisted = false,
 ) {
   if (dt <= 0) return
   const wet = p.y < 0
+  if (wet) p.grounded = false
   const walking = p.grounded && vertical <= 0
   const density = Math.exp(-Math.max(0, p.y) / 8500)
   const speed = walking
@@ -146,26 +181,47 @@ export function move(
     p.ax -= blocked * bx
     p.az -= blocked * bz
   }
-  const x = p.x + p.vx * dt
-  const z = p.z + p.vz * dt
-  const nextLand = land(x, z)
-  const crossedWall = nextLand && !land(p.x, p.z) && p.y < surfaceHeight(x, z) + sole
-  if (!crossedWall) {
-    if (x === p.x) p.vx = 0
-    if (z === p.z) p.vz = 0
-    p.x = x
-    p.z = z
-  } else p.ax = p.az = p.vx = p.vz = 0
+  let x = p.x + p.vx * dt
+  let z = p.z + p.vz * dt
+  let nextLand = land(x, z)
+  if ((p.x !== x || p.z !== z) && !land(p.x, p.z)) {
+    const edge = seawall(p, x, z, dt, surfaceHeight)
+    if (edge || (nextLand && p.y < surfaceHeight(x, z) + sole)) {
+      // Preserve a glancing approach along the quay, but stop nose-first
+      // hits. A second edge may cap this slide in a concave inlet.
+      const along = edge ? p.vx * edge.x + p.vz * edge.z : 0
+      const slide = edge && Math.abs(along) > 0.5 * Math.hypot(p.vx, p.vz)
+      const sx = p.x + (slide ? along * edge.x * dt : 0),
+        sz = p.z + (slide ? along * edge.z * dt : 0)
+      const clear =
+        slide &&
+        margin({ x: sx, z: sz }).distance >= 0 &&
+        !land(sx, sz) &&
+        !seawall(p, sx, sz, dt, surfaceHeight)
+      p.vx = clear ? along * edge.x : 0
+      p.vz = clear ? along * edge.z : 0
+      x = clear ? sx : p.x
+      z = clear ? sz : p.z
+      nextLand = false
+      p.ax = p.az = 0
+    }
+  }
+  if (x === p.x) p.vx = 0
+  if (z === p.z) p.vz = 0
+  p.x = x
+  p.z = z
   p.y += p.vy * dt
+  // A landing requested inside the physical stopping distance can still
+  // touch the water at speed. Only F arrests descent at the interface.
+  if (assisted && !wet && !nextLand && p.y < 0) p.y = p.vy = p.ay = 0
   // The wet floor supports a dive without switching on land traction.
   // Skip depth queries during flight above open water.
-  const floor =
-    nextLand && !crossedWall
-      ? surfaceHeight(p.x, p.z) + sole
-      : p.y < 0
-        ? bedHeight(p.x, p.z) + sole
-        : -Infinity
-  if (wet && !vertical && !forward && !brake && p.y > -1.6) {
+  const floor = nextLand
+    ? surfaceHeight(p.x, p.z) + sole
+    : p.y < 0
+      ? bedHeight(p.x, p.z) + sole
+      : -Infinity
+  if (wet && !vertical && !forward && !brake && p.y < 0 && p.y > -1.6) {
     // Trim to neutral buoyancy once the suit is fully immersed. Close to
     // the surface the remaining lift eases the pilot into a floating rest.
     const lift = clamp((p.y + 1.6) / 0.8, 0, 1)
