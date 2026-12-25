@@ -10,11 +10,21 @@ export type StreetEmitter = (
 ) => void
 
 import * as T from 'three'
+import { jetWash } from './jetWash.ts'
+import type { Engine } from './thrustVector.ts'
 import { pavementHeight, pavementKind } from './urbanSurface'
 import { capacity, gpuDynamics, stepStreet, stride } from './streetDynamics'
 import { clamp, land, random, sole, type Player } from './world'
 
-type Contact = 'foot' | 'tire' | 'impact'
+// Jet exhaust carries grit along its projected axis. Passing footsteps
+// and rolling tires leave a small wake behind the moving contact instead.
+const response = {
+  foot: { scatter: 0.055, trail: -0.19, lift: 0.53, kick: 0.45, pressure: 0.52, span: 0.38 },
+  tire: { scatter: 0.055, trail: -0.092, lift: 0.62, kick: 0.39, pressure: 1.9, span: 0.38 },
+  impact: { scatter: 0.62, trail: 0.025, lift: 2.41, kick: 2.8, pressure: 6.5, span: 0.75 },
+  jet: { scatter: 0.19, trail: 1, lift: 1.72, kick: 1.4, pressure: 4, span: 0.49 },
+}
+type Contact = keyof typeof response
 
 function dustMap() {
   const size = 64,
@@ -120,13 +130,25 @@ export function streetParticles(scene: T.Scene, device?: GPUDevice) {
   const state = new Float32Array(stride * capacity)
   const spawns = new Float32Array(state.length)
   const draw = display(scene, state)
+  const wash = jetWash(scene, pavementHeight, ({ x, y, z, vx, vz, strength }) =>
+    emit('jet', x, y, z, vx, vz, strength),
+  )
   const rand = random(49358)
   let cursor = 0,
     pending = 0,
     remaining = 0,
     nextStep = 0,
     nextJet = 0
-  const counts = { foot: 0, tire: 0, impact: 0, steps: 0, emitted: 0, active: 0, bounces: 0 }
+  const counts = {
+    foot: 0,
+    tire: 0,
+    impact: 0,
+    jet: 0,
+    steps: 0,
+    emitted: 0,
+    active: 0,
+    bounces: 0,
+  }
   let gpu: Awaited<ReturnType<typeof gpuDynamics>> | undefined
   const fallback = (error: unknown) => {
     gpu?.dispose()
@@ -156,27 +178,36 @@ export function streetParticles(scene: T.Scene, device?: GPUDevice) {
     if (Math.abs(floor - y) > 0.39) return
     const k = clamp(strength, 0, 1)
     const blast = kind === 'impact',
+      jet = kind === 'jet',
       tire = kind === 'tire'
     // Approximate the local tangent under a contact, clamping discontinuities
     // at a curb. These short-lived motes travel only a few metres.
     const sx = clamp((pavementHeight(x + 0.35, z) - floor) / 0.35, -0.19, 0.19)
     const sz = clamp((pavementHeight(x, z + 0.35) - floor) / 0.35, -0.19, 0.19)
-    const number = blast ? Math.ceil(8 + 20 * k) : tire ? 2 + Math.floor(3 * k) : 3
+    const number = jet
+      ? 3 + Math.ceil(7 * k)
+      : blast
+        ? Math.ceil(8 + 20 * k)
+        : tire
+          ? 2 + Math.floor(3 * k)
+          : 3
+    const { scatter, trail, lift, kick: base, pressure, span } = response[kind]
     counts[kind]++
     for (let n = 0; n < number && pending < capacity; n++) {
       const i = cursor * stride
-      const dust = n === 0 || (blast && n % 3 === 0)
+      const dust = n === 0 || ((jet || blast) && n % 3 === 0)
       const leaf =
         !dust && rand() < (surface === 'ground' ? 0.31 : surface === 'concrete' ? 0.093 : 0.036)
       const a = rand() * 2 * Math.PI,
         cos = Math.cos(a),
         sin = Math.sin(a)
-      const kick =
-        (0.35 + 0.65 * rand()) * (blast ? 2.8 + 6.5 * k : tire ? 0.39 + 1.9 * k : 0.45 + 0.52 * k)
-      const radius = rand() * (blast ? 0.62 : 0.055)
-      const life = (dust ? 0.44 : leaf ? 0.78 : 0.32) + rand() * (blast ? 0.75 : 0.38)
-      const size = (dust ? 0.3 : leaf ? 0.091 : 0.02) * (0.6 + 0.74 * rand()) * (blast ? 1.7 : 1)
-      const trail = tire ? -0.092 : blast ? 0.025 : -0.19
+      const kick = (0.35 + 0.65 * rand()) * (base + pressure * k)
+      const radius = rand() * scatter
+      const life = (dust ? 0.44 : leaf ? 0.78 : 0.32) + rand() * span
+      const size =
+        (dust ? 0.3 : leaf ? 0.091 : 0.02) *
+        (0.6 + 0.74 * rand()) *
+        (blast ? 1.7 : jet && dust ? 1.52 : 1)
       const ground = floor + radius * (cos * sx + sin * sz)
       spawns.set(
         [
@@ -185,7 +216,7 @@ export function streetParticles(scene: T.Scene, device?: GPUDevice) {
           z + radius * sin,
           life,
           vx * trail + cos * kick,
-          (blast ? 2.41 : tire ? 0.62 : 0.53) * (0.36 + k) * (0.42 + 0.7 * rand()),
+          lift * (0.36 + k) * (0.42 + 0.7 * rand()),
           vz * trail + sin * kick,
           life,
           ground,
@@ -211,9 +242,16 @@ export function streetParticles(scene: T.Scene, device?: GPUDevice) {
     p: Player,
     previousYSpeed: number,
     wasGrounded: boolean,
+    engines?: readonly Engine[],
   ) {
+    wash(dt, camera, p, wasGrounded, engines)
     const speed = Math.hypot(p.vx, p.vz)
-    if (p.y > 0 && p.y < 180 && (speed > 0.25 || p.vy !== 0 || (!wasGrounded && p.grounded))) {
+    if (
+      (p.grounded || !engines) &&
+      p.y > 0 &&
+      p.y < 180 &&
+      (speed > 0.25 || p.vy !== 0 || (!wasGrounded && p.grounded))
+    ) {
       const floor = pavementHeight(p.x, p.z)
       const gap = p.y - sole - floor
       if (gap >= -0.16 && gap < 5.4 && land(p.x, p.z)) {
