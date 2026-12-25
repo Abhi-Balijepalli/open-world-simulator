@@ -37,6 +37,8 @@ Choose **M → Start from → Fifth and Union** or **Ballard and 22nd** for a si
 
 At **Broad Street sidewalk**, walk forward with **W** until the **E** cue appears. Face the pedestrian, then tap **E** or hold it for a [three-hit combination](docs/vertical-slice.md#on-foot).
 
+For [street cleanup](docs/vertical-slice.md#street-cleanup), choose **M → Start from → Street cleanup** or open `?renderer=webgpu&start=street-cleanup`. Walk up to the marked item and press **Z** to pick it up. Press **Z** again near a green basket to toss it in. **Shift + Z** puts it back. Try **Broad Street pickup** to see the cleanup truck at the bus stop.
+
 For a [street-level flight](docs/asset-library/architecture.md), try `?renderer=webgpu&start=ballard-avenue`. Hold **W** to fly along the shop windows, then **Shift** to boost. **M → Start from** also offers **Market Street** and **Fifth Avenue**.
 
 To inspect [building finishes](docs/asset-library/architecture.md#building-finishes), choose **Bellevue Avenue** for red brick, **Westlake Avenue** for slate-colored plaster or **Ballard rooftops** for shingles. Press **Y** for the scenic camera. Mapped colors and materials cover part of the city. The remaining buildings use estimated finishes.

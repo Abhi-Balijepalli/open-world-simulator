@@ -12,6 +12,16 @@ Run `npm ci` and `npm run dev` with Node 24 and open the loopback address printe
 
 For the northern route, choose **M → Start from → Interbay to Ballard** and hold **W**. Visit [the bridge](asset-library/ballard.md), [the locks](asset-library/locks.md), [Interbay](asset-library/interbay.md) and [Ballard Commons Park](asset-library/commons.md). Read the [flight area notes](north-geography.md) for the new boundary and fog controls.
 
+## Street cleanup
+
+Start at **Street cleanup** on Broad Street. There are four pieces of litter near the bench. Walk within 2.55 m of one and press **Z**. The ring moves from the item to a reachable green basket. Press **Z** within 4.65 m of a basket to toss the item in. Tapping twice quickly queues a single throw. **V** switches views while carrying. The count next to the prompt tracks that spot, and the notification gives your total.
+
+**Shift + Z** puts the item back. So does **Z** away from a basket. Taking off or changing locations before release leaves the item where you found it. Cleared spots stay clean when you use **R** or travel by map. Reloading the page restores the litter. **P → Restore buildings & restart** restores the litter **and** clears saved building damage.
+
+Visit **Broad Street pickup** for the bus stop and a parked municipal truck. The trucks are scenery and traffic. The player handles the collection. Pick up the can and takeout box, then follow the marker toward the cup. The distance cue changes to **Z** when the cup is in reach. Try a hard landing next to the stop to see cans roll and cups bounce while the tied bags stay put.
+
+Run `python3 tests/cleanup.py --renderer webgpu` or `python3 tests/cleanup.py --renderer webgl` against the development server. Add `--pilot` to exercise a linked local pilot. The test checks both cameras, rapid taps, pause, takeoff, return visits, a full reset and a ground impact.
+
 ## Powered flight
 
 Choose **Needle flyby** on the map and hold **Shift + W** at the starting heading. The pilot passes west of the Needle in just over two seconds. Hold **B** as the tower goes by, then release the movement keys before letting go of the brake. Releasing only the movement keys lets the suit coast farther. At 350 m/s in level flight, active braking takes about 0.38 seconds and 64 meters. Give yourself extra space for reaction time.

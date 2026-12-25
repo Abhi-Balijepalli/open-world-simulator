@@ -44,6 +44,12 @@ Original procedural meshes, lighting shaders, sign lettering and animation are u
 
 The painted curbside parking, visitors and moving car instances are culled by quality level and camera distance. A separate translucent batch simulates contact shadows. Each first-party procedural asset is constructed at startup, so it has no external model payload. The stall banks beside Broad Street and Denny Way follow the positions in the bundled corridor aerial image. Lane paint, vehicle liveries, occupants, direction restrictions, individual street fixtures and timing are visual reconstructions. Street furniture and vehicles have no player collision, intersection reservation or damage model.
 
+## Baskets and litter
+
+The [open steel baskets](../../src/basket.ts) use the same positions for rendering and disposal. The bundled map has 781 baskets inside the playable margin and 1,528 [pieces of litter](../../src/litterModels.ts). They follow the modeled sidewalks and shopping streets. Locations are estimated. The [cleanup route](../vertical-slice.md#street-cleanup) starts beside a bench on Broad Street.
+
+The renderer uses one instanced mesh each for bags, cans, cartons, cups and contact shadows. The display radius ranges from 28 to 68 m. Settled groups reuse their GPU buffers until the nearby set changes. [Jet wash and landing impulses](../../src/litterMotion.ts) move loose pieces up to 1.4 m from their original positions. The simulation checks pavement height and basket clearance. Loose items do not collide with each other.
+
 ## Open campus promenades
 
 The 15 promenade chains total 1.83 km. They reference specific records of [the ODbL walking network](../../data/SOURCES.md#openstreetmap-walking-network), © OpenStreetMap contributors. Review the links in `src/urbanNetwork.ts` when updating that database because the tile output lacks feature classification. The links were visually checked against the corridor aerial and sampled against the building outlines and custom landmark footprints. Paths that appeared to pass underneath a roof or directly into another structure were left out. Path widths, pavers, benches and illuminated bollards are illustrative. A sharp turn can still bring a walker close to foliage or a fixture.
@@ -53,16 +59,19 @@ There are 266 street visitors and 82 campus visitors. Their two-link leg solver 
 
 ## Vehicle assets
 
-Three original four-wheel prototypes use the district's 1:1 meter coordinates and face local negative Z. Their high-detail shells use connected shoulder, cabin and fender patches. Per-part shader channels separate lacquer, tinted glass, chrome, rubber, illuminated strips and braking lamps. The glass simulates tint and reflective glare with the project's shared HDR sky, without an interior. A moving wheel tracks the road grade at its own axle and spins by traveled distance.
+Four original four-wheel prototypes use the district's 1:1 meter coordinates and face local negative Z. Their high-detail shells use connected shoulder, cabin and fender patches. Per-part shader channels separate lacquer, tinted glass, chrome, rubber, illuminated strips and braking lamps. The glass simulates tint and reflective glare with the project's shared HDR sky, without an interior. A moving wheel tracks the road grade at its own axle and spins by traveled distance.
 
 | Original procedural asset | Near triangles | Distant triangles |
 | --- | ---: | ---: |
 | Sportback body | 7,452 | 216 |
 | Utility body | 7,600 | 216 |
 | Grand tourer body | 9,408 | 368 |
+| [Municipal pickup](../../src/urbanPickup.ts) with cargo | 9,676 | 218 |
 | Wheel, each | 648 | 80 |
 
-The renderer switches vehicle detail at 26, 44, 63 or 92 meters depending on preset. The 87 moving and 244 parked vehicles share their meshes. Occupancy and paint are seeded for reproducible captures. Signal timing and route spacing are simulated, with no cross-route collision avoidance. All models are generated from source code with no additional binary payload or texture downloads.
+Eight parked and four moving pickups share the existing traffic pools. The open beds contain tied bags and cones. Their tree and wave door emblem is original artwork. Stops and vehicle assignments are illustrative.
+
+The renderer switches vehicle detail at 26, 44, 63 or 92 meters depending on preset. The 131 moving and 302 parked vehicles share their meshes. Occupancy and paint are seeded for reproducible captures. Signal timing and route spacing are simulated, with no cross-route collision avoidance. All models are generated from source code with no additional binary payload or texture downloads.
 
 
 The [grand tourer](../../src/urbanCoupe.ts) is an original 4.59 m two-door coupe available in copper and blue. Its near and distant body meshes use common section curves. The near version includes a recessed nose, projector headlamps, crest, raised plate lettering, flush handles, inset side ducts, quarter windows, a rear lip and diffuser. Both levels fit the same wheelbase, suspension transforms and headlight beams as the other cars. Launch the browser with the development QA hook and face the parked copper coupe at X −123.838 m, Z 120.845 m from the Broad Street sidewalk.
