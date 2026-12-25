@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
+import { punchCycle, type Punch } from './punchPose.ts'
 
 const { clamp, smoothstep, damp } = T.MathUtils
 type Side = 'L' | 'R'
@@ -147,17 +148,21 @@ function gauntlet(group: T.Group, source: T.Object3D, side: Side) {
       }
     }
   })
-  function update(aim: number, air: number) {
+  function update(aim: number, air: number, fist = 0) {
     // Open and spread from the knuckles for discharge. The outer fingers
     // curl more deeply around the palm in relaxed and high-speed poses.
     const sign = side === 'L' ? 1 : -1
     fingers.forEach((finger, i) => {
       if (i === 4) {
-        finger.rotation.z = sign * (0.18 * aim - 0.11)
+        finger.rotation.set(
+          -0.28 * fist,
+          sign * 0.73 * fist,
+          sign * ((0.18 * aim - 0.11) * (1 - fist) - 1.04 * fist),
+        )
       } else {
         finger.rotation.set(
-          -(0.19 + 0.055 * i + air * 0.24) * (1 - aim),
-          sign * (i - 1.25) * 0.083 * aim,
+          -T.MathUtils.lerp((0.19 + 0.055 * i + air * 0.24) * (1 - aim), 1.93 + i * 0.07, fist),
+          sign * (i - 1.25) * 0.083 * aim * (1 - fist),
           0,
         )
       }
@@ -288,7 +293,7 @@ export function steelHands(camera: T.PerspectiveCamera, model: T.Object3D) {
     charge: number,
     shot: number,
     speed: number,
-    motion?: { yaw: number; pitch: number; ax?: number; ay?: number; az?: number },
+    motion?: { yaw: number; pitch: number; ax?: number; ay?: number; az?: number; punch?: Punch },
     braking = 0,
   ) {
     const dt = clamp(elapsed - last, 0, 0.1)
@@ -343,10 +348,47 @@ export function steelHands(camera: T.PerspectiveCamera, model: T.Object3D) {
       arm.rotation.z += sway * 0.088
       arm.rotation.x += 0.054 * lift
     }
-    left.update(aim, air)
-    right.update(aim, air)
+    const strike = motion?.punch && punchCycle(motion.punch)
+    if (strike) {
+      const { guard, heavy, draw, drive, carry } = strike
+      for (const hand of [left, right]) {
+        const { arm, wrist } = hand
+        const s = hand === left ? -1 : 1
+        const attacking = strike.left === (hand === left)
+        const load = attacking ? draw : 0,
+          reach = attacking ? drive : 0,
+          through = attacking ? carry : 0
+        // The forearm starts below the frame. Sweep the striking fist
+        // inward over the sight while the guard protects the other cheek.
+        const blend = (a: number, b: number) => T.MathUtils.lerp(a, b, guard)
+        arm.position.set(
+          blend(
+            arm.position.x,
+            s * width * (0.336 + 0.081 * load - 0.096 * reach - 0.034 * through),
+          ),
+          blend(arm.position.y, (-0.273 - 0.031 * load - 0.048 * reach - 0.021 * through) * fov),
+          blend(
+            arm.position.z,
+            -0.261 + 0.031 * load - (0.27 + 0.052 * heavy) * reach + 0.032 * through,
+          ),
+        )
+        arm.rotation.set(
+          blend(arm.rotation.x, 0.535 + 0.195 * reach - 0.13 * load - 0.093 * through),
+          blend(arm.rotation.y, s * width * (0.31 + 0.31 * reach - 0.08 * load + 0.09 * through)),
+          blend(arm.rotation.z, s * (0.86 - 0.74 * reach - 0.19 * through)),
+          'YXZ',
+        )
+        wrist.rotation.set(
+          blend(wrist.rotation.x, 0.054 - 0.095 * reach),
+          blend(wrist.rotation.y, s * (0.097 - 0.064 * reach)),
+          blend(wrist.rotation.z, s * (0.16 - 0.19 * reach)),
+        )
+      }
+    }
+    left.update(aim, air, strike?.fist)
+    right.update(aim, air, strike?.fist)
     screen(tool, charge)
-    ring(charge, shot)
+    ring(charge, strike ? 0 : shot)
   }
   update(0, 0, 100, 0, 0)
   const muzzles: [T.Vector3, T.Vector3] = [left.muzzle, right.muzzle]

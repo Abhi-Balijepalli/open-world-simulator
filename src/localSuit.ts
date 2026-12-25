@@ -101,6 +101,8 @@ function character(camera: T.PerspectiveCamera, asset: GLTF) {
   const sources = markers.map(() => new T.Vector3())
   const feet = sources.slice(0, 2),
     palms = sources.slice(2)
+  const punchPoint = new T.Vector3()
+  const fists = ['L', 'R'].map((s) => body.getObjectByName('Hand_' + s))
   const down = new T.Vector3(0, -1, 0),
     axis = new T.Vector3()
   // Helmet gauntlets use a separate projection, with precisely the same
@@ -126,6 +128,12 @@ function character(camera: T.PerspectiveCamera, asset: GLTF) {
   ) {
     rig.visible = !first
     hands.group.visible = first
+    const striking = mixer.previewing ? undefined : p.punch
+    if (striking) {
+      core.reset()
+      aim.reset()
+      shot = 0
+    }
     const brace = core.prepare(dt)
     aim.prepare()
     const pose = mixer.tick(dt, p, brace)
@@ -136,12 +144,19 @@ function character(camera: T.PerspectiveCamera, asset: GLTF) {
     rig.updateMatrixWorld(true)
     core.locate()
     for (let i = 0; i < 4; i++) sources[i].setFromMatrixPosition(markers[i].matrixWorld)
+    if (striking) {
+      const index = striking.left ? 0 : 1
+      const wrist = fists[index]
+      if (wrist) punchPoint.set(0, 0.135, -0.029).applyMatrix4(wrist.matrixWorld)
+      else punchPoint.copy(palms[index])
+    }
     for (let i = 0; i < 2; i++) {
       const knee = knees[i]
       if (knee) joints[i].setFromMatrixPosition(knee.matrixWorld)
       else joints[i].copy(feet[i])
     }
     drive.update(dt, p, pose, sources, joints, core.stabilizer, shot, mixer.previewing)
+    if (striking) for (let i = 2; i < 4; i++) drive.engines[i].level = drive.levels[i] = 0
     wake.update(dt, time, camera, p, drive.engines)
     if (first) {
       jetLights[0].w = jetLights[1].w = 0
@@ -181,6 +196,7 @@ function character(camera: T.PerspectiveCamera, asset: GLTF) {
     drive,
     overdrive: core.overdrive,
     emitter: core.emitter,
+    punchPoint,
     inlays: core.inlays,
     feet,
     hands: hands.group,
@@ -200,6 +216,7 @@ function character(camera: T.PerspectiveCamera, asset: GLTF) {
       return mixer.state
     },
     reset() {
+      punchPoint.set(0, 0, 0)
       wake.reset()
       drive.reset()
       hands.reset()

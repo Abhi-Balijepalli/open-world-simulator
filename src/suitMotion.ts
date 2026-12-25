@@ -1,6 +1,7 @@
 import * as T from 'three'
 import type { Player } from './world.ts'
 import { flightBalance } from './flightBalance.ts'
+import { punchPose, type Punch } from './punchPose.ts'
 
 export type SuitFrame = Player & {
   forward: number
@@ -11,6 +12,7 @@ export type SuitFrame = Player & {
   freefall: boolean
   wet: boolean
   hit: boolean
+  punch?: Punch
 }
 
 const { damp, smoothstep, clamp } = T.MathUtils
@@ -24,6 +26,7 @@ export function flightMixer(model: T.Object3D, clips: T.AnimationClip[]) {
   for (const name of essential) if (!bank.has(name)) throw new Error('Missing pose ' + name)
   const mixer = new T.AnimationMixer(model)
   const balance = flightBalance(model)
+  const strike = punchPose(model)
   const actions = new Map<string, T.AnimationAction>()
   for (const clip of clips) {
     let source = clip
@@ -102,6 +105,7 @@ export function flightMixer(model: T.Object3D, clips: T.AnimationClip[]) {
     preview = samples.get(name)!.reset().setEffectiveWeight(1).play()
   }
   function reset() {
+    strike.restore()
     balance.reset()
     preview?.stop()
     preview = undefined
@@ -114,6 +118,7 @@ export function flightMixer(model: T.Object3D, clips: T.AnimationClip[]) {
   function tick(dt: number, p: SuitFrame, brace = 0) {
     // Overdrive and palm aim restore their overlays first. Remove only
     // our own inertial offsets before Three samples the next pose.
+    strike.restore()
     balance.restore()
     if (preview) {
       state = preview.getClip().name
@@ -205,6 +210,10 @@ export function flightMixer(model: T.Object3D, clips: T.AnimationClip[]) {
         event.setEffectiveWeight(mix)
       }
     }
+    if (p.punch && fire) {
+      fire.stop()
+      fire = undefined
+    }
     if (fire) {
       const remaining = fire.getClip().duration - fire.time
       if (remaining < 0.001) {
@@ -244,6 +253,10 @@ export function flightMixer(model: T.Object3D, clips: T.AnimationClip[]) {
       turn,
     })
     bankAngle = attitude.roll
+    if (p.punch) {
+      strike.apply(p.punch, p.pitch, cruise)
+      state = p.punch.left ? 'Punch_L' : 'Punch_R'
+    }
     return { ...attitude, cruise, airPower, sprint }
   }
   return {
@@ -258,6 +271,7 @@ export function flightMixer(model: T.Object3D, clips: T.AnimationClip[]) {
       return state
     },
     dispose() {
+      strike.restore()
       balance.reset()
       mixer.stopAllAction()
       mixer.uncacheRoot(model)
