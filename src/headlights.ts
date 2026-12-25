@@ -64,6 +64,7 @@ export function headlights(scene: T.Scene) {
   })
   const lights = new T.Points(points, material)
   lights.name = 'Running lights'
+  lights.visible = false
   lights.frustumCulled = false
   scene.add(lights)
   const temp = new T.Vector3()
@@ -107,6 +108,7 @@ export function headlights(scene: T.Scene) {
           }
       }
       points.setDrawRange(0, v)
+      lights.visible = v > 0
       if (v) position.needsUpdate = data.needsUpdate = true
     },
   }

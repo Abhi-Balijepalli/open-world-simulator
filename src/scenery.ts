@@ -62,7 +62,16 @@ export function city(scene: T.Scene, local?: import('./local').Outlines) {
 // Batches retain stable face indices through a strike or repair. Suppress
 // small facade details outside their visual range while keeping tower crowns.
 export function detailLevel(scene: T.Scene) {
-  const districts = scene.children.filter((o) => o.userData.district) as T.Mesh[]
+  const districts = scene.children
+    .filter((o): o is T.Mesh => o.userData.district)
+    .map((tile) => {
+      // Batch orders trim (5) before crown (6). A draw range ending at
+      // trim.start still submits an empty WebGPU draw for that group.
+      const full = tile.geometry.groups
+      const last = full.at(-1)
+      const trim = last?.materialIndex === 5 ? last : undefined
+      return { tile, full, coarse: trim ? full.slice(0, -1) : full, end: trim?.start ?? Infinity }
+    })
   const terrain = scene.children.filter((o) => o.userData.updateTerrain)
   const last = new T.Vector3(Infinity, Infinity, Infinity)
   let prev = -1
@@ -73,15 +82,14 @@ export function detailLevel(scene: T.Scene) {
     for (const tile of terrain) tile.userData.updateTerrain(eye, quality)
     const range = [2100, 3200, 4600, 7800][quality]
     const fine = [320, 660, 1160, 2200][quality]
-    for (const tile of districts) {
+    for (const { tile, full, coarse, end } of districts) {
       const g = tile.geometry
       const { center, radius } = g.boundingSphere!
       const d = Math.hypot(eye.x - center.x, eye.z - center.z)
       tile.visible = d < range + radius || eye.y > 1500
       const farDetail = Math.hypot(d, eye.y - center.y) > fine + radius
-      const trim = g.groups.find((group) => group.materialIndex === 5)
-      const crown = g.groups.some((group) => group.materialIndex === 6)
-      g.setDrawRange(0, farDetail && !crown && trim ? trim.start : Infinity)
+      g.groups = farDetail ? coarse : full
+      g.setDrawRange(0, farDetail ? end : Infinity)
     }
   }
 }
