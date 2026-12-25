@@ -1,15 +1,11 @@
 import { elevation } from './elevation.ts'
-import coastlines from '../data/shoreline.json' with { type: 'json' }
+import { grid, shorelines, bedHeight } from './bathymetry.ts'
 import { propel, cruise, gravity, airDrag } from './propulsion.ts'
 import { constrain } from './flightArea.ts'
+export { grid, shorelines }
 // Local meters. Grid south follows the approximate downtown avenue bearing.
 export const rad = Math.PI / 180
 export const clamp = (x: number, low: number, high: number) => Math.max(low, Math.min(high, x))
-export function grid(lat: number, lon: number) {
-  const e = (lon + 122.3493) * 75171.005,
-    s = (47.6205 - lat) * 111182.946
-  return { x: e * Math.cos(Math.PI / 6) - s * 0.5, z: e * 0.5 + s * Math.cos(Math.PI / 6) }
-}
 function point(name: string, lat: number, lon: number, h: number) {
   return { name, ...grid(lat, lon), h }
 }
@@ -34,7 +30,6 @@ export const ground = terrainHeight(0, 0)
 // Land exteriors and their holes share one parity rule between physics,
 // the terrain alpha mask and the navigation chart. Lake Union now connects
 // through the Ship Canal and Salmon Bay in the same shoreline.
-export const shorelines = coastlines.map((ring) => ring.map(([lat, lon]) => grid(lat, lon)))
 export const mainland = shorelines[0]
 export type Point = { x: number; z: number }
 export function inside(ring: Point[], p: Point) {
@@ -161,8 +156,15 @@ export function move(
     p.x = x
     p.z = z
   } else p.ax = p.az = p.vx = p.vz = 0
-  const floor = nextLand && !crossedWall ? surfaceHeight(p.x, p.z) + sole : -95
   p.y += p.vy * dt
+  // The wet floor supports a dive without switching on land traction.
+  // Skip depth queries during flight above open water.
+  const floor =
+    nextLand && !crossedWall
+      ? surfaceHeight(p.x, p.z) + sole
+      : p.y < 0
+        ? bedHeight(p.x, p.z) + sole
+        : -Infinity
   if (wet && !vertical && !forward && !brake) {
     p.y += Math.min(1.25, -p.y * 1.6) * dt
     // Settle on the surface instead of hovering at a negative submillimeter depth.
