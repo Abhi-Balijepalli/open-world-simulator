@@ -143,6 +143,7 @@ export const viewpoints = [
   pose('Bay hover', -1200, 1.74, 160, -1.703, 0.045),
   // Hold the initial heading to pass west of the Needle at full boost.
   pose('Needle flyby', 256, 208, -616, 0.44, -0.146),
+  pose('Elliott Bay dive', -1200, -7, 160, -1.703, 0.25),
 ]
 
 export function startingView(name: string | null) {

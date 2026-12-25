@@ -165,8 +165,11 @@ export function move(
       : p.y < 0
         ? bedHeight(p.x, p.z) + sole
         : -Infinity
-  if (wet && !vertical && !forward && !brake) {
-    p.y += Math.min(1.25, -p.y * 1.6) * dt
+  if (wet && !vertical && !forward && !brake && p.y > -1.6) {
+    // Trim to neutral buoyancy once the suit is fully immersed. Close to
+    // the surface the remaining lift eases the pilot into a floating rest.
+    const lift = clamp((p.y + 1.6) / 0.8, 0, 1)
+    p.y += lift * Math.min(1.25, -p.y * 1.6) * dt
     // Settle on the surface instead of hovering at a negative submillimeter depth.
     if (p.y > -0.01 && p.y < 0 && Math.abs(p.vy) < 0.01) {
       p.y = 0
