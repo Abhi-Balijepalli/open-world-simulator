@@ -1,7 +1,10 @@
+import { cappedBrick, type RoofBatch as Geometry, type Tint as RGB } from './roofBrick.ts'
+import { nearby } from './streets.ts'
 import { inside, random, type Point } from './world.ts'
 
+export { pitchedRoof } from './houseRoof.ts'
+
 export type RoofFixture = { base: number; h: number; ring: Point[] }
-type Geometry = { positions: number[]; uv: number[]; colors: number[]; faces: number[][] }
 type Solid = (
   x: number,
   y: number,
@@ -14,7 +17,6 @@ type Solid = (
   hardware: boolean,
 ) => void
 type Pad = Point & { w: number; d: number }
-type RGB = [number, number, number]
 
 // A center test alone misses courtyards and re-entrant corners. Reject a pad
 // if a roof edge intersects its clearance rectangle. The separating axes are
@@ -85,6 +87,7 @@ export function roofscape(
     z1 = Math.max(z1, a.z)
     area += a.x * b.z - b.x * a.z
   }
+  const turn = Math.sign(area)
   area = Math.abs(area) * 0.5
   const near = x * x + z * z < 740 ** 2
   const tone = membranes[Math.floor(rnd() * membranes.length)]
@@ -165,6 +168,63 @@ export function roofscape(
     [1, 1],
     [1, -1],
   ]
+  // Several of Ballard's masonry storefronts carry a stepped centre cap.
+  // Use the street-facing side, with the coping inside the 76 cm strip
+  // already reserved around the equipment. The seeded decision is separate
+  // from the one placing fans and access rooms.
+  const mason = random(seed ^ 0x5705e6f3)
+  if (style === 3 && h < 24 && area > 78 && mason() < 0.73) {
+    let best = 5,
+      front
+    for (let i = 0; i < outline.length; i++) {
+      const a = outline[i],
+        b = outline[(i + 1) % outline.length]
+      const dx = b.x - a.x,
+        dz = b.z - a.z,
+        len = Math.hypot(dx, dz)
+      if (len < 6.4) continue
+      const mid = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 }
+      const ix = (turn * -dz) / len,
+        iz = (turn * dx) / len
+      const { clearance } = nearby(mid.x - ix * 5, mid.z - iz * 5, 16)
+      if (clearance >= best) continue
+      const w = Math.min(len - 0.6, 26)
+      const local = outline.map((p) => ({
+        x: (p.x - mid.x) * iz - (p.z - mid.z) * ix,
+        z: (p.x - mid.x) * ix + (p.z - mid.z) * iz,
+      }))
+      if (!fitsRoof(local, { x: 0, z: 0.305, w, d: 0.56 }, 0)) continue
+      best = clearance
+      front = { ix, iz, mid, w }
+    }
+    if (front) {
+      const { ix, iz, mid, w } = front
+      const stone: RGB = mason() < 0.35 ? [0.18, 0.22, 0.2] : [0.54, 0.48, 0.4]
+      const brick: RGB = mason() < 0.7 ? [0.23, 0.095, 0.058] : [0.31, 0.211, 0.14]
+      let rise = 0.31
+      const levels = 2 + Math.floor(mason() * 2)
+      for (let i = 0; i < levels; i++) {
+        const width = w * (1 - (0.62 * i) / (levels - 1))
+        const y = rise + 0.19 + mason() * 0.15
+        const contact = cappedBrick(
+          g,
+          (u, v) => ({
+            x: mid.x + u * iz + (0.305 + v) * ix,
+            z: mid.z - u * ix + (0.305 + v) * iz,
+          }),
+          width - 0.14,
+          0.35,
+          top + rise,
+          top + y + 0.1,
+          brick,
+          stone,
+        )
+        rise = y + 0.1
+        fixtures?.push({ base: top, h: rise, ring: contact })
+      }
+    }
+  }
+
   // Keep one simple contact volume per housing, aligned to the same
   // facade as its render vertices. Include the flashing at the top.
   function support(u: number, v: number, w: number, d: number, rise: number, base = 0) {
