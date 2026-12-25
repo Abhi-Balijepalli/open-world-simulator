@@ -30,6 +30,7 @@ import {
   wgslFn,
 } from 'three/tsl'
 import { skyUniforms } from './climate'
+import { lampResponse } from './nativeLamp'
 
 const rooms = wgslFn(roomWGSL)
 
@@ -197,9 +198,15 @@ function storefront(source: T.MeshStandardMaterial) {
     quality: uniform(2).onRenderUpdate(() => skyUniforms.highDetail.value),
   })
   const color = texture(source.map!, view.xy).rgb.mul(view.w)
-  const emission = texture(source.emissiveMap!, view.xy)
+  let emission = texture(source.emissiveMap!, view.xy)
     .rgb.mul(vec3(source.emissive.r, source.emissive.g, source.emissive.b))
     .mul(view.w)
+  if (source.userData.pools) {
+    const direct = lampResponse(source.userData.pools, mix(0.38, 0.91, view.z))
+    const bounce = color.mul(attribute('color', 'vec3')).mul(direct.x).mul(mix(0.93, 0.12, view.z))
+    const shine = direct.y.mul(mix(0.093, 1.18, view.z))
+    emission = emission.add(vec3(1, 0.626, 0.337).mul(bounce.add(shine)))
+  }
   material.roughnessNode = mix(source.roughness, 0.145, view.z)
   material.metalnessNode = mix(source.metalness, 0.35, view.z)
   districtLighting(source, material, view.z, emission, color)

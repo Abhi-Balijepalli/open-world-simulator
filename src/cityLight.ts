@@ -167,7 +167,9 @@ export function cityLight(scene: T.Scene, buildings: Building[]) {
     )
       return
     patched.add(mat)
+    const shop = !!mat.userData.storefront
     if (ground || mat.userData.streetKit) Object.assign(mat.userData, { pools, fronts })
+    if (shop) mat.userData.pools = pools
     if (road) mat.userData.trafficBeam = traffic.poses
     const build = mat.onBeforeCompile
     const key = mat.customProgramCacheKey()
@@ -205,7 +207,7 @@ export function cityLight(scene: T.Scene, buildings: Building[]) {
         })
         decl += 'uniform vec3 pilotPosition,closestLamp,boot[2];uniform vec2 pilotAxis;\n'
       }
-      if (ground || mat.userData.streetKit) {
+      if (ground || mat.userData.streetKit || shop) {
         Object.assign(s.uniforms, {
           pools: { value: pools },
           lampPositions: { value: sources.map },
@@ -216,6 +218,21 @@ export function cityLight(scene: T.Scene, buildings: Building[]) {
           s.uniforms.trafficBeam = { value: traffic.poses }
           decl += headlightDecl
         }
+      }
+      if (shop) {
+        // The shop atlas includes masonry, painted trim and glazing. Let
+        // warm spill pick up the solid returns while a narrower reflection
+        // travels across the glass. Leave light inside the room independent.
+        s.fragmentShader = s.fragmentShader.replace(
+          '#include <opaque_fragment>',
+          `
+          vec3 frontP=cameraPosition+(vec4(-vViewPosition,0.)*viewMatrix).xyz;
+          vec2 lamp=lampResponse(frontP,shopN,mix(.38,.91,glazing));
+          vec3 bounce=diffuseColor.rgb*lamp.x*mix(.93,.12,glazing);
+          vec3 shine=vec3(lamp.y*mix(.093,1.18,glazing));
+          outgoingLight+=vec3(1.,.626,.337)*(bounce+shine);
+          #include <opaque_fragment>`,
+        )
       }
       if (mat.userData.streetKit) {
         // The street kit uses the pavement's lamp field for warm downlight
