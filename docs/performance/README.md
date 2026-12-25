@@ -2,6 +2,17 @@
 
 The Realistic preset averaged **71.2 FPS** cruising over Seattle Center on the test Mac. Rapid changes in view still cause long frames. A boosted approach to Broad Street averaged **35.8 FPS**. Use Balanced for headroom on this hardware, especially at street level.
 
+## Tower approach and collapse
+
+The [tower flight check](../../tests/core_beam.py) uses a fresh Chromium 145.0.7632.6 profile on the Apple M5 Pro at 1280 × 720, Realistic, with the local pilot and HUD visible. The test first fires a short helmet shot and repairs the map. It records browser animation intervals from the next charge through five seconds after release in chase view. These are short runs with a stationary aim and warm pipelines. Initial load, capture and video encoding are outside the measurement.
+
+| Renderer | Intervals | Mean FPS | p95 interval | Slowest interval |
+| --- | ---: | ---: | ---: | ---: |
+| WebGPU | 674 | 104 | 16.7 ms | 41.7 ms |
+| WebGL 2 | 562 | 87 | 16.7 ms | 41.8 ms |
+
+From a local Vite checkout, run `python3 tests/core_beam.py http://127.0.0.1:5173/ --webgpu` and repeat without `--webgpu`. The test also checks camera recovery, local damage after a reload and restoration. A fixed-step video export has its own playback rate.
+
 ## Matching views
 
 [The capture script](../../tests/visual_flight.py) uses the same absolute camera positions, orientations and 57° vertical field of view at 1440 × 900. The game supplies the scenery, lighting and shadows. The character and HUD are hidden. Traffic, tree movement and water evolve independently. These WebP previews are 960 × 600.

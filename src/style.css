@@ -750,3 +750,44 @@ dialog:has(#atlas:not([hidden])) {
     border-top: 0;
   }
 }
+
+/* Make room for the pilot's outstretched arms in shoulder view. */
+@media (min-width: 760px) and (min-height: 560px) {
+  #hud:not(.first) #instruments {
+    transition: width 300ms ease-out;
+  }
+  #hud:not(.first) #aim.braced + #instruments {
+    width: min(82vw, max(63vw, 112vh));
+  }
+}
+#coreRing {
+  position: absolute;
+  inset: -9px;
+  border-radius: 50%;
+  background: conic-gradient(#9cfff4 var(--power), #0b1d2899 0);
+  mask: radial-gradient(closest-side, transparent 83%, #000 88%);
+}
+#coreGauge {
+  position: absolute;
+  top: calc(100% + 17px);
+  padding: 4px 10px;
+  color: #b6fff9;
+  background: #031722df;
+  font:
+    600 12px/1.4 'Space Grotesk',
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  border-radius: 5px;
+}
+#coreGauge.charged {
+  color: #fff3c0;
+  box-shadow: 0 0 14px #76fff84a;
+}
+@media (max-width: 1110px) {
+  #hints span:nth-child(4) {
+    display: none;
+  }
+}

@@ -129,6 +129,8 @@ export const viewpoints = [
     0.12,
     'Ballard',
   ),
+  // Clear line of sight to the middle floors from either pilot camera.
+  pose('Tower approach', -207.46, 75.16, 202.68, 1.4, -0.06),
 ]
 
 export function startingView(name: string | null) {

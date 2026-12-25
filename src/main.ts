@@ -1,3 +1,5 @@
+import { coreBeam } from './coreBeam'
+import { fullCost } from './coreCharge'
 import { streetVisits } from './streetVisit'
 import { grassland } from './grassland'
 import { districtName, margin } from './flightArea'
@@ -115,6 +117,7 @@ const mist = cityLight(scene, buildings)
 const lift = flightToggle(pavementHeight)
 const weapons = pilotWeapons(scene, camera, physics, say)
 
+const reactor = coreBeam(scene, camera, physics, say)
 const nativeFrame = backend.nativeScene?.(scene)
 const p = spawn(),
   keys = new Set<string>(),
@@ -226,6 +229,7 @@ function sceneryCamera(on: boolean) {
     priorHud = el('hud').hidden
     lift.reset()
     weapons.reset()
+    reactor.reset()
   }
   el('hud').hidden = on || priorHud
   controls.orbit = 0
@@ -266,6 +270,7 @@ function playClip() {
   sceneryCamera(false)
   if (!actor.previewing) controls.orbit = Math.PI + 0.28
   weapons.reset()
+  reactor.reset()
   lift.reset()
   actor.play(name)
   say(name + '  •  ← → orbit  •  N next  •  Move to fly')
@@ -289,7 +294,7 @@ function select(i: number) {
 }
 slots.forEach((b, i) => (b.onclick = () => select(i)))
 function fire() {
-  if (!weapons.ready || panel.open || scenic) return
+  if (reactor.state.locked || !weapons.ready || panel.open || scenic) return
   if (controls.orbit || personal.active()?.previewing) {
     exitPreview()
     controls.orbit = 0
@@ -304,7 +309,7 @@ function fire() {
   weapons.shoot(personal.active(), tool)
 }
 function deploy() {
-  if (scenic || panel.open) return
+  if (reactor.state.locked || scenic || panel.open) return
   exitPreview()
   controls.orbit = 0
   weapons.deploy(personal.active())
@@ -313,6 +318,7 @@ function resetPilot() {
   personal.reset()
   lift.reset()
   weapons.reset()
+  reactor.reset()
   keys.clear()
   controls.orbit = 0
 }
@@ -326,6 +332,7 @@ function home() {
   say('Seattle Center')
 }
 function openPage(title: string) {
+  reactor.cancel()
   document.exitPointerLock?.()
   keys.clear()
   panel.querySelector('h2')!.textContent = title
@@ -497,6 +504,12 @@ window.onkeydown = (e) => {
     if (first) view()
     controls.orbit = controls.orbit ? 0 : Math.PI
   }
+  if (e.code === 'KeyX' && !scenic) {
+    exitPreview()
+    controls.orbit = 0
+    if (charge < fullCost) say('Core beam requires ' + fullCost + '% energy')
+    else if (!weapons.ready || !reactor.state.begin(charge)) say('Core beam cooling')
+  }
   if (e.code === 'KeyK') monitor.toggle()
   if (e.code === 'KeyT') {
     climate.selectedIndex = (climate.selectedIndex + 1) % conditions.length
@@ -517,8 +530,14 @@ window.onkeydown = (e) => {
   if (e.code === 'KeyJ') deploy()
   if (/^Digit[123]$/.test(e.code)) select(Number(e.code.slice(-1)) - 1)
 }
-window.onkeyup = (e) => keys.delete(e.code)
-window.onblur = () => keys.clear()
+window.onkeyup = (e) => {
+  if (e.code === 'KeyX') reactor.state.release()
+  keys.delete(e.code)
+}
+window.onblur = () => {
+  keys.clear()
+  reactor.cancel()
+}
 document.onvisibilitychange = () => {
   if (document.hidden && !panel.open) openPage('Paused')
 }
@@ -652,6 +671,12 @@ function tick(now: number) {
   if (wet !== wasWet) say(wet ? 'Submerged • Seal engaged' : 'Surface reached')
   physics.tick(dt, camera)
   const actor = personal.active()
+  if (wet && reactor.state.charging) {
+    reactor.cancel()
+    say('Core beam disabled underwater')
+  }
+  const cost = reactor.prepare(actor, dt, p.speed)
+  charge -= cost
   const close = follow(
     p,
     dt,
@@ -663,6 +688,7 @@ function tick(now: number) {
     controls.orbit,
     controls.orbit ? -p.pitch + 0.018 : controls.tilt,
     controls.orbit ? 0.13 : 0.75,
+    controls.orbit || scenic ? 0 : reactor.shoulder,
   )
   lod(pref.selectedIndex, camera.position)
   camera.updateMatrixWorld()
@@ -683,6 +709,8 @@ function tick(now: number) {
     if (scenic) actor.hide()
   }
   weapons.update(dt, first || close)
+  reactor.render(actor, p, first || close, !!cost, elapsed)
+  if (controls.shake && !scenic) reactor.shake()
   lighting(elapsed, camera, pref.selectedIndex, climate.selectedIndex, wet)
   weather(elapsed, camera, pref.selectedIndex === 3)
   streetscape(elapsed, camera, pref.selectedIndex)
@@ -743,6 +771,7 @@ if (import.meta.env.DEV && new URLSearchParams(location.search).has('qa')) {
       lens,
       physics,
       launchers: weapons.launchers,
+      reactor,
       lift,
       particles,
       visits,

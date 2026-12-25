@@ -280,11 +280,12 @@ export function damage(scene: T.Scene, buildings: Building[], sun: T.Directional
     if (index >= 0) return { distance: nearest, index, name: '' }
   }
 
+  const range = 1800
   function sight(camera: T.Camera, surfaces: boolean) {
     camera.getWorldPosition(ray.origin)
     camera.getWorldDirection(ray.direction)
     // Preserve the scanner and hand tools' precise wall and roof ray test.
-    let nearest = 1800,
+    let nearest = range,
       index = -1
     for (let i = 0; i < boxes.length; i++) {
       if (
@@ -303,6 +304,7 @@ export function damage(scene: T.Scene, buildings: Building[], sun: T.Directional
   }
 
   return {
+    range,
     splash: fx.splash,
     saveWarning: journal.warning,
     aim(camera: T.Camera) {
@@ -320,7 +322,6 @@ export function damage(scene: T.Scene, buildings: Building[], sun: T.Directional
       }
       ray.origin.copy(origin)
       ray.direction.copy(direction).normalize()
-      const range = 1800
       ray.at(range, end)
       let distance = range,
         index = -1

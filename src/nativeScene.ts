@@ -1,8 +1,6 @@
 import { nativeLights } from './nativeLights'
 import { nativeFacades } from './nativeFacades'
 import { nativeNeedle } from './nativeNeedle'
-import { MeshBasicNodeMaterial } from 'three/webgpu'
-import { texture, uv, attribute, vec3 } from 'three/tsl'
 import { nativeStreetKit } from './nativeStreetKit'
 import * as T from 'three'
 import { nativeTerrain } from './nativeTerrain'
@@ -56,12 +54,7 @@ export function nativeScene(scene: T.Scene) {
     if (!(m instanceof T.ShaderMaterial)) return
     if (m.uniforms.crossings) return
     if (obj instanceof T.Points) obj.material = points
-    else if (m.uniforms.mask) {
-      const mist = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false })
-      mist.colorNode = vec3(uv().y.mul(0.4).add(0.75))
-      mist.opacityNode = texture(m.uniforms.mask.value).r.mul(attribute('fade', 'float'))
-      obj.material = mist
-    } else obj.material = glow
+    else obj.material = glow
   }
   scene.traverse(prepare)
   return () => {

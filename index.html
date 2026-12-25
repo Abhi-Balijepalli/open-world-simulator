@@ -54,7 +54,9 @@
         <div id="pin"></div>
         <span></span>
       </div>
-      <div id="aim"><b></b></div>
+      <div id="aim">
+        <b></b><i id="coreRing" hidden></i><span id="coreGauge" hidden></span>
+      </div>
       <div id="instruments">
         <div><small id="altLabel">ALT</small><strong id="alt"></strong> M</div>
         <div><small>SPD</small><strong id="spd"></strong> KM/H</div>
@@ -72,6 +74,7 @@
       <div id="hints">
         <span><kbd>WASD</kbd> Move</span><span><kbd>F</kbd> Fly / land</span
         ><span><kbd>Shift</kbd> Boost</span>
+        <span><kbd>X</kbd> Charge beam</span>
         <button id="controls"><kbd>H</kbd> Controls</button>
       </div>
       <section id="power">
@@ -152,15 +155,18 @@
           <dd>1 · 2 · 3</dd>
           <dt>Use equipped tool</dt>
           <dd>Hold click or Enter</dd>
+          <dt>Charge chest beam · release to fire</dt>
+          <dd>Hold X</dd>
           <dt>Shoulder jets</dt>
           <dd>J or click a pod</dd>
           <dt>Map · pause · return home</dt>
           <dd>M · P · R</dd>
         </dl>
         <p>
-          Aim at a building to fracture its facade. Scan to check distance and integrity. Damage
-          persists locally until you restore buildings in the pause menu. Land with Q, walk with
-          WASD and lift off with Space.
+          Hold X with at least 55% energy. Release early to breach a wall or at full power to
+          collapse an ordinary building. Scan to check distance and integrity. Damage persists
+          locally until you restore buildings in the pause menu. Land with Q, walk with WASD
+          and lift off with Space.
         </p>
       </div>
       <div id="prefs">

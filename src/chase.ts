@@ -19,6 +19,7 @@ export function chase(camera: T.PerspectiveCamera) {
     orbit = 0,
     tilt = 0,
     center = 0.84,
+    shoulder = 0,
   ) => {
     const high = T.MathUtils.smoothstep(p.speed, 40, 360)
     const turn = Math.sin(p.yaw - lastYaw) / Math.max(dt, 0.001)
@@ -42,9 +43,11 @@ export function chase(camera: T.PerspectiveCamera) {
     }
     // A short ground camera needs room for both the helmet and the boots.
     const height = center - 0.15 * high - Math.max(0, center - 0.33) * streetHeight
-    const length = follow + 0.55 * high
+    const length = follow + 0.55 * high - 0.63 * shoulder
     const probe = () => {
-      offset.set(0, height, length).applyQuaternion(camera.quaternion)
+      offset
+        .set(1.16 * shoulder, height - 0.21 * shoulder, length)
+        .applyQuaternion(camera.quaternion)
       end.copy(pivot).add(offset)
       return clearance(pivot, end)
     }
@@ -66,7 +69,9 @@ export function chase(camera: T.PerspectiveCamera) {
         }
       }
       camera.rotation.y = best
-      offset.set(0, height, length).applyQuaternion(camera.quaternion)
+      offset
+        .set(1.16 * shoulder, height - 0.21 * shoulder, length)
+        .applyQuaternion(camera.quaternion)
     }
     distance = Math.min(limit, T.MathUtils.damp(distance, limit, 9, dt))
     camera.position.addScaledVector(offset, distance / offset.length())

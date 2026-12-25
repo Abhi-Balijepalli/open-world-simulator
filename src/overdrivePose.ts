@@ -39,8 +39,46 @@ function socket(body: T.Object3D, chest: T.Object3D) {
     normal.copy(axis).normalize()
   })
   return {
+    found: largest > 0,
     offset,
     correction: new T.Quaternion().setFromUnitVectors(normal, new T.Vector3(0, 0, 1)),
+  }
+}
+
+// Find the paired forward-facing lenses in the emissive skin. Work in the
+// bind pose, so head turns and animated clips don't drag a flare off the face.
+function visor(body: T.Object3D) {
+  const head = body.getObjectByName('Head')
+  if (!head) return
+  const bounds = [new T.Box3(), new T.Box3()]
+  const v = new T.Vector3()
+  body.traverse((mesh) => {
+    if (!(mesh instanceof T.SkinnedMesh) || !mesh.material.emissiveMap) return
+    const j = mesh.skeleton.bones.indexOf(head as T.Bone)
+    if (j < 0) return
+    const { position, skinIndex } = mesh.geometry.attributes
+    if (!skinIndex) return
+    const local = new T.Matrix4().multiplyMatrices(mesh.skeleton.boneInverses[j], mesh.bindMatrix)
+    for (let i = 0; i < position.count; i++) {
+      if (skinIndex.getX(i) !== j) continue
+      v.fromBufferAttribute(position, i).applyMatrix4(local)
+      // Exclude the side and rear inlays on the helmet.
+      if (v.z > 0.113 && v.y > 0.045 && v.y < 0.123 && Math.abs(v.x) < 0.069)
+        bounds[Number(v.x > 0)].expandByPoint(v)
+    }
+  })
+  if (bounds.some((b) => b.isEmpty())) return
+  const offsets = bounds.map((b) => {
+    const p = b.getCenter(new T.Vector3())
+    p.z = b.max.z + 0.007
+    return p
+  })
+  const eyes = offsets.map(() => new T.Vector3())
+  return {
+    eyes,
+    locate() {
+      for (let i = 0; i < 2; i++) eyes[i].copy(offsets[i]).applyMatrix4(head.matrixWorld)
+    },
   }
 }
 
@@ -48,8 +86,11 @@ type Input = Pick<SuitFrame, 'yaw' | 'grounded'>
 
 export function overdrivePose(body: T.Object3D, camera: T.Camera) {
   const chest = body.getObjectByName('Chest') ?? body
-  const { offset, correction } = socket(body, chest)
+  const { offset, correction, found } = socket(body, chest)
+  const helmet = visor(body)
   const emitter = new T.Vector3()
+  const flare = new T.Vector3()
+  const face = new T.Vector3(0, 0, 1).applyQuaternion(correction.clone().invert())
   const axis = new T.Vector3(),
     target = new T.Vector3(),
     up = new T.Vector3(0, 1, 0)
@@ -179,8 +220,13 @@ export function overdrivePose(body: T.Object3D, camera: T.Camera) {
     pose,
     reset,
     emitter,
+    inlays: { core: found, flare, eyes: helmet?.eyes },
     locate() {
       emitter.copy(offset).applyMatrix4(chest.matrixWorld)
+      // Lift only the optical halo above the raised rim. Damage rays must
+      // still start on the original skin, even when pressed against a wall.
+      flare.copy(offset).addScaledVector(face, 0.046).applyMatrix4(chest.matrixWorld)
+      helmet?.locate()
     },
     get stabilizer() {
       return weight * (0.49 + 0.21 * draw + 0.29 * impulse + 0.22 * reach)

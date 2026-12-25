@@ -125,3 +125,43 @@ test('a second palm shot preserves the previous reach during recovery', () => {
   assert.ok(parts.UpperArm_L.quaternion.angleTo(arm) < 1e-6)
   aim.reset()
 })
+
+test('optional lens halos follow both head rotation and the moving pilot', () => {
+  const { root, parts, camera, pose } = fixture()
+  assert.equal(pose.inlays.eyes, undefined)
+  // A pair of lit strips and an unrelated inlay behind the ears. All are
+  // weighted to the same joint, with the body already rotated in the scene.
+  const geometry = new T.BufferGeometry()
+  const vertices = []
+  for (const sign of [-1, 1])
+    for (const [x, y, z] of [
+      [0.03, 0.075, 0.13],
+      [0.05, 0.085, 0.13],
+      [0.08, 0.07, -0.06],
+    ])
+      vertices.push(sign * x, y, z)
+  geometry.setAttribute('position', new T.Float32BufferAttribute(vertices, 3))
+  geometry.setAttribute('skinIndex', new T.Uint16BufferAttribute(new Uint16Array(24), 4))
+  const skin = new T.SkinnedMesh(
+    geometry,
+    new T.MeshStandardMaterial({ emissiveMap: new T.Texture() }),
+  )
+  const head = parts.Head
+  head.add(skin)
+  root.updateMatrixWorld(true)
+  skin.bind(new T.Skeleton([head]))
+  const rig = overdrivePose(root, camera)
+  for (const angle of [0, 0.68, -1.04]) {
+    head.rotation.y = angle
+    root.position.x += 14
+    root.updateMatrixWorld(true)
+    rig.locate()
+    const lenses = rig.inlays.eyes
+    assert.equal(lenses.length, 2)
+    for (const [i, sign] of [-1, 1].entries()) {
+      const p = new T.Vector3(0.04 * sign, 0.08, 0.137).applyMatrix4(head.matrixWorld)
+      assert.ok(lenses[i].distanceTo(p) < 1e-6)
+    }
+    assert.ok(rig.emitter.distanceTo(rig.inlays.flare) > 0.04)
+  }
+})

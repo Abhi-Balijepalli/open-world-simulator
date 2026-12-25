@@ -12,6 +12,14 @@ Run `npm ci` and `npm run dev` with Node 24 and open the loopback address printe
 
 For the northern route, choose **M → Start from → Interbay to Ballard** and hold **W**. Visit [the bridge](asset-library/ballard.md), [the locks](asset-library/locks.md), [Interbay](asset-library/interbay.md) and [Ballard Commons Park](asset-library/commons.md). Read the [flight area notes](north-geography.md) for the new boundary and fog controls.
 
+## Tower approach
+
+Choose **M → Start from → Tower approach → Go there**. With the default map, leave the camera facing the tower. Hold **X** for about half a second and release. The pilot braces, the camera moves over one shoulder and the beam cuts into the wall. Use **3** and **Enter** to scan the remaining structure. Switch views with **V** and try a full charge. The ring takes 1.45 seconds to fill. Hold until the release prompt appears, then let go. **B** arrests the recoil in flight.
+
+The suit needs 55% energy to begin charging. A tap spends 17% on release and a full shot spends 55%. Pausing, going underwater or switching away from the game cancels an unfinished charge. The shoulder jets and palm tools remain locked during discharge. Helmet and chase aiming both check for obstructions between the chest and the reticle.
+
+Successive hits can weaken the same supports. Slabs buckle near the impact, and falling debris can damage neighboring structures. The simulation retains an intact collision boundary for a partially fractured wall, so the pilot cannot fly through the recess. Protected landmarks intercept the beam and stay standing. **R** leaves rubble and other damage in place. **P → Restore buildings & restart** repairs the whole map.
+
 ## Use the latest artist export
 
 The game loads one optional local character. The local development server reads the file through an ignored link and the game can also use the file picker under **Settings → Local character file**. A public build or missing link starts with working camera flight and no visible character until a compatible file is chosen. A failed replacement leaves the current pilot attached.

@@ -141,6 +141,7 @@ function character(camera: T.PerspectiveCamera, asset: GLTF) {
     model: rig,
     overdrive: core.overdrive,
     emitter: core.emitter,
+    inlays: core.inlays,
     feet,
     hands: hands.group,
     animate,

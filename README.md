@@ -23,6 +23,8 @@ npm run dev
 
 Open the URL printed by Vite. Start in a hover at Seattle Center. Click the landscape to lock the pointer. Aim with the mouse or arrow keys and press Escape to release the pointer.
 
+To try the chest beam, open **M → Start from → Tower approach → Go there** or add `?renderer=webgpu&start=tower-approach`. The bundled map starts you facing the middle floors of an office tower. With at least 55% energy, hold **X** until the ring fills and release. A short burst cuts a local recess. A full shot can bring down the tower. **P → Restore buildings & restart** clears saved damage across the map.
+
 For a [street-level flight](docs/asset-library/architecture.md), try `?renderer=webgpu&start=ballard-avenue`. Hold **W** to fly along the shop windows, then **Shift** to boost. **M → Start from** also offers **Market Street** and **Fifth Avenue**.
 
 For a northbound flight, open **M → Start from → Interbay to Ballard → Go there** or append `?renderer=webgpu&start=interbay-to-ballard` to the local URL. Hold **W** to cross Salmon Bay, add **Shift** for boost and press **B** to brake. **M** also offers the bridge, locks and a ground-level lawn at Seattle Center. The dashed perimeter marks the fog bank. When the turn cue appears, reverse with **S** or turn the camera and fly back. [Route and coverage](docs/north-geography.md).
@@ -43,6 +45,7 @@ For a static browser build, run `npm run build` followed by `npm run preview`. S
 | V | Helmet or third-person camera |
 | 1 / 2 / 3 | Pulse cannon, impact wave, survey scanner |
 | Enter / click while captured | Use the equipped tool |
+| Hold X, then release | Charge and fire the chest beam |
 | J | Deploy shoulder jets |
 | I / N / Shift + N | Inspect the suit / next clip / previous clip |
 | U / Y / wheel | Hide HUD / scenic flight / scenic zoom |
@@ -71,5 +74,7 @@ npm run build
 ```
 
 Optional end-to-end checks use Python Playwright and installed Chromium. In a second terminal, with Vite running, run `python tests/browser.py` and pass the Vite URL as an argument if the port differs from 5173. Set `CHROMIUM_PATH` if Chromium is outside PATH. See the MBTiles guide for Python test dependencies.
+
+Run `python3 tests/core_beam.py http://127.0.0.1:5173/ --webgpu` for the [tower approach](docs/vertical-slice.md#tower-approach) in an isolated profile. Omit `--webgpu` for WebGL 2. Add `--manual` to test without the optional local character.
 
 For the next development session, use [the local handoff prompt](docs/HANDOFF.md).
