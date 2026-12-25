@@ -26,7 +26,7 @@ import { daylight, conditions } from './climate'
 import pathData from '../data/paths.json' with { type: 'json' }
 import './style.css'
 import { stored, localMenu, resolveStreetName } from './local'
-import buildingData from '../data/buildings.json'
+import buildingData from '../data/buildings.json' with { type: 'json' }
 import passageData from '../data/passages.json' with { type: 'json' }
 import { northFootprints } from './footprints'
 import roofData from '../data/roof-heights.json' with { type: 'json' }
