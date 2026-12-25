@@ -296,6 +296,7 @@ export function localSuit(camera: T.PerspectiveCamera, scene: T.Scene, native = 
   }
   // Only the local Vite server can offer an automatic pack. A static build
   // accepts a user-selected file for the current session without uploading it.
+  let ready = Promise.resolve()
   const local = document.querySelector<HTMLMetaElement>('meta[name=local-suit]')?.content
   if (
     local &&
@@ -312,12 +313,13 @@ export function localSuit(camera: T.PerspectiveCamera, scene: T.Scene, native = 
         'DeltaPilot.glb',
       )
     reload.onclick = () => void loadPack()
-    void loadPack()
+    ready = loadPack()
   } else {
     status.textContent = 'Choose your GLB to see the suit and gauntlets.'
     file.closest('details')!.open = true
   }
   return {
+    ready,
     active: () => suit,
     motions,
     reset() {

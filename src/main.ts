@@ -1,3 +1,5 @@
+import { prepare } from './startup'
+import { texturesReady } from './worldTextures'
 import { coreBeam } from './coreBeam'
 import { closeCombat } from './closeCombat'
 import { dive } from './dive'
@@ -11,7 +13,7 @@ import { flightToggle } from './flightToggle'
 import { pilotWeapons } from './pilotWeapons'
 import { streetParticles } from './streetParticles'
 import { pilotProbe } from './pilotProbe'
-import { renderBackend } from './renderBackend'
+import { renderBackend, firstFrame } from './renderBackend'
 import {
   trafficCameraDistance,
   trafficContacts,
@@ -84,6 +86,7 @@ createIcons({
   },
 })
 const el = (id: string) => document.getElementById(id)!
+await prepare('graphics')
 const backend = await renderBackend(el('world') as HTMLCanvasElement)
 const { renderer } = backend
 const canvas = renderer.domElement
@@ -94,6 +97,8 @@ renderer.info.autoReset = false
 const scene = new T.Scene()
 const camera = new T.PerspectiveCamera(57, 1, 0.12, 250000)
 scene.add(camera)
+const personal = localSuit(camera, scene, !!backend.device)
+await prepare('city', backend.name)
 const follow = chase(camera)
 const controls = {
   distance: 4.45,
@@ -116,9 +121,9 @@ const weather = environment(scene)
 const buildings = city(scene, localLayer?.buildings),
   lod = detailLevel(scene),
   physics = damage(scene, buildings, sun)
-const personal = localSuit(camera, scene, !!backend.device)
 const reflections = renderer instanceof T.WebGLRenderer ? shoreline(renderer, scene) : undefined
 const pilotSky = renderer instanceof T.WebGLRenderer ? pilotProbe(renderer, scene) : undefined
+await prepare('streets')
 const canopy = vegetation(scene, buildings)
 const lawn = grassland(scene, buildings)
 const particles = streetParticles(scene, backend.device)
@@ -590,7 +595,7 @@ window.onblur = () => {
   reactor.cancel()
 }
 document.onvisibilitychange = () => {
-  if (document.hidden && !panel.open) openPage('Paused')
+  if (document.hidden && !panel.open && !el('hud').inert) openPage('Paused')
 }
 canvas.onmousedown = (e) => {
   if (e.button === 0 && document.pointerLockElement === canvas) {
@@ -681,7 +686,7 @@ if (inspect) {
   monitor.toggle()
   sceneryCamera(true)
 }
-function tick(now: number) {
+function tick(now: number, preparing = false) {
   const dt = clamp((now - last) / 1000, 0, 0.1)
   last = now
   if (panel.open) {
@@ -896,6 +901,10 @@ function tick(now: number) {
   nativeFrame?.()
   underwater(elapsed, freshView ? 0 : dt, p, actor, pref.selectedIndex, scenic)
   freshView = false
+  if (!preparing) draw()
+}
+function draw() {
+  const actor = personal.active()
   renderer.info.reset()
   if (actor && !scenic)
     pilotSky?.(
@@ -908,6 +917,23 @@ function tick(now: number) {
   renderer.render(scene, camera)
   lens?.draw()
 }
+// Prepare the chosen spawn, camera, LOD and lighting before compiling. Keep
+// the GPU wait out of the physics clock and do not expose a half-ready sim.
+await prepare('assets')
+await Promise.all([texturesReady(), personal.ready])
+await prepare('shaders')
+tick(last + 1000 / 120, true)
+scene.updateMatrixWorld()
+if (backend.device) {
+  camera.coordinateSystem = T.WebGPUCoordinateSystem
+  camera.updateProjectionMatrix()
+}
+await renderer.compileAsync(scene, camera)
+await prepare('frame')
+draw()
+await firstFrame(backend)
+await new Promise(requestAnimationFrame)
+last = performance.now()
 if (import.meta.env.DEV && new URLSearchParams(location.search).has('qa')) {
   Object.assign(window, {
     sim: {
@@ -947,4 +973,4 @@ if (import.meta.env.DEV && new URLSearchParams(location.search).has('qa')) {
     },
   })
 }
-renderer.setAnimationLoop(tick)
+await renderer.setAnimationLoop((now: number) => tick(now))

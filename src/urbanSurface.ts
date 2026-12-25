@@ -1,3 +1,4 @@
+import { worldTextures } from './worldTextures.ts'
 import * as T from 'three'
 import { sharedStreetProfiles, streetKind } from './streetProfiles.ts'
 import { roadbeds } from './distantStreets.ts'
@@ -117,9 +118,8 @@ function fixtureContacts() {
 }
 
 function surface(walk: boolean, field: T.DataTexture) {
-  const loader = new T.TextureLoader()
   function tile(url: string) {
-    const t = loader.load(url)
+    const t = worldTextures.load(url)
     t.wrapS = t.wrapT = T.RepeatWrapping
     t.anisotropy = 16
     t.repeat.setScalar(walk ? 0.5 : 1 / 3)

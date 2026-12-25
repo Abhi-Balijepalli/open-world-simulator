@@ -34,6 +34,8 @@ export function inspection(
       switcher.disabled = true
     }
   }
+  // The pilot has already pressed Play when switching in Settings.
+  url.searchParams.set('autoplay', '')
   switcher.onclick = () => location.assign(url)
   device.title = 'The displayed graphics API is the one rendering this session.'
   const label = card.querySelector('strong')!

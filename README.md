@@ -12,7 +12,7 @@ Original code and procedural assets are licensed under Apache-2.0. Dependencies 
 
 ## Run locally
 
-Use Node.js 24, npm and a hardware-accelerated desktop browser. The default renderer is WebGL 2. Choose **P → Settings → Switch to WebGPU** or add `?renderer=webgpu` to the game URL for native WebGPU.
+Use Node.js 24, npm and a hardware-accelerated desktop browser. WebGL 2 is the default. Select **WebGPU** on the title screen or add `?renderer=webgpu` to the URL. You can also switch from **P → Settings** during play.
 
 ```sh
 git clone https://github.com/Abhi-Balijepalli/open-world.git
@@ -21,7 +21,11 @@ npm ci
 npm run dev
 ```
 
-Open the URL printed by Vite. Start in a hover at Seattle Center. Click the landscape to lock the pointer. Aim with the mouse or arrow keys and press Escape to release the pointer. With the pointer free, drag the landscape to aim and press Enter to fire.
+Open the URL printed by Vite. Click **Play** or press **Enter**. Seattle starts loading when you launch. Seven steps cover engine startup, graphics, city geometry, street life, textures and the optional pilot, shader compilation and the first frame. If the browser cannot start WebGPU, the game tries WebGL 2.
+
+Add `?autoplay` to skip the title while keeping the loading screen. A `?start=…` link preserves your destination through Play. Street inspections and section links launch directly.
+
+The default flight starts in a hover at Seattle Center. Click the landscape to lock the pointer. Aim with the mouse or arrow keys and press Escape to release the pointer. With the pointer free, drag the landscape to aim and press Enter to fire.
 
 Try **M → Start from → Needle flyby → Go there** or add `?renderer=webgpu&start=needle-flyby`. Hold **Shift + W** without turning. When the Needle passes on your left, hold **B**, release the movement keys, then release **B** once you stop. At 350 m/s the suit needs about 64 m to brake. Try **V** for the helmet view. **Bay hover** starts you just above the water, where a [linked pilot](docs/vertical-slice.md#use-the-latest-artist-export) kicks up spray.
 
@@ -83,6 +87,8 @@ npm run build
 ```
 
 Optional end-to-end checks use Python Playwright and installed Chromium. In a second terminal, with Vite running, run `python tests/browser.py` and pass the Vite URL as an argument if the port differs from 5173. Set `CHROMIUM_PATH` if Chromium is outside PATH. See the MBTiles guide for Python test dependencies.
+
+Run `python3 tests/startup.py http://127.0.0.1:5173/ --webgpu` to check the title, deferred downloads, loading order, input during compilation, a delayed sky texture and recovery after a graphics failure. Omit `--webgpu` to exercise WebGL 2. The same test runs against the production preview.
 
 Run `python3 tests/core_beam.py http://127.0.0.1:5173/ --webgpu` for the [tower approach](docs/vertical-slice.md#tower-approach) in an isolated profile. Omit `--webgpu` for WebGL 2. Add `--manual` to test without the optional local character.
 

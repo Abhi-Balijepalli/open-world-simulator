@@ -19,7 +19,7 @@ Start with `npm ci` and `npm run dev`. Append `?renderer=webgpu&inspect` to the 
 | `&start=market-street` | Brick corner at NW Market and 22nd | Unchanged |
 | `&start=interbay-to-ballard` | Level northbound flight over 15th Avenue | Unchanged |
 
-The renderer badge reports the active backend. The particles row reports its own backend. **P → Settings** can switch rendering APIs by reloading. Use a loopback server or HTTPS for WebGPU. For a static site, run `npm run build` and serve the contents of `dist/` at the origin root. Run `npm run preview` to check the build locally. The loading screen uses an in-game capture. Its status follows module loading and renderer initialization. Textures can continue sharpening after the first frame. No remote rendering service is required.
+The renderer badge reports the active backend. The particles row reports its own backend. **P → Settings** can switch rendering APIs by reloading. Use a loopback server or HTTPS for WebGPU. For a static site, run `npm run build` and serve the contents of `dist/` at the origin root. Run `npm run preview` to check the build locally. The title and loading screens use a [sunset view captured in the game](asset-library/emerald-dusk.webp). Play starts the heavy downloads. The loader waits for the initial terrain, paving, building and sky textures, optional pilot, scene shader compilation and the first GPU frame. New effects, camera views and quality settings can still trigger additional shader work. No remote rendering service is required.
 
 The static build accepts a compatible local GLB through Settings. The [private pilot](vertical-slice.md) stays outside the build. See [geography and licensing](geographic-controls.md) before distributing the data.
 
@@ -57,6 +57,8 @@ For the optional local pilot, run `python3 tests/pilot_flight.py http://127.0.0.
 - **Particles** shows live, nearby dust, grit and leaves. The next row totals rebounds recorded on those currently visible particles. It can go down when they settle or leave the camera range. Footfalls, tires, touchdowns and low jets supply motion. The 1,536 slots use substeps of at most 1/90 second with drag, wind, gravity and damped impacts. A local tangent plane approximates the nearby slope for the short particle lifetime. Building debris runs in a separate simulation.
 
 ## Repeat the checks
+
+The Broad Street test descends in flight mode because scenic mode suppresses pilot effects. It checks for impact emissions during descent and for 1.02 m of clearance at touchdown before returning to scenic mode for the pavement image.
 
 Install Python Playwright and its Chromium browser, or set `CHROMIUM_PATH`. Run the first four commands against the development server. The final command uses the preview server and accesses only the game UI.
 

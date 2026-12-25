@@ -23,6 +23,10 @@ The four slots below cover successive passes. TypeScript module names refer to t
 | Vegetation, pedestrians and flight controls (`natural_foliage`) | `vegetation*.ts`, `envelope.ts`, `roofscape.ts`, initial `distantStreets.ts`, `urbanWalkers.ts`, `flightToggle.ts`, `tools/blender/local_preview.py` and `tools/asset-pipeline/check-local.mjs`. Flight mode depends on player velocity and surface height. | Mature tree crowns, roof fixtures, outlying street coverage, varied walking pairs and offline DeltaPilot validation. | Check flight toggle, hover, normal and heavy landing against ground and rooftop support. Recheck body and camera clearance after a new export. |
 | Skyline, waterfront, vehicles and pilot QA (`skyline_art`) | `towers.ts`, `waterfront.ts`, `urbanVehicles.ts`, `steelHands.ts`, `tests/local_suit.py`, synthetic wrist and mixer tests. Depends on mapped footprints, survey estimates, shared traffic meshes and named joints. | Six additional downtown towers, animated Great Wheel and Pier 57, revised sedan and SUV, articulated helmet hands, paired palm origins and opt-in browser QA. | Inspect wrist readability and beam alignment in both cameras. Recheck the 19 motion previews, boot clearance, reload while previewing and invalid-file recovery on the integrated game. |
 
+### Launch performance
+
+The skyline pass (`street_lod`) packed district meshes and checked damage and restoration. The street pass (`road_detail`) reused shoreline classifications and compacted sidewalk reservations. The rendering pass (`lens_qa`) restricted terrain and material draws to the camera frustum while retaining off-camera shadow casters. The integration lead batched ground shadow paths, built the title and shader preparation sequence, and compared the integrated game with `8c0d3f1` on both renderers. See [startup and the first frame](../performance/README.md#startup-and-the-first-frame).
+
 ## District checks and limitations
 
 | Area | Evidence and follow-up |

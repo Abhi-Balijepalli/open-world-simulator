@@ -1,14 +1,14 @@
 # Seattle Center asset inventory
 
-See the [vertical slice guide](../vertical-slice.md) for gameplay and the [performance report](../performance/README.md) for browser measurements. The [manifest](manifest.json) records 33 public source files totaling 37,617,969 bytes at the 2026-12-24 check. Transfer size varies with bundling, compression, caching, font support and optional features.
+See the [vertical slice guide](../vertical-slice.md) for gameplay and the [performance report](../performance/README.md) for browser measurements. The [manifest](manifest.json) records 36 public source files totaling 38,026,741 bytes at the 2026-12-24 check. Transfer size varies with bundling, compression, caching, font support and optional features.
 
 | Source group | Files | Contents |
 | --- | ---: | --- |
-| Loading screen | 1 | [Space Needle terrace](needle-terrace.webp) captured in the game without a pilot |
+| Title and loading screen | 1 | [Seattle Center and Elliott Bay](emerald-dusk.webp) captured in the game without a pilot |
 | Environment and surface detail | 10 | Poly Haven sunset HDR, turf color, five road maps and three Red Brick 03 maps |
 | Aerial imagery and vegetation | 6 | Four NAIP orthophotos and two tree crown estimates |
-| Geographic layers | 9 | Streets, paths, buildings, roof estimates, terrain and water |
-| Fonts and optional map reader | 7 | Space Grotesk and Barlow Condensed in WOFF and WOFF2, plus the SQLite WebAssembly module |
+| Geographic layers | 10 | Streets, paths, buildings, roof estimates, terrain and water |
+| Fonts and optional map reader | 9 | Space Grotesk 500 and 700 and Barlow Condensed 600 and 800 in WOFF and WOFF2, plus the SQLite WebAssembly module |
 
 ## Private DeltaPilot character
 

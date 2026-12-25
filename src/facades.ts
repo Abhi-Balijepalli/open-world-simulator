@@ -1,3 +1,4 @@
+import { worldTextures } from './worldTextures.ts'
 import { roomFurniture } from './roomFurniture'
 import { apertures, roomGLSL, planSize, windowPlan } from './windowRooms'
 import { bayCounts, floorPitch } from './wallLayout'
@@ -9,7 +10,7 @@ import { random } from './world.ts'
 
 function brickSurface() {
   function load(url: string) {
-    const map = new T.TextureLoader().load(url)
+    const map = worldTextures.load(url)
     map.wrapS = map.wrapT = T.RepeatWrapping
     map.anisotropy = 8
     return map

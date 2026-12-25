@@ -2,7 +2,7 @@
 
 ## Try the route
 
-Run `npm ci` and `npm run dev` with Node 24 and open the loopback address printed by Vite. Use a hardware-accelerated desktop browser. WebGL 2 is the default. The optional WebGPU renderer can be selected in Settings on a compatible device. The [performance report](performance/README.md) compares the four WebGL presets and has matching city views from before and after the work.
+Run `npm ci` and `npm run dev` with Node 24 and open the loopback address printed by Vite. Use a hardware-accelerated desktop browser. WebGL 2 is the default. On a compatible device you can select WebGPU on the title screen or in Settings. Click **Play** or press **Enter** to load the city and prepare the first frame. The [performance report](performance/README.md) compares the four WebGL presets and has matching city views from before and after the work.
 
 1. Start above Seattle Center. Look toward the Needle, Pacific Science Center and downtown. **I** turns the camera toward the pilot with the low western sun behind the suit. Use **I** again to return to the chase camera.
 2. Use **M**, select **Broad Street sidewalk** under **Start from**, then visit. **WASD** walks, **Shift** runs and **C** crouches. **F** lifts about 2.45 m into hover. **F** again lands, and **Shift + F** requests a heavier touchdown. **Space**, **Q**, **Ctrl**, **G** or **B** resume manual vertical control.

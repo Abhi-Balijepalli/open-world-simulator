@@ -15,6 +15,12 @@ import sys
 from playwright.sync_api import Page, expect, sync_playwright
 
 
+def play(page: Page) -> None:
+    page.locator("#play").click()
+    expect(page.locator("#arrival")).to_have_count(0)
+    expect(page.locator("#alt")).to_have_text(re.compile(r"\d+"))
+
+
 def check_chart(page: Page, selector: str) -> None:
     """Verify the canvas contains multiple map colors, not just a background."""
     page.wait_for_function(
@@ -61,7 +67,7 @@ def check_atmosphere(page: Page) -> None:
             legacy_sky,
         )
         page.reload()
-        expect(page.locator("#alt")).to_have_text(re.compile(r"\d+"))
+        play(page)
         expect(climate).to_have_value("Puget Sound sunset")
         expect(page.locator("#sensitivity")).to_have_value("7")
         expect(page.locator("#showHints")).not_to_be_checked()
@@ -72,7 +78,7 @@ def check_atmosphere(page: Page) -> None:
     expect(climate).to_have_value("Marine mist")
     check_world(page)
     page.reload()
-    expect(page.locator("#alt")).to_have_text(re.compile(r"\d+"))
+    play(page)
     expect(climate).to_have_value("Marine mist")
     expect(page.locator("#cameraMotion")).not_to_be_checked()
     page.keyboard.press("t")
@@ -149,7 +155,7 @@ def exercise(page: Page, url: str) -> None:
             localStorage.setItem('emerald.settings', JSON.stringify([0, 5, true]))"""
     )
     page.goto(url)
-    expect(page.locator("#alt")).to_have_text(re.compile(r"\d+"))
+    play(page)
     check_world(page)
     device = page.locator("#world").evaluate(
         """canvas => {

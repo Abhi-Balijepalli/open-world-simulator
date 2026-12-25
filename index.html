@@ -9,15 +9,51 @@
     <title>Emerald City • Seattle Flight Simulator</title>
   </head>
   <body>
-    <section id="arrival" role="status">
-      <span>Seattle, Washington</span>
-      <strong>Emerald City</strong>
-      <div aria-hidden="true"></div>
-      <p id="arrivalStatus">Loading streets and buildings…</p>
-      <a hidden>Retry</a>
+    <section id="arrival" aria-labelledby="gameTitle">
+      <div class="intro">
+        <div class="flightLabel">
+          <svg viewBox="0 0 52 49" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true">
+            <path d="M3 36 14 14l5 9M49 36 38 14l-5 9M10 40 26 7l16 33-16-8z" />
+            <path fill="currentColor" stroke="none" d="M26 20 30 30 26 28 22 30zM14 44l12-7 12 7-12-2z" />
+          </svg>
+          Seattle Flight Simulator
+        </div>
+        <h1 id="gameTitle">Emerald <span>City</span></h1>
+        <div class="launchControls">
+          <button id="play" type="button" aria-keyshortcuts="Enter" disabled>
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 4.2a1.5 1.5 0 0 1 2.3-1.3l13.1 7.8a1.5 1.5 0 0 1 0 2.6L7.3 21.1A1.5 1.5 0 0 1 5 19.8z"/></svg>
+            Play
+            <span aria-hidden="true">Enter <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 3v7H2m4-4-4 4 4 4"/></svg></span>
+          </button>
+          <div id="launchProgress" hidden>
+            <div class="stepLabel">
+              <span id="arrivalStatus" role="status" aria-live="polite"></span>
+              <span id="stepCount" aria-hidden="true"></span>
+            </div>
+            <div class="stepTrack" role="progressbar" aria-label="Flight preparation" aria-valuemin="0">
+              <div id="stepFill"></div>
+            </div>
+            <a id="retryLaunch" hidden>Retry</a>
+          </div>
+        </div>
+      </div>
+      <div class="launchFooter">
+        <div id="apiChoice" role="group" aria-label="Graphics API">
+          <button type="button" aria-pressed="true" id="useGL">WebGL 2</button>
+          <button type="button" aria-pressed="false" id="useGPU">WebGPU</button>
+        </div>
+        <span id="activeApi" hidden></span>
+        <div class="launchLocation">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+            <path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/>
+          </svg>
+          Seattle Center
+        </div>
+      </div>
+      <noscript>Enable JavaScript to play Emerald City.</noscript>
     </section>
     <canvas id="world" aria-label="Seattle flight simulator"></canvas>
-    <div id="hud">
+    <div id="hud" inert>
       <div class="visor"></div>
       <canvas id="flight"></canvas>
       <header>

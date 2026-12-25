@@ -1,45 +1,86 @@
-export {}
+import { prepare } from './startup'
 
-// Keep the first response small enough to give feedback while the browser
-// fetches Seattle's street and building data. Don't estimate download times.
 const cover = document.getElementById('arrival')!
-const status = document.getElementById('arrivalStatus')!
-const retry = cover.querySelector('a')!
+const play = document.querySelector<HTMLButtonElement>('#play')!
+const gpu = document.querySelector<HTMLButtonElement>('#useGPU')!
+const gl = document.querySelector<HTMLButtonElement>('#useGL')!
+const retry = document.querySelector<HTMLAnchorElement>('#retryLaunch')!
 const url = new URL(location.href)
-const native = url.searchParams.get('renderer') === 'webgpu'
+const query = url.searchParams
+const auto =
+  query.has('autoplay') ||
+  query.has('inspect') ||
+  query.has('section') ||
+  (import.meta.env.DEV && query.has('qa'))
+let starting = false
+
+function select(native: boolean) {
+  gpu.setAttribute('aria-pressed', String(native))
+  gl.setAttribute('aria-pressed', String(!native))
+}
+gpu.disabled = !navigator.gpu
+if (gpu.disabled) gpu.title = 'WebGPU requires a compatible browser and secure connection'
+select(!gpu.disabled && query.get('renderer') === 'webgpu')
+gpu.onclick = () => select(true)
+gl.onclick = () => select(false)
 
 function failed() {
-  if (!cover.isConnected || cover.classList.contains('ready')) return
-  cover.querySelector('div')!.remove()
-  status.textContent =
-    'Seattle could not start. Check your connection and browser graphics settings.'
-  if (native) {
-    url.searchParams.set('renderer', 'webgl')
+  if (!retry.hidden) return
+  cover.classList.add('error')
+  cover.querySelector<HTMLElement>('.stepTrack')!.hidden = true
+  document.getElementById('stepCount')!.hidden = true
+  document.getElementById('arrivalStatus')!.textContent =
+    'Seattle could not start. Check your connection and hardware acceleration.'
+  if (query.get('renderer') === 'webgpu') {
+    query.set('renderer', 'webgl')
     retry.textContent = 'Try WebGL 2'
   }
+  query.set('autoplay', '')
   retry.href = url.href
   retry.hidden = false
+  retry.focus()
+}
+
+function keys(event: KeyboardEvent) {
+  if (starting) {
+    event.stopImmediatePropagation()
+  } else if (
+    event.key === 'Enter' &&
+    !event.repeat &&
+    event.target !== gl &&
+    event.target !== gpu
+  ) {
+    event.preventDefault()
+    void start()
+  }
 }
 
 async function start() {
-  const onError = () => {
-    if (retry.hidden) failed()
+  if (starting) return
+  starting = true
+  const native = gpu.getAttribute('aria-pressed') === 'true'
+  if (!auto && native !== (query.get('renderer') === 'webgpu')) {
+    query.set('renderer', native ? 'webgpu' : 'webgl')
+    history.replaceState(history.state, '', url)
   }
-  window.addEventListener('error', onError)
+  play.hidden = true
+  document.getElementById('apiChoice')!.hidden = true
+  document.getElementById('activeApi')!.hidden = false
+  document.getElementById('launchProgress')!.hidden = false
   try {
+    await prepare('engine', native ? 'WebGPU' : 'WebGL 2')
     await import('./main')
-    // The game registers its animation loop at the end of the import.
-    // Wait for a rendered frame so a slow device never fades to black.
-    await new Promise(requestAnimationFrame)
-    await new Promise(requestAnimationFrame)
-    if (!retry.hidden) return
+    performance.mark('emerald:ready')
+    document.getElementById('hud')!.inert = false
+    window.removeEventListener('keydown', keys, true)
     cover.classList.add('ready')
     window.setTimeout(() => cover.remove(), 300)
   } catch (error) {
     console.error(error)
-    onError()
-  } finally {
-    window.removeEventListener('error', onError)
+    failed()
   }
 }
-void start()
+window.addEventListener('keydown', keys, true)
+play.onclick = () => void start()
+play.disabled = false
+if (auto) void start()

@@ -73,7 +73,8 @@ const expected = ['assets', 'data'].flatMap((dir) =>
     )
     .map((e) => posix.join(e.parentPath.replaceAll('\\', '/'), e.name)),
 )
-for (const m of text('src/style.css').matchAll(/@import ['"](@fontsource\/.+?\.css)['"]/g)) {
+const styles = text('src/style.css') + text('src/arrival.css')
+for (const m of styles.matchAll(/@import ['"](@fontsource\/.+?\.css)['"]/g)) {
   const css = 'node_modules/' + m[1]
   for (const f of text(css).matchAll(/url\((\.\/files\/.+?)\)/g))
     expected.push(posix.join(posix.dirname(css), f[1]))

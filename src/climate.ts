@@ -1,3 +1,4 @@
+import { worldTextures } from './worldTextures.ts'
 import { margin } from './flightArea'
 import * as T from 'three'
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js'
@@ -39,7 +40,7 @@ export function daylight(
 ) {
   const bank = new T.Color(0x94a2ab)
   const u = skyUniforms
-  new HDRLoader().load(skyURL, (map) => {
+  new HDRLoader(worldTextures.manager).load(skyURL, (map) => {
     map.mapping = T.EquirectangularReflectionMapping
     map.wrapS = T.RepeatWrapping
     u.skyMap.value = map

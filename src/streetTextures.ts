@@ -1,10 +1,11 @@
+import { worldTextures } from './worldTextures.ts'
 import * as T from 'three'
 
 // Keep a single GPU copy of each surface across the campus and terrain.
 // Three uses the repeat transform on campus meshes. The terrain shader
 // samples these same maps directly, with its own world-space coordinates.
 function tile(url: string, meters: number) {
-  const texture = new T.TextureLoader().load(url)
+  const texture = worldTextures.load(url)
   texture.wrapS = texture.wrapT = T.RepeatWrapping
   texture.colorSpace = T.SRGBColorSpace
   texture.anisotropy = 16

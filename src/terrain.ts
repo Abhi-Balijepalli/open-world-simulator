@@ -1,3 +1,4 @@
+import { worldTextures } from './worldTextures.ts'
 import { streetInk, streetUniforms } from './streetInk'
 import { paintStreets } from './distantStreets'
 import { terrainIndices, terrainStride } from './terrainLod'
@@ -14,12 +15,11 @@ const maps = import.meta.glob<string>('../assets/environment/*.jpg', {
   import: 'default',
   query: '?url',
 })
-const textures = new T.TextureLoader()
 
 // At walking distance the orthophoto supplies land-cover and color. Ground
 // grain comes from meter-scaled maps instead of stretching individual pixels.
 function detailMap(src: string) {
-  const t = textures.load(src)
+  const t = worldTextures.load(src)
   t.wrapS = t.wrapT = T.RepeatWrapping
   t.colorSpace = T.SRGBColorSpace
   t.anisotropy = 4
@@ -145,7 +145,7 @@ function streetDetail(mat: T.MeshLambertMaterial, g: Region) {
 
 function material(g: Region) {
   const url = maps['../assets/environment/' + g.name + '.jpg']
-  const map = url ? textures.load(url) : null
+  const map = url ? worldTextures.load(url) : null
   if (map) {
     map.colorSpace = T.SRGBColorSpace
     map.anisotropy = 8

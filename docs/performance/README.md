@@ -2,6 +2,25 @@
 
 The Realistic preset averaged **71.2 FPS** cruising over Seattle Center on the test Mac. Rapid changes in view still cause long frames. A boosted approach to Broad Street averaged **35.8 FPS**. Use Balanced for headroom on this hardware, especially at street level.
 
+## Startup and the first frame
+
+The [title screen](../asset-library/emerald-dusk.webp) fetched 594,139 bytes of resource bodies in the local static preview before Play, excluding the HTML. The city, renderer and character pack had no requests yet. The seven steps show the current task. They do not estimate time remaining. The first frame waits for the textures, linked pilot if present, Three's asynchronous shader compilation and completion of a real GPU submission.
+
+| Production build at 1440 × 900 | Before | After |
+| --- | ---: | ---: |
+| WebGPU time until the loading screen disappears | 10.823 s | 4.089 s |
+| WebGL 2 time until the loading screen disappears | 10.260 s | 3.520 s |
+| WebGPU longest main-thread task at startup | 8.722 s | 1.312 s |
+| WebGL 2 longest main-thread task at startup | 8.750 s | 1.361 s |
+
+Medians of three launches per build and API, interleaved in fresh Chromium 145.0.7632.6 processes on the Apple M5 Pro with Metal, Realistic and the default Seattle Center view. Served the previous build (`8c0d3f1`) and this build from separate loopback HTTP servers, without private assets. Used `?manual&autoplay&renderer=webgpu` or `webgl`. Timed from navigation until removal of `#arrival`, including its fade. The old build opened automatically. The new build bypassed the menu for this comparison. Remote transfers, other GPU work and a large local character can extend these times. Later camera, effect and quality changes can still compile new shaders.
+
+The biggest gain came from assembling 64 footprint rings per canvas path before adding them to one fill. The north shadow path took 21 ms versus 6,044 ms in a separate Chromium trace. All channels of the city, north and corridor masks matched pixel for pixel. Districts now write indices and normals directly into typed buffers. Sidewalk generation reuses land and obstacle queries. The renderer skips material groups and terrain tiles outside the current camera.
+
+With the linked pilot, a 5.2 s walk holding **W** from **Broad Street sidewalk** on WebGPU went from 86.9 to 89.0 FPS with 16.7 and 16.8 ms p95 frame intervals respectively. This was one paired development-server run at 1440 × 900. Frame rate varies with traffic and camera direction. Startup improved much more than sustained frame rate.
+
+Run `python3 tests/startup.py http://127.0.0.1:4173/ --webgpu` against the static preview to exercise Play, log the seven stage timings, and verify input and graphics recovery. Omit `--webgpu` to run the default renderer. The browser Performance panel also exposes `emerald:engine` through `emerald:ready`.
+
 ## Needle flyby
 
 On the Apple M5 Pro, **WebGPU averaged 80.6 FPS on the first boosted pass** with the linked pilot, HUD and Realistic preset at 1440 × 900. The first WebGL 2 pass had a 200 ms hitch. Both renderers reached 372 m/s, cleared the Needle and came to a hover without damage. These short flights do not measure sustained street performance.

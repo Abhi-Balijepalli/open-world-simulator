@@ -557,6 +557,40 @@
       "status": "Bundled"
     },
     {
+      "file": "node_modules/@fontsource/barlow-condensed/files/barlow-condensed-latin-800-normal.woff2",
+      "name": "Barlow Condensed 800 WOFF2",
+      "category": "Typeface",
+      "creator": "The Barlow Project Authors",
+      "source": "Fontsource",
+      "license": "OFL-1.1",
+      "originalUrl": "https://fontsource.org/fonts/barlow-condensed",
+      "requiredAttribution": "Keep copyright and SIL OFL text in licensing/notices.txt.",
+      "fileSizeBytes": 22464,
+      "sha256": "2515494e8cc2ca07c86ea78766cfa104b796aa6ed5d66821c01d51dbb0b52bce",
+      "polygonCount": null,
+      "textureResolution": null,
+      "collision": "None",
+      "lod": "None",
+      "status": "Bundled"
+    },
+    {
+      "file": "node_modules/@fontsource/barlow-condensed/files/barlow-condensed-latin-800-normal.woff",
+      "name": "Barlow Condensed 800 WOFF",
+      "category": "Typeface",
+      "creator": "The Barlow Project Authors",
+      "source": "Fontsource",
+      "license": "OFL-1.1",
+      "originalUrl": "https://fontsource.org/fonts/barlow-condensed",
+      "requiredAttribution": "Keep copyright and SIL OFL text in licensing/notices.txt.",
+      "fileSizeBytes": 18724,
+      "sha256": "8ac1acb3ce8849a2fb0160f778099fc48a440d4f50b6121cd66e628816c2fb2b",
+      "polygonCount": null,
+      "textureResolution": null,
+      "collision": "None",
+      "lod": "None",
+      "status": "Bundled"
+    },
+    {
       "file": "node_modules/wa-sqlite/dist/wa-sqlite.wasm",
       "name": "Local archive SQLite reader",
       "category": "WebAssembly",
@@ -574,9 +608,9 @@
       "status": "Loaded on demand"
     },
     {
-      "file": "docs/asset-library/needle-terrace.webp",
-      "name": "Space Needle terrace at sunset",
-      "category": "Loading screen",
+      "file": "docs/asset-library/emerald-dusk.webp",
+      "name": "Seattle Center and Elliott Bay at sunset",
+      "category": "Title and loading screen",
       "source": "Emerald City gameplay capture",
       "creator": "Emerald City contributors",
       "license": "Original game rendering. Retain underlying map and material credits.",
@@ -585,12 +619,12 @@
       "collision": "None",
       "lod": "Single image",
       "status": "Bundled",
-      "fileSizeBytes": 192464,
-      "sha256": "ccb03e01d36c486f53a063c2d51e80388950869e8660724d8d3a249da0887e9a",
+      "fileSizeBytes": 541072,
+      "sha256": "a377e8b141a959db082283913005d9e94c1f373c15783aaec6e764f919f3e446",
       "polygonCount": null,
       "textureResolution": [
-        1440,
-        900
+        2400,
+        1350
       ]
     },
     {
