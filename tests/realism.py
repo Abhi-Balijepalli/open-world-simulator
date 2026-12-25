@@ -88,7 +88,8 @@ def exercise(page, args, report):
         args.quality,
     )
     page.wait_for_timeout(700)
-    device = report["device"] = ev("audit.hardware()")
+    require_gpu = args.renderer == "webgpu"
+    device = report["device"] = ev("verify=>audit.hardware(verify)", require_gpu)
     renderer, gpu = device["renderer"], device["webgpu"]
     report["resolution"] = ev("[sim.renderer.domElement.width,sim.renderer.domElement.height]")
     report["initialParticles"] = ev("audit.particles()")
@@ -101,8 +102,26 @@ def exercise(page, args, report):
         gpu["compute"] and not gpu.get("isFallbackAdapter"),
         "Independent WebGPU probe",
         gpu.get("error") or ("Compute shader returned 42" if gpu["compute"] else "Unavailable"),
-        True,
+        not require_gpu,
     )
+    if require_gpu:
+        parity = gpu.get("parity")
+        if not parity or parity.get("error"):
+            message = (parity or {}).get("error") or gpu.get("error") or "Unavailable"
+            check(False, "WebGPU particle solver", message)
+        else:
+            check(
+                parity["snapshots"] == parity["frames"] and parity["dropped"] == 0,
+                "Particle buffer wraparound",
+                f"{parity['snapshots']}/{parity['frames']} snapshots · "
+                f"{parity['count']} particles · {parity['dropped']} dropped",
+            )
+            check(
+                parity["worstError"] <= 0.0002 and parity["bounces"] == parity["cpuBounces"] > 0,
+                "GPU and CPU particle motion",
+                f"Max absolute error {parity['worstError']:.3g} · limit 0.0002 · "
+                f"{parity['bounces']} GPU and {parity['cpuBounces']} CPU bounces",
+            )
     if device["gpu"]:
         check(
             not any(s in device["gpu"].lower() for s in ("swiftshader", "llvmpipe", "software")),
@@ -191,25 +210,33 @@ def exercise(page, args, report):
         print(f"{title} · {stats['fps']:.1f} FPS · p95 {stats['p95Ms']:.1f} ms", flush=True)
 
     end = report["particles"] = ev("audit.particles()")
+    samples = [s["performance"] for s in report["scenes"]]
+    if require_gpu:
+        backends = {(s["particles"] or {}).get("backend", "missing") for s in samples}
+        backends.add((end or {}).get("backend", "missing"))
+        check(backends == {"webgpu"}, "Live particle backend", ", ".join(sorted(backends)))
+        peak = max(s["peakBounces"] for s in samples)
+        check(peak > 0, "Live particle rebounds", f"Peak visible bounce count {peak}")
     if end:
         start = report["initialParticles"] or {}
         for field in ("foot", "tire", "impact", "steps"):
             delta = end[field] - start.get(field, 0)
-            check(delta > 0, "Particle activity", f"{field} +{delta} · {end['backend']}", True)
-        counts = [
-            s["performance"]["particles"]["active"]
-            for s in report["scenes"]
-            if s["performance"]["particles"]
-        ]
+            check(
+                delta > 0,
+                "Particle activity",
+                f"{field} +{delta} · {end['backend']}",
+                not require_gpu,
+            )
+        counts = [s["particles"]["active"] for s in samples if s["particles"]]
         if counts:
             check(
                 max(counts) > 0,
                 "Active particles",
                 f"Peak sample {max(counts)} · final {end['active']}",
-                True,
+                not require_gpu,
             )
     else:
-        check(False, "Particle counters", "Unavailable in this build", True)
+        check(False, "Particle counters", "Unavailable in this build", not require_gpu)
     check(
         ev("!sim.renderer.isWebGLRenderer || !sim.renderer.getContext().isContextLost()"),
         "Graphics context",

@@ -7,7 +7,88 @@
   const percentile = (values, p) => values.sort((a, b) => a - b)[Math.ceil(values.length * p) - 1]
   const particles = () => sim.particles?.stats?.() ?? null
 
-  async function hardware() {
+  async function solverParity(device) {
+    const { gpuDynamics, stepStreet, capacity, stride } = await import('/src/streetDynamics.ts')
+    const cpu = new Float32Array(capacity * stride)
+    const gpu = cpu.slice()
+    const start = capacity - 13,
+      count = 35,
+      frames = 26,
+      dt = 1 / 60
+    // Spawn across the physical end of the ring. None of the three kinds
+    // should expire before the last frame, including the rebounding grit.
+    for (let j = 0; j < count; j++) {
+      cpu.set(
+        [
+          0.3 * j,
+          3 + j * 0.051,
+          1.5,
+          3,
+          0.51,
+          0.5,
+          -0.74,
+          3,
+          2.7,
+          0.08,
+          -0.04,
+          0.11 + 0.02 * j,
+          j % 3,
+          0.12,
+          0.07,
+          0,
+        ],
+        ((start + j) % capacity) * stride,
+      )
+    }
+    const result = {
+      count,
+      frames,
+      snapshots: 0,
+      dropped: 0,
+      worstError: 0,
+      bounces: 0,
+      cpuBounces: 0,
+    }
+    const solver = await gpuDynamics(device, gpu, (error) => {
+      result.error = error.message || String(error)
+    })
+    try {
+      for (let f = 0; f < frames; f++) {
+        // The solver publishes asynchronously. Mark the readback only,
+        // so a stale snapshot cannot pass even on a slow device.
+        gpu[3] = NaN
+        solver.step(dt, cpu, start, f === 0 ? count : 0)
+        stepStreet(cpu, dt)
+        const deadline = performance.now() + 2000
+        while (Number.isNaN(gpu[3]) && !result.error && performance.now() < deadline) await wait(2)
+        if (result.error || Number.isNaN(gpu[3])) {
+          result.error ||= 'GPU readback timed out'
+          return result
+        }
+        result.snapshots++
+        let active = 0
+        for (let i = 0; i < gpu.length; i++) {
+          if (i % stride === 3 && gpu[i] > 0) active++
+          const diff = Math.abs(gpu[i] - cpu[i])
+          if (!Number.isFinite(diff)) {
+            result.error = 'Non-finite particle state'
+            return result
+          }
+          result.worstError = Math.max(result.worstError, diff)
+        }
+        result.dropped = Math.max(result.dropped, count - active)
+      }
+      for (let i = 15; i < gpu.length; i += stride) {
+        result.bounces += gpu[i]
+        result.cpuBounces += cpu[i]
+      }
+      return result
+    } finally {
+      solver.dispose()
+    }
+  }
+
+  async function hardware(verifyParticles) {
     const backend = renderer.backend
     const native = backend?.isWebGPUBackend === true
     const gl = !native && (renderer.isWebGLRenderer ? renderer.getContext() : backend?.gl)
@@ -61,6 +142,7 @@
       await dst.mapAsync(GPUMapMode.READ)
       device.webgpu.compute = new Uint32Array(dst.getMappedRange())[0] === 42
       dst.unmap()
+      if (verifyParticles) device.webgpu.parity = await solverParity(test)
     } catch (e) {
       device.webgpu.error = e.message
     } finally {
@@ -213,6 +295,7 @@
     const times = [],
       draws = [],
       triangles = []
+    let peakBounces = 0
     const start = performance.now()
     const origin = camera.position.clone()
     do {
@@ -221,6 +304,7 @@
       const info = renderer.info.render
       draws.push(info.drawCalls ?? info.calls)
       triangles.push(info.triangles)
+      peakBounces = Math.max(peakBounces, particles()?.bounces ?? 0)
     } while (times.length < 12 || times.at(-1) - start < ms)
     const spans = times.slice(1).map((t, i) => t - times[i])
     return {
@@ -231,6 +315,7 @@
       draws: percentile(draws, 0.5),
       triangles: percentile(triangles, 0.5),
       travelM: camera.position.distanceTo(origin),
+      peakBounces,
       particles: particles(),
     }
   }
