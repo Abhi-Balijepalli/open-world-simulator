@@ -14,9 +14,9 @@ See the [vertical slice guide](../vertical-slice.md) for gameplay and the [perfo
 
 ## Opening media
 
-The public flight is a 12-second, 30 fps VP9 recording rendered through WebGPU at Ultra quality. It follows a ferry toward the waterfront and ends above Elliott Bay. The browser requests the recording on Play when the opening is enabled. The live camera takes over as soon as rendering is ready.
+The public flight is a 12-second, 30 fps VP9 recording rendered through WebGPU at Ultra quality. It follows a ferry toward the waterfront and ends above Elliott Bay. The browser requests the recording on Play when the opening is enabled. The public build hands off to the live camera as soon as rendering is ready.
 
-The optional personal flight, intro audio and greeting use the same loopback and same-origin checks as the pilot. Keep personal clips, raw scene recordings and any gameplay captures that use them outside Git and release assets. The production build contains the silent public flight and the two public MP3 files listed in the manifest.
+The optional personal flight, intro audio, synchronized second clip and greeting use the same loopback and same-origin checks as the pilot. Keep personal clips, raw scene recordings and any gameplay captures that use them outside Git and release assets. The production build contains the silent public flight and the two public MP3 files listed in the manifest.
 
 ## Private DeltaPilot character
 

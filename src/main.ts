@@ -1,5 +1,5 @@
 import { prepare } from './startup'
-import { audioBus, pauseSound, startOpeningClip, unlockSound } from './audioSession'
+import { audioBus, pauseSound, unlockSound } from './audioSession'
 import { flightAudio } from './flightAudio'
 import { cinema } from './cinema'
 import { texturesReady } from './worldTextures'
@@ -531,11 +531,10 @@ for (const [id, data] of [
 el('return').onclick = home
 el('replay').onclick = () => {
   unlockSound()
-  startOpeningClip()
   home()
   first = false
   el('hud').hidden = false
-  intro.begin()
+  intro.begin(true)
 }
 el('reset').onclick = () => {
   resetPedestrians()

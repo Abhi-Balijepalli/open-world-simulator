@@ -17,13 +17,17 @@ def play(page, args):
     page.add_init_script(
         """{
           window.lines = []
-          window.film = {}
+          window.cues = []
+          window.film = { cuts: [] }
           const loading = () => !!document.querySelector('#arrival:not(.ready)')
           document.addEventListener('playing', ({target}) => {
             if (target.id !== 'bayApproach' || film.url) return
             film.url = target.currentSrc
             film.loading = loading()
             film.muted = target.muted
+            new MutationObserver(() => {
+              if (target.hidden && window.output) film.cuts.push(output.context.currentTime)
+            }).observe(target, {attributes: true, attributeFilter: ['hidden']})
           }, true)
           document.addEventListener('timeupdate', ({target}) => {
             if (target.id === 'bayApproach' && target.currentTime) film.at = target.currentTime
@@ -33,6 +37,7 @@ def play(page, args):
             if (!this.loop && this.buffer) {
               if (!lines.length) film.audioDuringLoad = loading()
               lines.push(this.buffer.duration)
+              cues.push(args[0] ?? this.context.currentTime)
             }
             return start.apply(this, args)
           }
@@ -66,6 +71,7 @@ def play(page, args):
     expect(page.locator("#gameTitle")).to_have_text("Iron Man Open World Simulator")
     assert page.evaluate("!window.output") and not media, media
     scene = args.linked and bool(page.locator('meta[name="local-intro"]').count())
+    scored = scene and bool(page.locator('meta[name="local-score"]').count())
     pilot_film = args.linked and bool(page.locator('meta[name="local-flight"]').count())
     page.click("#play")
     expect(page.locator("#arrival")).to_have_count(0, timeout=90000)
@@ -77,8 +83,11 @@ def play(page, args):
     if scene:
         assert film.get("audioDuringLoad"), film
         expect(page.locator("#greeting")).to_be_empty()
+        if scored:
+            page.wait_for_function("film.cuts.length === 1 && cues.length === 2")
+            check_splice(page)
         durations = page.evaluate("lines")
-        assert len(durations) == 1 and durations[0] > 5, durations
+        assert len(durations) == (2 if scored else 1) and durations[0] > 5, durations
     else:
         line = (
             "Welcome home, sir."
@@ -107,6 +116,9 @@ def play(page, args):
     page.wait_for_function("n => lines.length === n", arg=2 * len(durations))
     page.wait_for_function("peak() > .025")
     assert page.evaluate("lines") == durations * 2
+    if scored:
+        page.wait_for_function("film.cuts.length === 2")
+        check_splice(page)
     key("Space")
     expect(page.locator("#cinema")).to_be_hidden()
     expect(page.locator("#alt")).to_have_text("185")
@@ -132,7 +144,7 @@ def play(page, args):
     expect(page.locator("#arrival")).to_have_count(0, timeout=90000)
     expect(page.locator("#cinema")).to_be_hidden()
     expect(page.locator("#alt")).to_have_text("185")
-    assert page.evaluate("lines") == (durations if scene else [])
+    assert page.evaluate("lines") == (durations[:1] if scene else [])
     key("p")
     page.click('[data-page="Settings"]')
     slider = page.locator("#volume")
@@ -161,6 +173,16 @@ def play(page, args):
         durations,
         "handoff, pause, replay, skip, mute, movement, reduced motion passed",
     )
+
+
+def check_splice(page):
+    prelude, scheduled, duration, cut = page.evaluate(
+        "[cues.at(-2), cues.at(-1), lines.at(-2), film.cuts.at(-1)]"
+    )
+    # Live flight begins 530 ms before the second segment. The film can end
+    # one display frame late. The two audio segments should never overlap.
+    assert scheduled >= prelude + duration - 0.001
+    assert abs(scheduled - cut - 0.53) < 0.08, (scheduled, cut)
 
 
 if __name__ == "__main__":

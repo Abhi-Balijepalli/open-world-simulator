@@ -6,7 +6,7 @@ import voiceUrl from '../assets/audio/welcome.mp3'
 const slider = document.querySelector<HTMLInputElement>('#volume')!
 const volumeKey = 'emerald.volume'
 const manual = new URLSearchParams(location.search).has('manual')
-export function localMedia(name: 'greeting' | 'flight' | 'intro') {
+export function localMedia(name: 'greeting' | 'flight' | 'intro' | 'score') {
   if (import.meta.env.DEV && !manual)
     return document.querySelector<HTMLMetaElement>(`meta[name="local-${name}"]`)?.content
 }
@@ -92,22 +92,52 @@ export function audioBus() {
   return bus
 }
 
-// A personal scene clip has its own dialogue. Start on the Play gesture
-// and keep that one source through the change from film to live rendering.
+// The accent 3.42 s into the optional second clip meets the turn at 3.95 s.
+// On a slow load the first clip ends in a quiet gap and the second waits
+// until the renderer is ready. On a fast load both clips play back to back.
+const splice = 3.95 - 3.42
 const dialogue = document.getElementById('openingDialogue')!
 let recording: Promise<AudioBuffer | undefined> | undefined
-let scene: { late(): boolean; fade(): void; stop(): void } | undefined
+let music: Promise<AudioBuffer | undefined> | undefined
+let scene: { late(): boolean; time(next: number): number; fade(): void; stop(): void } | undefined
 
 export function startOpeningClip() {
   const url = localMedia('intro')
-  if (!bus || !url || scene) return
+  if (!bus || !url || scene || slider.valueAsNumber === 0) return
   const { context, master, environment } = bus
   const source = context.createBufferSource()
+  const second = localMedia('score')
+  let score = second ? context.createBufferSource() : undefined
   const gain = context.createGain()
   const requested = context.currentTime
+  let started = 0
+  let liveAt: number | undefined
   const run = {
     late() {
       return !source.buffer && context.currentTime - requested > 1.3
+    },
+    time(next: number) {
+      if (!score || context.state !== 'running') return next
+      if (!source.buffer) return 0
+      if (liveAt === undefined) {
+        const cut = started + source.buffer.duration - splice
+        if (!score.buffer) {
+          if (context.currentTime < cut) return 0
+          // A late score must not delay flight or start over gameplay.
+          score = undefined
+          return next
+        }
+        liveAt = Math.max(context.currentTime, cut)
+        const track = score
+        track.connect(gain)
+        track.onended = () => track.disconnect()
+        track.start(liveAt + splice)
+        environment.gain.setTargetAtTime(0.64, liveAt, 0.15)
+        environment.gain.setTargetAtTime(1, liveAt + 8.6, 0.7)
+      }
+      // Sample the same clock as the sound. A dropped render frame must
+      // never push the camera sweep behind the music.
+      return context.currentTime - liveAt
     },
     fade() {
       gain.gain.setTargetAtTime(0, context.currentTime, 0.15)
@@ -120,11 +150,24 @@ export function startOpeningClip() {
       environment.gain.setTargetAtTime(1, now, 0.12)
       gain.gain.setTargetAtTime(0, now, 0.012)
       source.stop(now + 0.08)
+      if (liveAt !== undefined) score?.stop(now + 0.08)
+      window.setTimeout(() => gain.disconnect(), 100)
     },
   }
   scene = run
   pauseSound(false)
   recording ??= decode(context, url)
+  if (second) {
+    music ??= decode(context, second)
+    void music.then((backing) => {
+      if (scene !== run || !score) return
+      if (backing) score.buffer = backing
+      else {
+        score = undefined
+        music = undefined
+      }
+    })
+  }
   void recording.then((audio) => {
     if (scene !== run) return
     if (!audio || run.late()) {
@@ -135,17 +178,21 @@ export function startOpeningClip() {
     source.buffer = audio
     source.connect(gain).connect(master)
     const now = context.currentTime
+    started = now
     environment.gain.setTargetAtTime(0.24, now, 0.06)
     environment.gain.setTargetAtTime(0.64, now + 4.85, 0.5)
     environment.gain.setTargetAtTime(1, now + Math.max(5, audio.duration - 2), 0.7)
     source.onended = () => {
       source.disconnect()
-      gain.disconnect()
       if (scene === run) dialogue.hidden = true
     }
     dialogue.hidden = false
     source.start()
   })
+}
+
+export function openingTime(next: number) {
+  return scene?.time(next) ?? next
 }
 
 // Decide once when the live flight starts. If the file never arrived while

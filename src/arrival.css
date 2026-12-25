@@ -342,11 +342,15 @@ body {
 
 /* The browser decodes an in-game flight while the CPU builds the map. */
 #arrival,
+#bayApproach,
 #openingDialogue {
   --bar: clamp(42px, 6.2vh, 86px);
 }
 #arrival.inbound {
-  background: #02060b;
+  background: transparent;
+  box-shadow:
+    inset 0 var(--bar) #02060b,
+    inset 0 calc(-1 * var(--bar)) #02060b;
   opacity: 1;
   padding: 0;
   transition-duration: 140ms;
@@ -355,15 +359,15 @@ body {
   opacity: 0;
 }
 #bayApproach {
-  position: absolute;
-  inset: var(--bar) 0;
-  height: calc(100% - 2 * var(--bar));
+  position: fixed;
+  pointer-events: none;
+  z-index: 3;
+  inset: 0;
+  box-sizing: border-box;
+  border-block: var(--bar) solid #02060b;
+  height: 100%;
   width: 100%;
   object-fit: cover;
-  visibility: hidden;
-}
-#arrival.inbound #bayApproach {
-  visibility: visible;
 }
 #arrival.inbound #gameTitle,
 #arrival.inbound .mapCredit,

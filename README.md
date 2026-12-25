@@ -23,9 +23,9 @@ npm run dev
 
 Open the URL printed by Vite. Click **Play** or press **Enter**. Seattle starts loading when you launch. Seven steps cover engine startup, graphics, city geometry, street life, textures and the optional pilot, shader compilation and the first frame. If the browser cannot start WebGPU, the game tries WebGL 2.
 
-A flight over Elliott Bay plays while the game builds Seattle. The browser decodes a silent in-game recording alongside the loading steps. As soon as the first frame is ready, the live camera crosses the waterfront toward the Space Needle. With a linked pilot, it circles the suit for a sunset hover and settles into chase view. Without a pilot, it follows the skyline. If video playback is unavailable, the loading screen still shows progress.
+A flight over Elliott Bay plays while the game builds Seattle. The browser decodes a silent in-game recording alongside the loading steps. Once the scene is ready, the live camera crosses the waterfront toward the Space Needle. With a linked pilot, it circles the suit for a sunset hover and settles into chase view. Without a pilot, it follows the skyline. If video playback is unavailable, the loading screen still shows progress.
 
-Press **Esc** to skip the opening at any point. **Space** also skips the live shot. **P → Replay opening flight** repeats the live approach and opening audio, preserving building damage.
+Press **Esc** to skip the opening at any point. **Space** also skips the live shot. **P → Replay opening flight** repeats the approach and opening audio, preserving building damage.
 
 **P → Settings → Sound volume** changes the mix. Set it to zero to mute. The browser remembers the setting. The suit, wind and water respond to flight, and the closest three moving vehicles within 65 m pan past the camera. Pausing the game or hiding the tab silences the mix.
 
@@ -82,7 +82,8 @@ The visible pilot and helmet hands require a private, compatible GLB. On loopbac
 Optional personal media goes in `.tools/local-suits/` beside the pilot. Reload the local Vite page after changing a file. Use `?manual` to test the public experience. The static build uses the bundled skyline film and original greeting.
 
 - `flight.webm` replaces the loading flight. Use a silent VP9 capture and end on a shot that can hold if loading runs long.
-- `intro.mp3` starts on **Play** and carries into the live flight. The current edit runs 13.25 seconds, with dialogue captions at 2.11 and 3.67 seconds. The flight audio rises after the second line.
+- `intro.mp3` starts on **Play**. The current edit runs 6.589 seconds, with dialogue captions at 2.11 and 3.67 seconds. The flight audio rises after the second line.
+- `inbound.mp3` continues the personal recording. Cut at a quiet point 3.42 seconds before the accent you want to hear as the camera sweeps past the Space Needle. The game starts this file 0.53 seconds into live flight and uses the audio clock to time the camera. A fast load keeps the bay shot moving until the cut. A slower load lets the first clip finish and holds the second until the city is ready. Replay uses the same timing.
 - `welcome-home.mp3` provides the short “Welcome home, sir” greeting when the full intro is absent. Keep the line about one second long to match the caption.
 
 In Settings, benchmark each preset on your computer. Ultra adds cloud and water detail plus supersampling. It is an experimental rendering preset. Photorealism remains a goal. The benchmark measures the paused scene, so assess performance during flight and destruction too.

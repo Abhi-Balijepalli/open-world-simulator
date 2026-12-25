@@ -1,19 +1,13 @@
 import { prepare } from './startup'
-import {
-  localMedia,
-  pauseSound,
-  startOpeningClip,
-  stopOpeningClip,
-  unlockSound,
-} from './audioSession'
+import { pauseSound, startOpeningClip, stopOpeningClip, unlockSound } from './audioSession'
 import { shouldOpen } from './openingPolicy'
+import { hideFilm, showFilm } from './approachFilm'
 
 const cover = document.getElementById('arrival')!
 const play = document.querySelector<HTMLButtonElement>('#play')!
 const gpu = document.querySelector<HTMLButtonElement>('#useGPU')!
 const gl = document.querySelector<HTMLButtonElement>('#useGL')!
 const retry = document.querySelector<HTMLAnchorElement>('#retryLaunch')!
-const approach = document.querySelector<HTMLVideoElement>('#bayApproach')!
 const skip = document.querySelector<HTMLButtonElement>('#skipApproach')!
 const url = new URL(location.href)
 const query = url.searchParams
@@ -33,30 +27,13 @@ function showApproach() {
   cover.dataset.opening = 'true'
   startOpeningClip()
   skip.hidden = false
-  // Decode in the browser's media pipeline so the shot keeps moving during
-  // synchronous geometry creation. A slow or unsupported video never gates Play.
-  if (!approach.canPlayType('video/webm; codecs="vp9"')) return
-  approach.src =
-    localMedia('flight') || new URL('../assets/environment/elliott-bay.webm', import.meta.url).href
-  approach.muted = true
-  approach.hidden = false
-  void approach
-    .play()
-    .then(() => {
-      if (!skip.hidden) cover.classList.add('inbound')
-    })
-    .catch(() => {
-      approach.hidden = true
-    })
+  showFilm()
 }
 
 function stopApproach() {
   skip.hidden = true
   cover.classList.remove('inbound')
-  approach.hidden = true
-  approach.pause()
-  approach.removeAttribute('src')
-  approach.load()
+  hideFilm()
 }
 
 skip.onclick = () => {
@@ -135,10 +112,7 @@ async function start() {
     document.getElementById('hud')!.inert = false
     window.removeEventListener('keydown', keys, true)
     cover.classList.add('ready')
-    window.setTimeout(() => {
-      cover.remove()
-      stopApproach()
-    }, 300)
+    window.setTimeout(() => cover.remove(), 300)
   } catch (error) {
     console.error(error)
     failed()

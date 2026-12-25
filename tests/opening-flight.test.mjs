@@ -26,6 +26,20 @@ test('normal Play shows the opening, named starts and comfort mode keep immediat
   assert.equal(start('qa&intro'), true)
 })
 
+test('the opening stays in motion over the bay before the synchronized camera cut', () => {
+  const start = spawn()
+  const earlier = spawn()
+  approach(start, 0)
+  for (const t of [-6.06, -3, -0.01]) {
+    approach(earlier, t)
+    assert.ok(earlier.x < start.x && earlier.y > 45 && !land(earlier.x, earlier.z))
+    for (const key of ['x', 'y', 'z']) {
+      assert.equal(earlier['v' + key], start['v' + key])
+      assert.ok(Math.abs(earlier[key] - start[key] - t * start['v' + key]) < 1e-7)
+    }
+  }
+})
+
 test('powered approach banks in from Elliott Bay with continuous velocity and thrust', () => {
   const p = spawn()
   approach(p, 0)

@@ -2,10 +2,13 @@ import type { PerspectiveCamera } from 'three'
 import {
   fadeOpeningClip,
   localMedia,
+  openingTime,
   playGreeting,
+  startOpeningClip,
   stopOpeningClip,
   useOpeningClip,
 } from './audioSession'
+import { hideFilm, showFilm } from './approachFilm'
 import { approach, duration, openingCamera } from './openingFlight'
 import { spawn, type Player } from './world'
 
@@ -21,7 +24,11 @@ export function cinema(camera: PerspectiveCamera, player: Player) {
   let sceneDialogue = false
   let cancel: undefined | (() => void)
 
-  function begin() {
+  function begin(replay = false) {
+    if (replay) {
+      startOpeningClip()
+      if (localMedia('score') && useOpeningClip()) showFilm()
+    }
     active = true
     elapsed = 0
     cancel = undefined
@@ -36,6 +43,7 @@ export function cinema(camera: PerspectiveCamera, player: Player) {
     if (!active) return
     active = false
     cancel?.()
+    hideFilm()
     stopOpeningClip()
     root.hidden = true
     hud.classList.remove('opening')
@@ -50,11 +58,12 @@ export function cinema(camera: PerspectiveCamera, player: Player) {
       cancel = playGreeting((local) => {
         linked = local
       })
-    // A replay starts directly in the live city, so the backing clip may
-    // outlast this shot. Let the jets take over during the last camera move.
+    const next = openingTime(elapsed + dt)
+    if (elapsed <= 0 && next > 0) hideFilm()
+    // Let the jets take over during the last camera move.
     const fade = duration - 0.75
-    if (elapsed < fade && elapsed + dt >= fade) fadeOpeningClip()
-    elapsed += dt
+    if (elapsed < fade && next >= fade) fadeOpeningClip()
+    elapsed = next
     if (elapsed >= duration) return end()
     approach(player, elapsed)
     const line = linked ? 'Welcome home, sir.' : 'Welcome, sir. Your suit is in good condition.'

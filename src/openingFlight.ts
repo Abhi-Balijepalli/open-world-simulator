@@ -43,6 +43,14 @@ export function approach(p: Player, seconds: number) {
   p.ax = dx * d2t + dt * dt * (2 * quadratic.x + 6 * t * cubic.x)
   p.ay = dy * d2t + dt * dt * (2 * quadratic.y + 6 * t * cubic.y)
   p.az = dz * d2t + dt * dt * (2 * quadratic.z + 6 * t * cubic.z)
+  // Before the cut, follow the incoming tangent over the bay so the pilot
+  // is already in motion even if the browser cannot play the film.
+  if (seconds < 0) {
+    p.x += p.vx * seconds
+    p.y += p.vy * seconds
+    p.z += p.vz * seconds
+    p.ax = p.ay = p.az = 0
+  }
   p.speed = Math.hypot(p.vx, p.vy, p.vz)
   p.yaw = -Math.atan2(dx, dz)
   p.pitch = Math.atan2(dy, Math.hypot(dx, dz))
