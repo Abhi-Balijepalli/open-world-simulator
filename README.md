@@ -1,31 +1,60 @@
 # Emerald City — Seattle Flight Simulator
 
-A single-player browser sandbox about powered flight, a changing Seattle and the people who live there. Fly between Seattle Center, Elliott Bay, Interbay and Ballard, switch between an external camera and a helmet view, and see what happens when a fast-moving suit meets a fragile world.
+**[Play free in your browser](https://emerald-city-flight-a79d46.web.app/)** · **[Watch the trailer (0:27, 1080p)](https://emerald-city-flight-a79d46.web.app/media/682b0806cdf05a63/seattle-flight-ultra.mp4)** · [Controls](#controls) · [Run locally](#run-locally) · [License](#license)
 
-Start with the [Seattle Center vertical slice](docs/vertical-slice.md) for the playable route, [matching screenshots and measurements](docs/performance/README.md) for visual comparisons, and the [phased plan](docs/PLAN.md) for longer-term goals.
+**41,272 buildings. 6,298 street segments. One Iron Man–inspired suit.** Skim Elliott Bay, climb past the Space Needle at sunset, then land on a rooftop in Ballard.
 
-[Play the Firebase edition](https://emerald-city-flight-a79d46.web.app/) with DeltaPilot, or choose **Watch trailer** on the title screen. The [hosting guide](docs/firebase-hosting.md) covers the separate release pack, verification and bandwidth.
+<a href="https://emerald-city-flight-a79d46.web.app/media/682b0806cdf05a63/seattle-flight-ultra.mp4">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="public/emerald-city-seattle.jpg">
+    <img src="docs/asset-library/seattle-flight.webp" width="100%" alt="Watch the gameplay trailer. DeltaPilot flies over Elliott Bay and hovers beside the Space Needle at sunset.">
+  </picture>
+</a>
 
-## Contributing
+Emerald City is an open-source, single-player flight simulator built with TypeScript, Three.js and Vite. The [hosted game](https://emerald-city-flight-a79d46.web.app/) includes DeltaPilot and the cinematic opening. Use a desktop browser with hardware acceleration, a keyboard and a mouse. No install or account required.
 
-Use small commits with a reproducible test or flight path. Include the browser, GPU, resolution and frame timings with graphics reports. For location corrections include coordinates, date, source and redistribution terms. Keep generated caches, secrets and third-party character packs out of Git.
+## First flight
 
-Original code and procedural assets are licensed under Apache-2.0. Dependencies retain their own licenses. Record provenance, attribution and redistribution terms before adding any external assets or geographic data. Keep separately licensed datasets distinct from the engine.
+Press **Play** and wait for the city and shaders to load. **Esc** skips the opening. Click the landscape to aim with the mouse. Hold **Shift + W** to boost and **B** to brake. Tap **V** to switch between chase and helmet views.
+
+Pick a starting point below or use **M → Start from** in the game.
+
+| Start here | Try this |
+| --- | --- |
+| [Needle flyby](https://emerald-city-flight-a79d46.web.app/?start=needle-flyby) | Boost straight ahead. Brake as the Space Needle passes on your left and watch the palm jets flare. |
+| [Tower approach](https://emerald-city-flight-a79d46.web.app/?start=tower-approach) | Hold **X** to charge the chest beam. Release early to cut a recess in the wall, or fully charge it to bring down the tower. |
+| [Elliott Bay dive](https://emerald-city-flight-a79d46.web.app/?start=elliott-bay-dive) | Start seven meters underwater. Swim through the herring, then hold **Space** to surface. |
+| [Interbay to Ballard](https://emerald-city-flight-a79d46.web.app/?start=interbay-to-ballard) | Follow the bridge across Salmon Bay. Drop to street level for storefronts, moving traffic and pedestrians. |
+
+## How we built Seattle
+
+The [playable area](docs/north-geography.md) stretches from the stadiums through downtown and Queen Anne to Ballard. Seattle street centerlines, OpenStreetMap footprints and USGS elevation data shape the city. LiDAR and aerial imagery inform roof heights and colors. Many façades and some heights are estimates. See the [map checks](docs/geographic-controls.md) and [street-level screenshots](docs/realism.md).
+
+Over roughly **24 hours**, **33 AI agents** worked alongside the lead on rendering, geography, physics, flight and testing. Together they used **1.49 billion GPT-6.3 Astra tokens**. With 98.7% of input tokens cached, the estimated cost at standard API rates was **$881**. The [build log and cost breakdown](docs/agent-coordination/README.md#token-usage-and-api-cost) explain the estimate and why the trailer lists a different agent count.
 
 ## Run locally
 
-Use Node.js 24, npm and a hardware-accelerated desktop browser. WebGL 2 is the default. Select **WebGPU** on the title screen or add `?renderer=webgpu` to the URL. You can also switch from **P → Settings → Graphics tools** during play.
+Use Node.js 24 and npm. The playable build is on the `feat/photorealistic-seattle-center` branch.
 
 ```sh
-git clone https://github.com/Abhi-Balijepalli/open-world.git
+git clone --branch feat/photorealistic-seattle-center https://github.com/Abhi-Balijepalli/open-world.git
 cd open-world
 npm ci
 npm run dev
 ```
 
-Open the URL printed by Vite. Click **Play** or press **Enter**. Seattle starts loading when you launch. Seven steps cover engine startup, graphics, city geometry, street life, textures and the optional pilot, shader compilation and the first frame. If the browser cannot start WebGPU, the game tries WebGL 2.
+Open the URL printed by Vite. Click **Play** or press **Enter**. The local build is playable without a character file. For a visible pilot and helmet hands, [load a compatible GLB](#local-pilot-and-opening-media). The hosted edition uses a [separate media pack](docs/firebase-hosting.md#hosted-pack).
+
+WebGL 2 is the default. Select **WebGPU** on the title screen, add `?renderer=webgpu` to the URL or switch in **P → Settings → Graphics tools**. If WebGPU cannot start, the game tries WebGL 2.
 
 Each launch starts in **Ultra · Photorealistic**. Use **P → Settings → Graphics this session** to change the preset until the next page load. Sound, camera motion and other preferences persist.
+
+For a static browser build, run `npm run build` followed by `npm run preview`. Serve the contents of `dist/` at the web root over HTTPS or a loopback address. The static build keeps the pilot file local.
+
+## Flight guide
+
+<details>
+<summary>Opening sequence, sound and launch options</summary>
 
 Play preloads the Elliott Bay film and audio silently. The game compiles the scene and postprocessing shaders, draws the first frame and waits for the GPU to finish. Then the opening plays. The bay shot lasts about six seconds and leads into a 10.8-second live flight toward the Space Needle. With a linked pilot the camera circles the suit at sunset and settles into chase view. Without a pilot it follows the skyline. If the film is unavailable the live camera covers the bay crossing. Flight controls and instruments appear when the sequence ends.
 
@@ -33,9 +62,12 @@ Press **Esc** to skip the opening at any point. **Space** also skips the live sh
 
 **P → Settings → Sound volume** changes the mix. Set it to zero to mute. The browser remembers the setting. The suit, wind and water respond to flight, and the closest three moving vehicles within 65 m pan past the camera. Pausing the game or hiding the tab silences the mix.
 
-Try **Tower approach** in the map menu. Press **1** or **2** and then **Enter** to compare the pulse cannon with the heavier impact wave. Listen for the delay between firing and the sound returning from the wall. Hold **X** to hear the charge build, then release to fire. With a compatible pilot, **J** fires each shoulder launcher in turn. Boost past the Space Needle with **Shift + W** and brake with **B** to see the jets flare as thrust shifts to the palms.
-
 Add `?intro=0` to go straight from Play to flight, or `?autoplay` to skip the title too. Autoplay can require a keypress or click to start audio. A `?start=…` link preserves your destination through Play. Street inspections and section links launch directly. Automatic openings respect reduced motion and the in-game Camera motion preference.
+
+</details>
+
+<details>
+<summary>Flight, underwater controls and building damage</summary>
 
 The default flight starts in a hover at Seattle Center. Click the landscape to lock the pointer. Aim with the mouse or arrow keys and press Escape to release the pointer. With the pointer free, drag the landscape to aim and press Enter to fire.
 
@@ -44,6 +76,13 @@ Try **M → Start from → Needle flyby → Go there** or add `?renderer=webgpu&
 To explore underwater, choose **M → Start from → Elliott Bay dive → Go there** or open `?renderer=webgpu&start=elliott-bay-dive`. Hold **Q** to descend and **Space** to surface. Release the controls below 1.6 m to hold depth. The [dive guide](docs/vertical-slice.md#elliott-bay-dive) covers the seabed, lighting and browser test.
 
 To try the chest beam, open **M → Start from → Tower approach → Go there** or add `?renderer=webgpu&start=tower-approach`. The bundled map starts you facing the middle floors of an office tower. With at least 55% energy, hold **X** until the ring fills and release. A short burst cuts a local recess. A full shot can bring down the tower. **P → Restore buildings & restart** clears saved damage across the map.
+
+Press **1** or **2** and then **Enter** to compare the pulse cannon with the heavier impact wave. Listen for the delay between firing and the sound returning from the wall. With a compatible pilot, **J** fires each shoulder launcher in turn.
+
+</details>
+
+<details>
+<summary>Street signs, walking, neighborhood routes and map tools</summary>
 
 Choose **M → Start from → Fifth and Union** or **Ballard and 22nd** for a sidewalk view of the street signs. Press **V** for the helmet view. At low speed near the ground the radar zooms in. Under the street name, **+** marks the closest cross street and the distance to its intersection.
 
@@ -63,7 +102,9 @@ Use **M → Street name → Fly here** to arrive above the nearest open section 
 
 Press **K** for live frame times, ground clearance, shoe and wheel contact, particle rebounds and nearby street activity. Add `?renderer=webgpu&inspect` to start the [street inspection](docs/realism.md) on Broad Street. Press **Y** to return to the cockpit or chase camera.
 
-For a static browser build, run `npm run build` followed by `npm run preview`. Serve the contents of `dist/` at the web root over HTTPS or a loopback address. The static build keeps the pilot file local.
+</details>
+
+## Controls
 
 | Control | Action |
 | --- | --- |
@@ -85,7 +126,12 @@ For a static browser build, run `npm run build` followed by `npm run preview`. S
 | H / P | Controls / pause menu |
 | R | Return to Seattle Center without repairing buildings |
 
+## Local pilot and opening media
+
 In a local checkout, the visible pilot and helmet hands require a compatible GLB. On loopback Vite, a link at `.tools/local-suits/DeltaPilot.glb` loads automatically. [Setup and re-export instructions](docs/vertical-slice.md#use-the-latest-artist-export) cover file selection, reload and animation previews. Without a linked file use **P → Settings → Local character file** to select one. The model stays local.
+
+<details>
+<summary>Optional opening film and audio files</summary>
 
 Optional personal media goes in `.tools/local-suits/` beside the pilot. Reload the local Vite page after changing a file. Use `?manual` to test without the linked media. The standard static build uses the bundled skyline film and original greeting.
 
@@ -94,11 +140,11 @@ Optional personal media goes in `.tools/local-suits/` beside the pilot. Reload t
 - `inbound.mp3` continues the recording. Cut at a quiet point 3.42 seconds before the accent you want as the camera sweeps past the Space Needle. The game starts this file 0.53 seconds into live flight and uses the audio clock to time the camera. Replay uses the same timing. If the score is late, the flight continues without it.
 - `welcome-home.mp3` provides the short “Welcome home, sir” greeting when the full intro is absent. Keep the line about one second long to match the caption.
 
-In Settings, benchmark each preset on your computer. Ultra adds cloud and water detail plus supersampling. It is an experimental rendering preset. Photorealism remains a goal. The benchmark measures the paused scene, so assess performance during flight and destruction too.
+</details>
 
 ## Map files
 
-See [map sources and licenses](data/SOURCES.md). The combined map contains 6,298 street segments, 41,358 building outlines and a continuous coastline through Salmon Bay to Lake Union. Walkable path data is concentrated downtown. The terrain uses nested USGS 3DEP elevations. LiDAR supplies many roof estimates. Landmarks and other buildings still include inferred dimensions. See [control observations](docs/geographic-controls.md). The source databases have separate terms from the code. Confirm municipal redistribution terms before a public packaged release.
+The bundled map contains 41,358 source outlines. After filtering, the game creates [41,272 buildings](docs/asset-library/architecture.md#building-finishes). The street index spans 757 distinct names. Walkable path data is concentrated downtown. The coastline continues through Salmon Bay to Lake Union. See [map sources and licenses](data/SOURCES.md) before redistributing map data.
 
 Press **P → Local map files**. To try another building layer, choose a ZIP containing a matching SHP, DBF and PRJ or a single polygon GeoJSON. Apply to restart with the local central outlines. The northern extension stays active. The replacement persists in IndexedDB for that browser origin. Use the same panel to restore the bundled layer. An archive with an unsupported projection, format or size may require preprocessing. Keep raw datasets outside the repository.
 
@@ -110,6 +156,11 @@ The MBTiles selector compares historical vector street names with the 287 curren
 npm test
 npm run build
 ```
+
+In Settings, benchmark each preset on your computer. Ultra adds cloud and water detail plus supersampling. The benchmark measures the paused scene, so assess performance during flight and destruction too. See [screenshots and measured frame times](docs/performance/README.md).
+
+<details>
+<summary>Browser tests for startup, flight, weapons and street life</summary>
 
 Optional end-to-end checks use Python Playwright and installed Chromium. In a second terminal, with Vite running, run `python tests/browser.py` and pass the Vite URL as an argument if the port differs from 5173. Set `CHROMIUM_PATH` if Chromium is outside PATH. See the MBTiles guide for Python test dependencies.
 
@@ -125,4 +176,20 @@ Run `python3 tests/melee.py http://127.0.0.1:5173/ --webgpu` to walk up Broad St
 
 Run `python3 tests/street_clutter.py --renderer webgpu` or `python3 tests/street_clutter.py --renderer webgl` to check ordinary play, clearance around dumpsters, impact physics and street details along three sidewalks. Use `--pilot` to test a linked pilot.
 
-For the next development session, use [the local handoff prompt](docs/HANDOFF.md).
+</details>
+
+## Contributing
+
+Start with the [playable route](docs/vertical-slice.md), [development plan](docs/PLAN.md) and [local handoff](docs/HANDOFF.md). The [hosting guide](docs/firebase-hosting.md) covers the release pack, verification and bandwidth.
+
+Use small commits with a reproducible test or flight path. Include the browser, GPU, resolution and frame timings with graphics reports. For location corrections include coordinates, date, source and redistribution terms. Keep generated caches, secrets and third-party character packs out of Git.
+
+## License
+
+The original game code and procedural assets are licensed under the [Apache License 2.0](LICENSE).
+
+- **Map data** includes City of Seattle, USGS and USDA sources. The OpenStreetMap-derived databases credit © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) and © [OpenMapTiles](https://www.openmaptiles.org/) under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). See [data sources and terms](data/SOURCES.md) for each layer.
+- **DeltaPilot and video** feature an adaptation of [Grant Riley’s armor](https://sketchfab.com/3d-models/69dde1ad49e94852984e3d83928efd65) under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). The README preview is a silent excerpt of the gameplay trailer. The recordings have separate rights. See the [model and recording credits](tools/hosting/NOTICE.txt).
+- **Libraries, fonts, textures and other assets** retain their respective licenses. See the [runtime notices](public/licensing/notices.txt) and [asset inventory](docs/asset-library/README.md).
+
+Emerald City is an independent fan project with no official affiliation or endorsement.

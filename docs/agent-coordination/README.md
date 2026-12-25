@@ -4,6 +4,21 @@
 
 Use the [vertical slice guide](../vertical-slice.md) for play and the [performance report](../performance/README.md) for device, browser and capture results. This log records ownership and remaining integration checks since baseline `d8afd1f`. Keep the branch local until the owner requests a push.
 
+## Token usage and API cost
+
+The December 24–25, 2026 build used GPT-6.3 Astra. The local project logs span about 23 hours and 25 minutes, from 22:13 to 21:38 UTC the following day. They identify 33 distinct worker sessions and five lead sessions, including continuations. The [trailer](../firebase-hosting.md#hosted-pack) uses the project owner's credit of 65 agents. The README counts only the 33 workers identifiable in those logs, counting each worker once across follow-up tasks.
+
+The estimate uses [OpenAI’s standard API prices](https://developers.openai.com/api/docs/pricing/) for requests with up to 272,000 input tokens. All 10,637 recorded usage increments fell within that tier.
+
+| Token category | Tokens | USD per million | Estimated USD |
+| --- | ---: | ---: | ---: |
+| Uncached input | 19,985,011 | $8.00 | $159.88 |
+| Cached input | 1,464,849,351 | $0.40 | $585.94 |
+| Output including reasoning | 3,388,086 | $40.00 | $135.52 |
+| **Total** | **1,488,222,448** | | **$881.34** |
+
+The calculation sums new usage across the lead and worker sessions, excluding duplicate updates and inherited totals from earlier sessions. Cached input accounts for 98.65% of all input tokens. Actual charges depend on the account plan. The estimate covers model tokens only and excludes tools, hosting and other services.
+
 ## Direction and shared contracts
 
 The benchmark route runs from Seattle Center down Broad Street to Elliott Bay. Match the reference photographs with a dry amber sunset, warm cloud edges, cooler shadows and optional marine mist. Compare the Needle and downtown silhouettes, canopy, window lighting and street life from the same camera positions.

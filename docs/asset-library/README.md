@@ -20,6 +20,12 @@ The optional personal flight, intro audio, synchronized second clip and greeting
 
 [Weapon audio](../../src/weaponAudio.ts) plays six cuts from one mono file. The game decodes it once when sound starts. A short synthesized transient keeps the first shot audible during decoding. Left and right emitters pan separately. Contact sounds travel back from the hit point and lose high frequencies with distance. A collapse starts only when the structure fails.
 
+## README trailer preview
+
+The [silent preview](seattle-flight.webp) shows two excerpts from the [published Ultra trailer](../firebase-hosting.md#hosted-pack). It plays once, then holds on the title. Readers who prefer reduced motion see the [static Seattle cover](../../public/emerald-city-seattle.jpg). Neither the animation nor the trailer is part of the local game build.
+
+The footage depicts DeltaPilot, an adaptation of Grant Riley’s armor under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). See the [original model, adaptation and recording credits](../../tools/hosting/NOTICE.txt). The preview removes the audio, trims the video to frames 105–150 and 660–752, and scales the result to 800 × 450 at 15 frames per second.
+
 ## DeltaPilot character
 
 The project ships the loader and controls. The owner supplies the character separately. Link the artist's export at `.tools/local-suits/DeltaPilot.glb` for automatic loading on a loopback Vite server. The [development route](../../vite.config.mjs) checks the loopback address and same-origin fetch metadata. The [loader](../../src/localSuit.ts) also accepts a self-contained GLB from Settings for the current page session. A default Vite build starts without an avatar. The map and flight controls still work.
