@@ -1,75 +1,25 @@
+import { plumes } from './plumes'
+import { debris } from './debris'
 import * as T from 'three'
 import { emitter, integrate, type SecondaryContact } from './particles'
-import { clamp, land, random, terrainHeight, type Player } from './world'
-
-// Low frequency turbulence and fine soot share a single mipmapped sprite.
-// Generate it once, then rotate and fade each cloud on the GPU.
-function smokeMask() {
-  const rand = random(942)
-  const n = 128
-  const field = new Float32Array(n * n)
-  for (let scale = 32; scale >= 1; scale /= 2) {
-    const row = n / scale + 1
-    const noise = Float32Array.from({ length: row * row }, () => rand() - 0.5)
-    const mix = T.MathUtils.lerp
-    for (let y = 0; y < n; y++)
-      for (let x = 0; x < n; x++) {
-        const i = Math.floor(y / scale) * row + Math.floor(x / scale)
-        const a = (x % scale) / scale,
-          b = (y % scale) / scale
-        field[y * n + x] +=
-          mix(mix(noise[i], noise[i + 1], a), mix(noise[i + row], noise[i + row + 1], a), b) *
-          Math.pow(scale / 32, 0.47)
-      }
-  }
-  const data = Uint8Array.from(field, (value, i) => {
-    const r = Math.hypot((i % n) - n / 2, Math.floor(i / n) - n / 2) / (n / 2)
-    return r >= 1 ? 0 : clamp((0.95 - r + 0.42 * value) * (1 - r) * 276, 0, 255)
-  })
-  const map = new T.DataTexture(data, n, n, T.RedFormat)
-  map.magFilter = T.LinearFilter
-  map.minFilter = T.LinearMipMapLinearFilter
-  map.generateMipmaps = map.needsUpdate = true
-  return map
-}
-
-function billboards(capacity: number) {
-  const geo = new T.PlaneGeometry()
-  const fade = new T.InstancedBufferAttribute(new Float32Array(capacity), 1)
-  geo.setAttribute('fade', fade)
-  const material = new T.ShaderMaterial({
-    depthWrite: false,
-    transparent: true,
-    uniforms: { mask: { value: smokeMask() } },
-    vertexShader: `attribute float fade;
-      varying vec4 tint;
-      varying vec2 st;
-      void main(){
-        st=uv;
-        tint=vec4(instanceColor,fade);
-        gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);
-      }`,
-    fragmentShader: `uniform sampler2D mask;
-      varying vec4 tint;
-      varying vec2 st;
-      void main(){
-        gl_FragColor=vec4(tint.rgb*(.75+.4*st.y),texture2D(mask,st).r*tint.a);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-      }`,
-  })
-  return { mist: new T.InstancedMesh(geo, material, capacity), fade }
-}
+import { clamp, land, terrainHeight, type Player } from './world'
 
 export function particles(scene: T.Scene) {
   const capacity = 1800
   const { emit, pool } = emitter(capacity)
   const data = new T.Object3D()
-  const solid = new T.InstancedMesh(
-    new T.DodecahedronGeometry(0.59),
-    new T.MeshLambertMaterial(),
-    capacity,
-  )
+  // Perturb shared corners identically to keep the broken faces watertight.
+  const rock = new T.IcosahedronGeometry(0.6)
+  const corners = rock.getAttribute('position')
+  for (let i = 0; i < corners.count; i++) {
+    const x = corners.getX(i),
+      y = corners.getY(i),
+      z = corners.getZ(i)
+    const k = 0.97 + 0.33 * Math.sin(45 * x + 23 * y - 6 * z + 1.1)
+    corners.setXYZ(i, x * k + 0.19 * y, y * k, z * k)
+  }
+  rock.computeVertexNormals()
+  const solid = new T.InstancedMesh(rock, new T.MeshLambertMaterial(), capacity)
   const panes = new T.InstancedMesh(
     new T.TetrahedronGeometry(0.72),
     new T.MeshStandardMaterial({
@@ -91,21 +41,27 @@ export function particles(scene: T.Scene) {
     }),
     capacity,
   )
-  const { mist, fade } = billboards(capacity)
+  const slabs = new T.InstancedMesh(
+    new T.BoxGeometry(1.13, 0.18, 0.72),
+    new T.MeshLambertMaterial(),
+    capacity,
+  )
+  const mist = plumes(scene, capacity)
   const colors = {
+    panel: 0xaba49c,
     steel: 0x686969,
-    smoke: 0x625953,
     glass: 0xcde4f1,
-    concrete: 0x978677,
-    dust: 0xb6a798,
-    spray: 0xcfffff,
+    concrete: 0x998e83,
     spark: 0xffab58,
-    bubble: 0xb3ffff,
   }
   const color = new T.Color(),
     up = new T.Vector3(0, 1, 0),
     velocity = new T.Vector3()
-  const meshes = [solid, mist, panes, sparks]
+  solid.name = 'Fractured concrete'
+  panes.name = 'Glass shards'
+  slabs.name = 'Broken floor panels'
+  sparks.name = 'Incandescent chips'
+  const meshes = [solid, slabs, panes, sparks]
   for (const m of meshes) {
     m.frustumCulled = false
     m.count = 0
@@ -180,29 +136,35 @@ export function particles(scene: T.Scene) {
     for (const m of meshes) m.count = 0
     for (const q of pool) {
       if (q.age >= q.life) continue
-      const dust = q.kind === 'dust' || q.kind === 'smoke'
-      const fog = dust || q.kind === 'spray' || q.kind === 'bubble'
-      const mesh = fog ? mist : q.kind === 'spark' ? sparks : q.kind === 'glass' ? panes : solid
+      if (q.kind === 'dust' || q.kind === 'smoke' || q.kind === 'spray' || q.kind === 'bubble') {
+        mist.order.push(q)
+        continue
+      }
+      const mesh =
+        q.kind === 'spark'
+          ? sparks
+          : q.kind === 'glass'
+            ? panes
+            : q.kind === 'panel'
+              ? slabs
+              : solid
       const life = 1 - q.age / q.life
       const s = q.size * clamp((q.life - q.age) * 2, 0, 1)
       data.position.set(q.x, q.y, q.z)
       color.set(colors[q.kind]).multiplyScalar(0.86 + q.spin * 0.065)
-      if (fog) {
-        data.quaternion.copy(camera.quaternion)
-        data.rotateZ(q.spin * (1 + 0.19 * q.age))
-        data.scale.setScalar(dust ? q.size * (1.3 + 1.15 * q.age) : s * 2.4)
-        fade.setX(mesh.count, dust ? life ** 2 * 0.35 : life * 0.83)
-      } else if (mesh === sparks) {
+      if (mesh === sparks) {
         velocity.set(q.vx, q.vy, q.vz)
         data.scale.set(s, s + 0.025 * velocity.length(), s)
         data.quaternion.setFromUnitVectors(up, velocity.normalize())
         color.multiplyScalar(0.9 + 2.8 * life)
       } else {
-        const t = q.sleep ? 1 : q.age
-        data.rotation.set(t * q.spin, t * 0.63 * q.spin, q.spin)
-        if (q.kind === 'steel') data.scale.set(s * 0.21, s * 0.18, s * 1.35)
+        const t = q.age
+        if (q.sleep) data.rotation.set(0, q.spin * 8, 0)
+        else data.rotation.set(t * q.spin, t * 0.63 * q.spin, q.spin)
+        if (q.kind === 'panel') data.scale.set(s, s, s * (0.9 + 0.16 * q.spin))
+        else if (q.kind === 'steel') data.scale.set(s * 0.21, s * 0.18, s * 1.35)
         else if (q.kind === 'glass') data.scale.set(s * 0.66, s * 0.06, s * 1.6)
-        else data.scale.set(s * 0.79, s * 0.64, s)
+        else data.scale.set(s * (0.63 + 0.14 * q.spin), s * 0.77, s * (0.82 - 0.11 * q.spin))
       }
       data.updateMatrix()
       mesh.setMatrixAt(mesh.count, data.matrix)
@@ -214,7 +176,7 @@ export function particles(scene: T.Scene) {
       m.instanceMatrix.needsUpdate = true
       m.instanceColor!.needsUpdate = true
     }
-    if (mist.count) fade.needsUpdate = true
+    mist.draw(camera)
   }
   function splash(p: Player, speed = p.speed) {
     const force = clamp(Math.abs(speed) * 0.22, 5, 44)
@@ -223,12 +185,14 @@ export function particles(scene: T.Scene) {
     pressure(p.x, 0.08, p.z, force * 0.66, 1.45, up)
   }
   return {
+    ...debris(emit),
     emit,
     tick,
     splash,
     clear() {
       for (const q of pool) q.age = q.life
-      ring.visible = supersonic = false
+      for (const m of meshes) m.visible = false
+      mist.mesh.visible = ring.visible = supersonic = false
       remainder = wake = 0
     },
   }

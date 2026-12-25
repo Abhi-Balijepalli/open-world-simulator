@@ -1,6 +1,6 @@
 import { terrainHeight, land, random } from './world.ts'
 export type Material =
-  'concrete' | 'glass' | 'steel' | 'dust' | 'smoke' | 'spray' | 'spark' | 'bubble'
+  'panel' | 'concrete' | 'glass' | 'steel' | 'dust' | 'smoke' | 'spray' | 'spark' | 'bubble'
 export type Particle = {
   x: number
   y: number
@@ -20,11 +20,12 @@ export type Particle = {
 // Representative fragments. Mass (kg), quadratic drag coefficient in air,
 // restitution, fraction of tangential speed retained, extent (m), lifetime (s).
 const properties: Record<Material, [number, number, number, number, number, number]> = {
-  concrete: [95, 0.14, 0.23, 0.51, 1.2, 24],
+  panel: [215, 0.31, 0.16, 0.44, 2.35, 19],
+  concrete: [95, 0.14, 0.23, 0.51, 0.91, 24],
   steel: [160, 0.09, 0.32, 0.69, 1.5, 20],
   glass: [1.2, 0.032, 0.36, 0.71, 0.42, 3],
-  dust: [0.001, 0.00055, 0, 0, 3.8, 4.5],
-  smoke: [0.0005, 0.0002, 0, 0, 5.2, 6],
+  dust: [0.001, 0.000089, 0, 0, 4.8, 6.6],
+  smoke: [0.0005, 0.000092, 0, 0, 5.8, 8.8],
   spray: [0.005, 0.00012, 0, 0, 0.31, 3],
   spark: [0.003, 0.00005, 0.44, 0.82, 0.075, 0.86],
   bubble: [0.001, 0.00005, 0, 0, 0.12, 4.5],
@@ -56,8 +57,23 @@ export function integrate(q: Particle, dt: number, contact?: SecondaryContact) {
   q.z += q.vz * dt
   q.y += q.vy * dt
   if (from) contact!(q, from)
+  if (q.kind === 'dust' || q.kind === 'smoke') {
+    // Advect the trailing dust with a light crosswind. Smoke separates
+    // upward while the heavy front rolls out across the pavement.
+    const blend = dt * (q.kind === 'dust' ? 0.42 : 0.76)
+    q.vx += (1.45 + Math.sin(q.spin + q.age * 1.7) - q.vx) * blend
+    q.vz += (0.43 + Math.cos(q.spin - q.age) - q.vz) * blend
+    if (q.kind === 'dust') q.vy -= q.vy * dt * 0.68
+    const floor = terrainHeight(q.x, q.z) + 0.35
+    if (q.y < floor && land(q.x, q.z)) {
+      q.y = floor
+      q.vy = Math.max(0, -q.vy * 0.32)
+    }
+    return
+  }
   if ((q.kind === 'bubble' && q.y >= 0) || (q.kind === 'spray' && q.y <= 0)) q.age = q.life
-  const floor = (land(q.x, q.z) ? terrainHeight(q.x, q.z) : -100) + q.size * 0.5
+  const half = q.kind === 'glass' ? 0.04 : q.kind === 'panel' || q.kind === 'steel' ? 0.095 : 0.5
+  const floor = (land(q.x, q.z) ? terrainHeight(q.x, q.z) : -100) + q.size * half
   if (q.y <= floor && q.vy < 0) {
     q.y = floor
     q.vy *= -bounce
@@ -81,6 +97,7 @@ export function emitter(capacity = 1800) {
     power: number,
     budget = Infinity,
     source = -1,
+    shape?: (q: Particle) => void,
   ) {
     const [mass, , , , diameter, lifetime] = properties[kind]
     const start = cursor
@@ -105,6 +122,7 @@ export function emitter(capacity = 1800) {
       q.spin = rand() * 6 - 3
       q.sleep = false
       q.source = source
+      shape?.(q)
       kinetic += 0.5 * q.mass * (q.vx * q.vx + q.vy * q.vy + q.vz * q.vz)
       cursor = (cursor + 1) % capacity
     }
