@@ -209,7 +209,7 @@ export const viewpoints = [
     terrainHeight(-24.107, -1068.071) + 2.85,
     -1068.071,
     -2.572,
-    0.14,
+    0.195, // Clear the 18.6% grade under forward thrust with no lift input.
   ),
   pose('Kerry Park', -209.61, terrainHeight(-209.61, -1267.1) + 2.45, -1267.1, -0.105, 0.016),
 ]

@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import { queenAnne, withinTowerBase } from '../src/queenAnne.ts'
 import { footprints } from '../src/footprints.ts'
-import { grid, terrainHeight, inside } from '../src/world.ts'
+import { grid, terrainHeight, inside, move, sole } from '../src/world.ts'
+import { startingView, viewpoints } from '../src/viewpoints.ts'
 import { landmarkCollision } from '../src/landmarkCollision.ts'
 
 const sites = [
@@ -87,4 +88,20 @@ test('Queen Anne crest, Kerry Park and the Counterbalance match the 2021 lidar',
   // The steep 40 m stretch just north of Prospect has a fitted 18.2% grade.
   const rise = sample(47.6291331, -122.3566536) - sample(47.6287734, -122.3566781)
   assert.ok(Math.abs(rise / 40 - 0.182) < 0.01)
+})
+
+test('forward thrust from Prospect clears the Counterbalance and the broadcast towers', () => {
+  const scene = new T.Scene()
+  queenAnne(scene)
+  const { sweep } = landmarkCollision(scene)
+  for (const boost of [false, true]) {
+    const p = { ...viewpoints[startingView('queen-anne-climb')].player }
+    for (let i = 0; i < 120 * 10 && p.z > -1520; i++) {
+      const from = { ...p }
+      move(p, 1, 0, 0, boost, 1 / 120)
+      assert.ok(!p.grounded && p.y - sole - terrainHeight(p.x, p.z) > 1.5)
+      assert.equal(sweep(from, p).name, '')
+    }
+    assert.ok(p.z <= -1520)
+  }
 })
