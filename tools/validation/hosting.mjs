@@ -6,6 +6,12 @@ import { credits, meta, pack, sha256 } from '../hosting/pack.mjs'
 
 export const project = 'emerald-city-flight-a79d46'
 const root = fileURLToPath(new URL('../../', import.meta.url))
+export const branding = [
+  'favicon.ico',
+  'favicon.svg',
+  'apple-touch-icon.png',
+  'emerald-city-seattle.jpg',
+]
 
 // Production has no SPA rewrites. A missing recording, asset or private route
 // must be a 404 rather than a 200 response containing the game's HTML.
@@ -23,6 +29,7 @@ export function checkRelease(dir, files = pack) {
     'NOTICE.txt',
     'licensing/notices.txt',
     'licensing/mgrs.txt',
+    ...branding,
     ...files.map((f) => f.path),
   ])
   const dirs = new Set([
@@ -59,6 +66,11 @@ export function checkRelease(dir, files = pack) {
   assert(html.includes(meta) && html.includes(credits), 'Missing release media or attribution')
   assert.equal(html.match(/name="release-/g)?.length, pack.length)
   assert(!/\/__local\/|name="local-|\/Users\/|file:\/\//i.test(html), 'Private URL in index')
+  // These public files are outside Vite's hashed assets directory.
+  for (const file of branding) {
+    const original = readFileSync(join(root, 'public', file))
+    assert(original.equals(readFileSync(join(dir, file))), 'Review ' + file)
+  }
   assert.equal(
     readFileSync(join(dir, 'NOTICE.txt'), 'utf8'),
     readFileSync(join(root, 'tools/hosting/NOTICE.txt'), 'utf8'),

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <title>Emerald City</title>
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#103341"/>
+      <stop offset="1" stop-color="#03121d"/>
+    </linearGradient>
+    <linearGradient id="wing" x2=".3" y2="1">
+      <stop stop-color="#defff7"/>
+      <stop offset=".55" stop-color="#7dffdf"/>
+      <stop offset="1" stop-color="#29ddbe"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="url(#sky)"/>
+  <path fill="url(#wing)" d="M32 6 53 50 32 39 11 50Z"/>
+  <path fill="#10c9b0" d="M32 6v33l21 11Z"/>
+  <path fill="#062331" d="M32 22 41 40 32 35 23 40Z"/>
+  <path fill="#a5ffeb" d="m32 45 14 8-14-3-14 3Z"/>
+</svg>

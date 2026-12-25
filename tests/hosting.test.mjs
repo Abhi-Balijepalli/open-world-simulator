@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { copyFileSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { checkDestination, checkRelease, project } from '../tools/validation/hosting.mjs'
+import { branding, checkDestination, checkRelease, project } from '../tools/validation/hosting.mjs'
 import { credits, meta, pack, sha256 } from '../tools/hosting/pack.mjs'
 
 test('Firebase deployment stays scoped to the dedicated project and dist', () => {
@@ -24,6 +24,7 @@ test('release checks reject misplaced files, wrong bytes, local URLs and symlink
   write('licensing/notices.txt', 'test')
   copyFileSync('tools/hosting/NOTICE.txt', join(base, 'NOTICE.txt'))
   copyFileSync('node_modules/mgrs/mgrs.js', join(base, 'licensing/mgrs.txt'))
+  for (const file of branding) copyFileSync(join('public', file), join(base, file))
   write('index.html', meta + credits)
   // Do not require the deployment operator's media to run CI.
   const fixture = pack.map(({ key, path }) => {
@@ -32,7 +33,10 @@ test('release checks reject misplaced files, wrong bytes, local URLs and symlink
     return { path, hash: sha256(key) }
   })
   const verify = () => checkRelease(base, fixture)
-  assert.equal(verify().count, 4 + pack.length)
+  assert.equal(verify().count, 4 + branding.length + pack.length)
+  write('emerald-city-seattle.jpg', 'stale card')
+  assert.throws(verify, /Review emerald-city-seattle.jpg/)
+  copyFileSync('public/emerald-city-seattle.jpg', join(base, 'emerald-city-seattle.jpg'))
   for (const path of ['.env', 'source.zip', 'assets/index-12345678.js.map', 'media/original.mp3']) {
     write(path, 'unexpected')
     assert.throws(verify, /Unexpected output/)

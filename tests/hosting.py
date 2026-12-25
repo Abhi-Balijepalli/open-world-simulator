@@ -5,10 +5,53 @@ Run python3 tests/hosting.py [http://127.0.0.1:5055/] [--output path]
 
 import argparse
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import urljoin, urlsplit
 
 from playwright.sync_api import expect, sync_playwright
 from realism import chromium
+
+
+def preview(browser, site):
+    """Link readers need the metadata before the game script runs."""
+    page = browser.new_page(java_script_enabled=False)
+    assert page.goto(site).ok
+    canonical = page.locator('link[rel="canonical"]').get_attribute("href")
+    assert canonical == "https://emerald-city-flight-a79d46.web.app/"
+
+    def meta(key):
+        field = "property" if key.startswith("og:") else "name"
+        value = page.locator(f'meta[{field}="{key}"]').get_attribute("content")
+        assert value, key
+        return value
+
+    assert meta("og:url") == canonical and meta("og:type") == "website"
+    assert meta("twitter:card") == "summary_large_image"
+    assert meta("og:title") == meta("twitter:title") == page.title()
+    assert meta("og:description") == meta("twitter:description") == meta("description")
+    assert meta("og:image:alt") == meta("twitter:image:alt")
+    assert (
+        meta("og:image")
+        == meta("twitter:image")
+        == canonical + "emerald-city-seattle.jpg"
+    )
+    assert meta("og:image:type") == "image/jpeg"
+    assert (meta("og:image:width"), meta("og:image:height")) == ("1200", "630")
+    for file in ("favicon.ico", "favicon.svg", "apple-touch-icon.png"):
+        rel = "apple-touch-icon" if file.endswith(".png") else "icon"
+        assert page.locator(f'link[rel="{rel}"][href="/{file}"]').count() == 1
+        response = page.request.get(urljoin(site, file))
+        assert response.ok and response.headers["content-type"].startswith(
+            "image/"
+        ), file
+    # Read the file from the site under test, including the local emulator.
+    response = page.goto(urljoin(site, urlsplit(meta("og:image")).path))
+    assert response.ok and response.headers["content-type"].startswith("image/jpeg")
+    assert page.locator("img").evaluate("i => [i.naturalWidth, i.naturalHeight]") == [
+        1200,
+        630,
+    ]
+    page.close()
+    print("Static share preview, X card and tab icons passed")
 
 
 def check(page, site, folder):
@@ -166,6 +209,7 @@ if __name__ == "__main__":
     parser.add_argument("url", nargs="?", default="http://127.0.0.1:5055/")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--recovery", action="store_true")
+    parser.add_argument("--preview-only", action="store_true")
     args = parser.parse_args()
     with sync_playwright() as pw:
         browser = chromium(pw, False)
@@ -173,6 +217,10 @@ if __name__ == "__main__":
             if args.recovery:
                 recovery(browser.new_page(reduced_motion="no-preference"), args.url)
             else:
-                check(browser.new_page(reduced_motion="reduce"), args.url, args.output)
+                preview(browser, args.url)
+                if not args.preview_only:
+                    check(
+                        browser.new_page(reduced_motion="reduce"), args.url, args.output
+                    )
         finally:
             browser.close()
