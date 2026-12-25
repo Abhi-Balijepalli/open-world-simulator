@@ -11,12 +11,15 @@ import * as T from 'three'
 import { campusSites, landmarkFootprint } from './campus-sites'
 import { footprints, northFootprints } from './footprints'
 import { nearby } from './streets'
-import { grid, terrainHeight, land, random, inside, type Block } from './world.ts'
+import { grid, land, random, inside, type Block } from './world.ts'
+import { foundation } from './foundation'
 import { storefrontMaterial } from './storefrontAtlas'
 import { facade, roofMaterial } from './facades'
 
 type Point = { x: number; z: number }
 export type Building = Block & {
+  passage?: { underside: number; supports: Point[][] }
+  foundationBottom?: number
   base: number
   wall: T.Material
   roof: T.Material
@@ -48,7 +51,7 @@ export function intersection(b: Building, ray: T.Ray, out: T.Vector3) {
       u = (x * d.z - z * d.x) / det
     if (t < 0 || t >= limit || u < 0 || u > 1) continue
     const y = o.y + t * d.y
-    if (y >= b.base - 5 && y <= b.base + b.h) limit = t
+    if (y >= (b.foundationBottom ?? b.base - 5) && y <= b.base + b.h) limit = t
   }
   if (!Number.isFinite(limit)) return false
   ray.at(limit, out)
@@ -99,6 +102,7 @@ class Batch {
     h: number,
     style: number,
     base: number,
+    bottom: number,
     x: number,
     z: number,
     fixtures: RoofFixture[],
@@ -115,7 +119,6 @@ class Batch {
     const tone = 0.63 + rand() * 0.55
     const finish = wallFinishes[style]
     const wall = finish[Math.floor(rand() * finish.length)].map((v) => v * tone)
-    const bottom = Math.min(base, ...ring.map((p) => terrainHeight(p.x, p.z))) - 2
     if (
       !plazaDetails(this, ring, x, z, base, h, bottom) &&
       !belltownDetails(this, ring, x, z, base, h, bottom) &&
@@ -278,11 +281,11 @@ export function skyline(scene: T.Scene, local?: import('./local').Outlines) {
               : 2)
     const key = [Math.floor(x / 740), Math.floor(z / 740)].join()
     if (!batches.has(key)) batches.set(key, new Batch())
-    const base = terrainHeight(x, z)
+    const { base, bottom } = foundation(ring, x, z, h)
     const fixtures: RoofFixture[] = []
     const { paint, windows } = batches
       .get(key)!
-      .add(ring, h, style, base, x, z, fixtures, north, retail, planes)
+      .add(ring, h, style, base, bottom, x, z, fixtures, north, retail, planes)
     buildings.push({
       x,
       z,
@@ -290,6 +293,7 @@ export function skyline(scene: T.Scene, local?: import('./local').Outlines) {
       h,
       d,
       base,
+      foundationBottom: bottom < base - 5 ? bottom : undefined,
       wall: materials[style],
       roof: materials[4],
       ring,
