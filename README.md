@@ -4,6 +4,8 @@ A single-player browser sandbox about powered flight, a changing Seattle and the
 
 Start with the [Seattle Center vertical slice](docs/vertical-slice.md) for the playable route, [matching screenshots and measurements](docs/performance/README.md) for visual comparisons, and the [phased plan](docs/PLAN.md) for longer-term goals.
 
+[Play the Firebase edition](https://emerald-city-flight-a79d46.web.app/) with DeltaPilot, or choose **Watch trailer** on the title screen. The [hosting guide](docs/firebase-hosting.md) covers the separate release pack, verification and bandwidth.
+
 ## Contributing
 
 Use small commits with a reproducible test or flight path. Include the browser, GPU, resolution and frame timings with graphics reports. For location corrections include coordinates, date, source and redistribution terms. Keep generated caches, secrets and third-party character packs out of Git.
@@ -81,9 +83,9 @@ For a static browser build, run `npm run build` followed by `npm run preview`. S
 | H / P | Controls / pause menu |
 | R | Return to Seattle Center without repairing buildings |
 
-The visible pilot and helmet hands require a private, compatible GLB. On loopback Vite, a link at `.tools/local-suits/DeltaPilot.glb` loads automatically. [Setup and re-export instructions](docs/vertical-slice.md#use-the-latest-artist-export) cover file selection, reload and animation previews. Without a linked file use **P → Settings → Local character file** to select one. The model stays local.
+In a local checkout, the visible pilot and helmet hands require a compatible GLB. On loopback Vite, a link at `.tools/local-suits/DeltaPilot.glb` loads automatically. [Setup and re-export instructions](docs/vertical-slice.md#use-the-latest-artist-export) cover file selection, reload and animation previews. Without a linked file use **P → Settings → Local character file** to select one. The model stays local.
 
-Optional personal media goes in `.tools/local-suits/` beside the pilot. Reload the local Vite page after changing a file. Use `?manual` to test the public experience. The static build uses the bundled skyline film and original greeting.
+Optional personal media goes in `.tools/local-suits/` beside the pilot. Reload the local Vite page after changing a file. Use `?manual` to test without the linked media. The standard static build uses the bundled skyline film and original greeting.
 
 - `flight.webm` replaces the loading flight. Use a silent VP9 capture and end on a shot that can hold if loading runs long.
 - `intro.mp3` starts on **Play**. The current edit runs 6.589 seconds, with dialogue captions at 2.11 and 3.67 seconds. The flight audio rises after the second line.

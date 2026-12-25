@@ -9,7 +9,7 @@ Use the [vertical slice guide](../vertical-slice.md) for play and the [performan
 The benchmark route runs from Seattle Center down Broad Street to Elliott Bay. Match the reference photographs with a dry amber sunset, warm cloud edges, cooler shadows and optional marine mist. Compare the Needle and downtown silhouettes, canopy, window lighting and street life from the same camera positions.
 
 - **World.** One unit represents one meter. Positive Y points up. The pilot center sits 1.02 m above the soles. Terrain, supporting pavement triangles, building roofs and static landmark meshes can each determine foot height. Verify visible contact and camera clearance independently.
-- **Pilot.** The owner supplies the private DeltaPilot GLB. A linked local export loads automatically on loopback Vite. Manual selection lasts until refresh. Without a pack, movement and cameras remain available with no visible character. Keep the GLB, its notices and derived captures outside Git and production bundles.
+- **Pilot.** The owner supplies the DeltaPilot GLB separately. A linked local export loads automatically on loopback Vite. Manual selection lasts until refresh. Without a pack, movement and cameras remain available with no visible character. Keep source media and captures outside Git. The [hosting guide](../firebase-hosting.md) covers the separate public edition and its verified inventory.
 - **Rendering.** WebGL 2 is the default. `?renderer=webgpu` requests the native renderer and can fall back to WebGL 2. The renderers share world geometry and collision data. Check the active backend before comparing lighting, pavement, water or particle effects.
 
 ## Assignments and integration
@@ -87,3 +87,7 @@ Both renderers passed the 13-view inspection. On Ballard Avenue a projectile dis
 | Optics engineer | `optics.ts` and shutter tests. Requires the opaque WebGL 2 canvas. | Integrated. Verified the full-resolution resolve, Ultra bloom and blur in Chromium. |
 | Facade engineer | `nativeFacades.ts` and prototype WebGL changes. Uses the existing skyline atlas and sky texture. | Integrated the native zero-weight branches. Kept the original WebGL shader after full-flight profiling. |
 | Integration lead | Terrain order, native paving, paired and live browser tests, matched images, video capture and sound edit. | Integrated. [Measurements](../performance/retina-flight.md) include the remaining frame pacing limits. The 1080p edit, private pilot and supplied audio stay outside the public build and Git. |
+
+## Firebase launch · December 25, 2026
+
+The integration lead owns `firebase.json`, the release scripts, browser media loader and [deployment checks](../firebase-hosting.md). The live site uses the dedicated Spark project and the separate DeltaPilot and film pack. The lead verified the hosted title, credits, trailer and gameplay, then resolved the slow-connection audio issue in `61e1710`. Monitor Hosting transfer before a public promotion. The branch and source media remain local.

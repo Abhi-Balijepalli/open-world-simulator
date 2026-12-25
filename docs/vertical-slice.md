@@ -72,7 +72,7 @@ This uses an approximate support model. The pilot still collides with the full f
 
 ## Use the latest artist export
 
-The game loads one optional local character. The local development server reads the file through an ignored link and the game can also use the file picker under **Settings → Local character file**. A public build or missing link starts with working camera flight and no visible character until a compatible file is chosen. A failed replacement leaves the current pilot attached.
+The game loads one optional local character. The local development server reads the file through an ignored link and the game can also use the file picker under **Settings → Local character file**. A standard build or missing link starts with working camera flight and no visible character until a compatible file is chosen. The [Firebase edition](firebase-hosting.md) includes the separate DeltaPilot export. A failed replacement leaves the current pilot attached.
 
 On a Mac with the export in Downloads, run the following once in a fresh checkout.
 
@@ -83,7 +83,7 @@ ln -s "$HOME/Downloads/DeltaPilot.glb" .tools/local-suits/DeltaPilot.glb
 
 When the artist overwrites the source at that path, finish the export and choose **Reload linked GLB**. **N** and **Shift + N** cycle through all embedded clips, including new names. Arrow keys orbit the preview. Move to return to flight. See [asset checks and Blender inspection](../tools/asset-pipeline/README.md) and [inventory](asset-library/README.md) for bone names, validation warnings, licensing and export instructions.
 
-The supplied standalone flight demo informed the 224 ms paired discharge, assisted flight switch and 2.3 s shoulder cycle. The game uses the full-resolution GLB. The HTML, its compressed copy of the model and the private source file remain outside version control. The model cites CC BY-NC 4.0 and refers to a separate NOTICE.txt that was absent beside this export. Obtain that attribution file before considering any distribution.
+The supplied standalone flight demo informed the 224 ms paired discharge, assisted flight switch and 2.3 s shoulder cycle. The game uses the full-resolution GLB. The HTML, its compressed copy of the model and the private source file remain outside version control. The model cites CC BY-NC 4.0 and refers to a separate NOTICE.txt that was absent beside this export. The [release notice](../tools/hosting/NOTICE.txt) records the model author, source, license and modifications from the other supplied files.
 
 ## Technical decisions
 

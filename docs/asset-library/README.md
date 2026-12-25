@@ -16,15 +16,15 @@ See the [vertical slice guide](../vertical-slice.md) for gameplay and the [perfo
 
 The public flight is a 12-second, 30 fps VP9 recording rendered through WebGPU at Ultra quality. It follows a ferry toward the waterfront and ends above Elliott Bay. The browser requests the recording on Play when the opening is enabled. The public build hands off to the live camera as soon as rendering is ready.
 
-The optional personal flight, intro audio, synchronized second clip and greeting use the same loopback and same-origin checks as the pilot. Keep personal clips, raw scene recordings and any gameplay captures that use them outside Git and release assets. The production build contains the silent public flight and the three public MP3 files listed in the manifest.
+The optional personal flight, intro audio, synchronized second clip and greeting use the same loopback and same-origin checks as the pilot. Keep clips, raw recordings and personal captures outside Git. The [Firebase edition](../firebase-hosting.md) adds the specific media in its [separate inventory](../../tools/hosting/pack.mjs). The default Vite build contains the silent public flight and the three public MP3 files listed in the manifest.
 
 [Weapon audio](../../src/weaponAudio.ts) plays six cuts from one mono file. The game decodes it once when sound starts. A short synthesized transient keeps the first shot audible during decoding. Left and right emitters pan separately. Contact sounds travel back from the hit point and lose high frequencies with distance. A collapse starts only when the structure fails.
 
-## Private DeltaPilot character
+## DeltaPilot character
 
-The project ships the loader and controls. The owner supplies the character separately. Link the artist's export at `.tools/local-suits/DeltaPilot.glb` for automatic loading on a loopback Vite server. The [development route](../../vite.config.mjs) checks the loopback address and same-origin fetch metadata. The [loader](../../src/localSuit.ts) also accepts a self-contained GLB from Settings for the current page session. A static build starts without an avatar. The map and flight controls still work.
+The project ships the loader and controls. The owner supplies the character separately. Link the artist's export at `.tools/local-suits/DeltaPilot.glb` for automatic loading on a loopback Vite server. The [development route](../../vite.config.mjs) checks the loopback address and same-origin fetch metadata. The [loader](../../src/localSuit.ts) also accepts a self-contained GLB from Settings for the current page session. A default Vite build starts without an avatar. The map and flight controls still work.
 
-The embedded notice in the supplied export identifies a CC BY-NC 4.0 adaptation and points to `NOTICE.txt` for creators and modifications. Keep the model, associated notices, textures, extracted geometry and renders private. The character stays outside the public manifest and production assets. The in-game Credits page displays the embedded notice after a successful load.
+The embedded notice in the supplied export identifies a CC BY-NC 4.0 adaptation and points to `NOTICE.txt` for creators and modifications. The [hosting notice](../../tools/hosting/NOTICE.txt) credits Grant Riley using the original GLB metadata and the supplied flight demo. The hosting process pins the separate export and displays attribution in Credits. Local uploads remain in the browser and show their own notice.
 
 | Inspection on 2026-12-24 | Findings |
 | --- | --- |

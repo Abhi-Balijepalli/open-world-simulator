@@ -1,0 +1,66 @@
+# Emerald City on Firebase Hosting
+
+[Play in a desktop browser](https://emerald-city-flight-a79d46.web.app/) or choose **Watch trailer** to watch the 26-second flight. **Play** starts the game with DeltaPilot and the cinematic opening. **Esc** skips the opening. **P → Settings → Change suit** accepts another compatible GLB for this session. **Restore DeltaPilot** loads the included pilot again.
+
+The **emerald** Firebase CLI alias selects `emerald-city-flight-a79d46`. The [Hosting dashboard](https://console.firebase.google.com/project/emerald-city-flight-a79d46/hosting) shows deployment history and traffic. This site uses classic static Hosting on Spark. Billing was disabled when the project was created. There are no functions, databases, file uploads or server-side accounts for players.
+
+## Builds
+
+| Command | Result |
+| --- | --- |
+| `npm run dev` | Vite loads optional loopback files from `.tools/local-suits/`. |
+| `npm run build` | Portable open-source build with the bundled greeting, flight film and local file picker. |
+| `npm run hosting:build` | Rebuilds `dist/`, adds the six pinned files, credits and notices, then verifies release contents. Requires the operator's separate media files. |
+| `npm run hosting:emulate` | Serves the existing build at [127.0.0.1:5055](http://127.0.0.1:5055/) using an isolated demo project. |
+| `npm run hosting:publish` | Runs the checks again and publishes the current `dist/` to the live **emerald** site. |
+
+Use Node 24 with the lockfile and the [Firebase CLI](https://firebase.google.com/docs/cli). Run `npm ci` on a fresh checkout. Sign in to an authorized Firebase account in a browser. Keep account credentials out of source control. This project uses the operator's local sign-in and has no deploy token in the game.
+
+## Release process
+
+Work from the revision that should go live. Keep other contributors' work in progress outside the release checkout. Run the following in order.
+
+```sh
+npm test
+npm run hosting:build
+npm run hosting:emulate
+```
+
+With the emulator running, check in another terminal with Python Playwright and Chromium installed.
+
+```sh
+python3 tests/hosting.py
+python3 tests/hosting.py --recovery
+python3 tests/opening.py http://127.0.0.1:5055/ --linked --delay-intro
+python3 tests/opening.py http://127.0.0.1:5055/ --linked --webgpu
+python3 tests/browser.py http://127.0.0.1:5055/
+```
+
+After review, use `npm run hosting:publish`. Pass `-- --account EMAIL` when multiple CLI accounts are linked. Check [the live site](https://emerald-city-flight-a79d46.web.app/) with `python3 tests/hosting.py https://emerald-city-flight-a79d46.web.app/`. To recover a previous release, use **Roll back** on that version in the Hosting dashboard. Removing a file from Git does not remove it from a deployed release.
+
+## Hosted pack
+
+[The release inventory](../tools/hosting/pack.mjs) records source paths, SHA-256 digests and content-addressed URLs. The five inputs under `.tools/local-suits/` are DeltaPilot.glb, flight.webm, intro.mp3, inbound.mp3 and welcome-home.mp3. The sixth file is `.tools/hosting/seattle-flight.mp4`. The site serves these files publicly. The master video, original full recordings, source scene and raw maps stay outside the deployment.
+
+The web trailer keeps the source resolution, frame rate and audio stream. [The encoder script](../tools/hosting/trailer.mjs) uses FFmpeg with H.264 and fast start. Run it once for a new approved master, review the result and update the pin for the new encode. Different encoder builds can produce different bytes. Subsequent game builds copy the reviewed encode. Replacing a linked pilot or clip also requires reviewing its new hash and attribution before staging. No wildcard copies are used.
+
+[The release notice](../tools/hosting/NOTICE.txt) identifies the original model, adaptation, license and recordings. Model attribution was reconstructed from the supplied original GLB metadata, the earlier rig and the flight demo credits. The supplied adaptation referred to a separate notice that was absent. The original code license does not extend to the model, characters, dialogue or recordings. Review permission for each intended use. The [U.S. Copyright Office](https://www.copyright.gov/fair-use/) explains why a noncommercial purpose alone does not settle fair use.
+
+## Bandwidth and caching
+
+Firebase [documents a 10 GB monthly no-cost transfer allowance](https://firebase.google.com/docs/hosting/usage-quotas-pricing). Once the free allowance and grace period are exhausted, Hosting can disable the site until the next month. Keep an eye on usage before sharing widely. The title page revalidates on each visit. Hashed game files and media cache for a year. The game starts fetching the model when the player presses Play. The trailer fetch starts separately on Watch trailer. The `?manual` query selects the standard experience for testing and does not change public file access.
+
+## Release check on December 25, 2026
+
+The verified site was built from `61e1710` in a clean staging directory. The operator used Firebase CLI 15.4.0, Node 24, Chromium 145 and an Apple M5 Pro with Metal. The release contains 62 files totaling 105,019,806 bytes on disk, including optional assets. The source checkout and Firebase configuration were excluded.
+
+| Check | Observed result |
+| --- | --- |
+| Fresh production visit at 1440 × 900, WebGL 2 | 10.05 seconds from starting the engine to the ready mark, with both opening clips scheduled on a running AudioContext. This is one cold load and excludes the remainder of the skippable opening. |
+| Title and film | About 0.60 MB of resources before Play. Native trailer controls, Escape and focus return worked. Hosting served a 206 byte-range response. The web encode is 19,485,552 bytes at 1080p30, with audio copied from the supplied montage. |
+| First flight | Resource Timing reported 52.52 MB of transfers, with only headers reported for the opening WebM. Allow roughly another 7 MB for a complete film. Browser caching and media range requests affect repeat traffic. |
+| Controls | Third-person flight, helmet view, 19 motions, restoring the included pilot, credits, audio replay, skip, mute and reduced motion passed. |
+| Failure cases | An artificial 1.85-second intro delay reproduced an early timeout. The fix gives priority to the opening and starts the 1.3-second fallback timer when the camera is ready. A separate stalled request fell back to the greeting without late dialogue. The game also recovered after trailer and pilot 404s. |
+| Release integrity | 419 Node tests passed. TypeScript, Vite, asset hashes and 14 dependency notices passed. The live index and model credit text matched staging. The local-only URLs and Firebase config returned 404. |
+
+This check covers desktop gameplay and title layout down to 320 × 320. A phone-size title check does not establish touch gameplay support.
