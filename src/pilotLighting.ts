@@ -55,6 +55,9 @@ const lighting = `
   }
 `
 export const pilotSun = { value: new T.Vector3() }
+// In water the long path from the sky loses reds before greens and blues.
+// Local exhaust and the short-range dive light stay bright.
+export const pilotTransmission = new T.Vector3(1, 1, 1)
 export const localSky = { value: null as T.CubeTexture | null }
 const probeEnabled = {
   get value() {
@@ -89,13 +92,13 @@ const reflection = `
   vec3 reflectionLight=localLight*1.48 + dusk*.67 + skylight*.84;
   float facing=smoothstep(-.53,.91,dot(nw,openSky));
   reflectionLight+=vec3(.144,.173,.208)*facing;
-  radiance=radiance*.6 + reflectionLight + jets;
+  radiance=radiance*.6 + reflectionLight*medium + jets;
   #ifdef USE_CLEARCOAT
     vec3 coatDir=inverseTransformDirection(reflect(-geometryViewDir,geometryClearcoatNormal),viewMatrix);
     vec3 coatSky=hasLocalSky?textureLod(localSky,coatDir,max(1.1,material.clearcoatRoughness*7.5)).rgb:dusk;
-    clearcoatRadiance=jets*1.6+clearcoatRadiance*.65+coatSky*2.15+skylight*2.45;
+    clearcoatRadiance=jets*1.6+clearcoatRadiance*.65+(coatSky*2.15+skylight*2.45)*medium;
   #endif
-  iblIrradiance+=PI*mix(vec3(.069,.07,.077),vec3(.218,.278,.405),nw.y*.5+.5);
+  iblIrradiance+=PI*mix(vec3(.069,.07,.077),vec3(.218,.278,.405),nw.y*.5+.5)*medium;
 `
 // Preserve the supplied texture, inlays, gold, graphite and edge wear.
 // Oxblood and red use a warmer pigment under a neutral clear lacquer.
@@ -122,10 +125,11 @@ export function lightPilot(...objects: T.Object3D[]) {
           program.uniforms.jetLights = { value: jetLights }
           program.uniforms.pilotLamp = { value: pilotLamps }
           program.uniforms.pilotSun = pilotSun
+          program.uniforms.medium = { value: pilotTransmission }
           program.uniforms.localSky = localSky
           program.uniforms.hasLocalSky = probeEnabled
           program.fragmentShader =
-            'uniform vec4 jetLights[4]; uniform vec3 pilotLamp[2], pilotSun; uniform samplerCube localSky; uniform bool hasLocalSky;\n' +
+            'uniform vec4 jetLights[4]; uniform vec3 pilotLamp[2], pilotSun, medium; uniform samplerCube localSky; uniform bool hasLocalSky;\n' +
             program.fragmentShader
               .replace('#include <lights_fragment_begin>', lighting)
               .replace('#include <lights_fragment_maps>', reflection)

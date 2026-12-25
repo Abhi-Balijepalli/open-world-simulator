@@ -3,7 +3,7 @@ import { waterView } from './reflections'
 import { skyUniforms } from './climate'
 import * as T from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { box, part } from './scenery'
+import { part } from './scenery'
 import { random } from './world'
 
 // Shared periodic noise. Mipmaps keep the waves stable at cruise altitude.
@@ -168,7 +168,6 @@ function surface(sky: boolean, tex: T.Texture) {
       c=mix(c,vec3(.47,.53,.61),mix(.52,.064,smoothstep(700.,2400.,path))*churn*clamp(foam*smoothstep(-26.,11.,z),0.,1.));
       `
       }
-      if(cameraPosition.y<0.) c=mix(vec3(.018,.19,.22),vec3(.15,.65,.68),max(0.,d.y));
       gl_FragColor=vec4(c,1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
@@ -270,7 +269,6 @@ export function environment(scene: T.Scene) {
   const ocean = part(scene, new T.PlaneGeometry(340000, 340000), water)
   ocean.rotation.x = -Math.PI / 2
   ocean.renderOrder = 9
-  box(scene, 0x165055, 0, -104, 0, 18000, 3, 18000)
 
   const boat = ferry(),
     plane = jet()

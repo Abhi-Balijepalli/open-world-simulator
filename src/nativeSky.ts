@@ -78,10 +78,9 @@ fn skyLight(d:vec3f, altitude:f32, solar:vec3f, haze:vec3f, weather:vec4f,
   light=mix(light,haze,.92*smoothstep(.05,.39,storm)*(1.-smoothstep(.04,.38,h)));
   return mix(light,vec3f(.009,.021,.067),clamp(altitude/18000.,0.,1.)*(.44+.54*smoothstep(.02,.45,h)));
 }
-fn atHorizon(d:vec3f, height:f32, col:vec3f, haze:vec3f, solar:vec3f, width:f32)->vec4f {
-  let wet=mix(vec3f(.018,.19,.22),vec3f(.15,.65,.68),max(0.,d.y));
+fn atHorizon(d:vec3f, col:vec3f, haze:vec3f, solar:vec3f, width:f32)->vec4f {
   let rim=(1.-smoothstep(0.,width,abs(d.y)))*(1.-.78*max(0.,dot(d,solar)));
-  return vec4f(select(mix(col,haze,rim*.86),wet,height<0.),1.);
+  return vec4f(mix(col,haze,rim*.86),1.);
 }
 `
 
@@ -90,7 +89,7 @@ fn seattleSky(p:vec3f, eye:vec3f, solar:vec3f, haze:vec3f, weather:vec4f,
   hdr:texture_2d<f32>, pano:sampler, tiles:texture_2d<f32>, linear:sampler)->vec4f {
   let d=normalize(p-eye);
   let col=skyLight(d,eye.y,solar,haze,weather,hdr,pano,tiles,linear);
-  return atHorizon(d,eye.y,col,haze,solar,.033);
+  return atHorizon(d,col,haze,solar,.033);
 }
 ${atmosphere}`)
 
@@ -157,7 +156,7 @@ fn elliottBay(p:vec3f, eye:vec3f, solar:vec3f, haze:vec3f, weather:vec4f,
   let marine=(1.-exp(-path*path*.00000077))*smoothstep(.01,.35,storm);
   let bank=smoothstep(.39,.76,storm);
   let mist=max(marine,1.-exp(-dot(p-eye,p-eye)*.000169*bank*bank));
-  return atHorizon(d,eye.y,mix(col,haze,mist),haze,solar,.012);
+  return atHorizon(d,mix(col,haze,mist),haze,solar,.012);
 }
 ${atmosphere}`)
 

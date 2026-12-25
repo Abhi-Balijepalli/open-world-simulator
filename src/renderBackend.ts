@@ -18,11 +18,11 @@ export async function renderBackend(canvas: HTMLCanvasElement) {
       })
       await renderer.init()
       if ('isWebGPUBackend' in renderer.backend && renderer.backend.isWebGPUBackend) {
-        const { nativeScene } = await import('./nativeScene')
+        const { nativeScene, nativeColumn } = await import('./nativeScene')
         status.textContent = 'Building Seattle Center with WebGPU…'
         canvas.replaceWith(surface)
         const device = (renderer.backend as unknown as { device: GPUDevice }).device
-        return { renderer, name: 'WebGPU', nativeScene, device }
+        return { renderer, name: 'WebGPU', nativeScene, nativeColumn, device }
       }
       renderer.dispose()
     } catch (error) {

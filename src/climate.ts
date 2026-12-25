@@ -129,9 +129,10 @@ export function daylight(
     // by the sky and Sound, while leaving the user's weather setting intact.
     u.storm.value = cfg.cloud + (0.76 - cfg.cloud) * edge
     u.horizon.value.set(cfg.haze).lerp(bank, edge)
-    fog.color.copy(u.horizon.value)
-    if (wet) fog.color.set(0x064957)
-    const above = Math.max(0, eye.y - 320)
-    fog.density = wet ? 0.016 : cfg.density / (1 + above * 0.0012) + edge * edge * 0.013
+    if (!wet) {
+      fog.color.copy(u.horizon.value)
+      const above = Math.max(0, eye.y - 320)
+      fog.density = cfg.density / (1 + above * 0.0012) + edge * edge * 0.013
+    }
   }
 }

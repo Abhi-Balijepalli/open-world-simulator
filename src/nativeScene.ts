@@ -6,6 +6,7 @@ import * as T from 'three'
 import { nativeTerrain } from './nativeTerrain'
 import { nativePavement } from './nativePavement'
 import { nativeSky } from './nativeSky'
+export { nativeColumn } from './nativeColumn'
 
 // Keep the same geometry, world state, instance batches and collision data
 // in both renderers. ShaderMaterial programs require a native equivalent.

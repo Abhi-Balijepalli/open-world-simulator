@@ -1,4 +1,6 @@
 import { coreBeam } from './coreBeam'
+import { dive } from './dive'
+import { bedHeight } from './bathymetry'
 import { fullCost } from './coreCharge'
 import { streetVisits } from './streetVisit'
 import { grassland } from './grassland'
@@ -119,6 +121,7 @@ const weapons = pilotWeapons(scene, camera, physics, say)
 
 const reactor = coreBeam(scene, camera, physics, say)
 const nativeFrame = backend.nativeScene?.(scene)
+const underwater = dive(scene, camera, fog, backend.nativeColumn)
 const p = spawn(),
   keys = new Set<string>(),
   previous = new T.Vector3()
@@ -711,7 +714,10 @@ function tick(now: number) {
   if (wet !== wasWet) physics.splash(p, Math.max(entry, Math.abs(p.vy)))
   const warning = physics.saveWarning()
   if (warning) say(warning)
-  if (wet !== wasWet) say(wet ? 'Submerged • Seal engaged' : 'Surface reached')
+  if (wet !== wasWet) {
+    lastChart = -1
+    say(wet ? 'Submerged • Seal engaged' : 'Surface reached', true)
+  }
   const actor = personal.active()
   physics.tick(dt, camera, !!actor)
   if (wet && reactor.state.charging) {
@@ -783,9 +789,15 @@ function tick(now: number) {
   if (!scenic) displayView(helmet)
   visor(motion, helmet && !scenic, (p.y - oldY) / Math.max(0.001, dt), camera)
   compass(p)
-  track(camera, target)
+  el('hud').classList.toggle('diving', wet)
+  if (wet) el('poi').hidden = true
+  else track(camera, target)
   if (elapsed - lastChart > 0.1) {
-    el('nearStreet').textContent = land(p.x, p.z) ? nearby(p.x, p.z).name : ''
+    el('nearStreet').textContent = wet
+      ? 'Bottom ' + (p.y - bedHeight(p.x, p.z)).toFixed(1) + ' m below'
+      : land(p.x, p.z)
+        ? nearby(p.x, p.z).name
+        : ''
     chart(p, buildings, target)
     lastChart = elapsed
   }
@@ -798,6 +810,7 @@ function tick(now: number) {
     scenic || !actor,
   )
   nativeFrame?.()
+  underwater(elapsed, dt, p, actor, pref.selectedIndex, scenic)
   renderer.info.reset()
   if (actor && !scenic)
     pilotSky?.(

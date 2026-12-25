@@ -351,6 +351,10 @@ kbd {
 #hints button {
   gap: 7px;
 }
+#hud:not(.diving) #hints .water,
+.diving #hints .air {
+  display: none;
+}
 #hints button {
   background: none;
   padding: 0;
