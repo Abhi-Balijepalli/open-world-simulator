@@ -1,10 +1,11 @@
 import type { Building } from './buildings'
-import { grid, inside, land, random, terrainHeight, type Point } from './world.ts'
+import { grid, inside, random, terrainHeight, type Point } from './world.ts'
 import { roadbeds } from './distantStreets.ts'
 import { sharedStreetProfiles, streetKind } from './streetProfiles.ts'
 import { streetLine } from './urbanNetwork.ts'
 import { junction, streetCorners } from './streetBlades.ts'
 import { margin } from './flightArea.ts'
+import { urbanLand } from './urbanLand.ts'
 import crowns from '../assets/vegetation/crowns.json' with { type: 'json' }
 import northern from '../assets/vegetation/north-crowns.json' with { type: 'json' }
 
@@ -70,7 +71,7 @@ function clearance(buildings: Footprint[]) {
   const table = sharedStreetProfiles()
   return (p: Fixture, space: number) => {
     const { x, z, dx, dz } = p
-    if (margin(p).distance < -20 || !land(x, z) || streetKind(table, x, z) !== 'concrete')
+    if (margin(p).distance < -20 || !urbanLand(x, z) || streetKind(table, x, z) !== 'concrete')
       return false
     const a = Math.floor(x / 12),
       b = Math.floor(z / 12)

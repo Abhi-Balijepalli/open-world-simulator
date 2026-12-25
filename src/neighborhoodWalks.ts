@@ -1,11 +1,12 @@
 import type { Building } from './buildings.ts'
 import { blocks, occupiedLots, type curbFixtures } from './curbFixtures.ts'
 import { roadbeds } from './distantStreets.ts'
-import { margin } from './flightArea.ts'
+import { margin, perimeterPoints } from './flightArea.ts'
 import { sharedStreetProfiles, streetKind } from './streetProfiles.ts'
 import { streetLine } from './urbanNetwork.ts'
 import { walkingLane, walkPose } from './urbanStride.ts'
-import { grid, land, random, terrainHeight, type Point } from './world.ts'
+import { grid, random, terrainHeight, type Point } from './world.ts'
+import { urbanLand } from './urbanLand.ts'
 import crowns from '../assets/vegetation/crowns.json' with { type: 'json' }
 import northern from '../assets/vegetation/north-crowns.json' with { type: 'json' }
 
@@ -45,14 +46,24 @@ function sidewalkClear(buildings: Lot[], fixtures?: Fixtures) {
   for (const layer of [crowns, northern])
     for (const [e, s] of layer) reserve(grid(47.6205 - s / 111200, -122.3493 + e / 75000), radius)
   if (fixtures) for (const layer of Object.values(fixtures)) for (const p of layer) reserve(p, 1.24)
+  // A 16 m obstacle bucket fits entirely within one 32 m lot bucket.
+  // Walk samples arrive in lane order, so reuse both lists between edges.
+  let previous = Infinity
+  let nearby: ReturnType<typeof obstacles.get>
+  let candidates: Lot[] = []
   const map = sharedStreetProfiles()
   return (p: ReturnType<Lane['frame']>, y: number) => {
     const { x, z } = p
     if (margin(p).distance < -20) return false
-    const nearby = obstacles.get(Math.floor(x / 16) * 1024 + Math.floor(z / 16))
+    const bucket = Math.floor(x / 16) * 1024 + Math.floor(z / 16)
+    if (previous !== bucket) {
+      previous = bucket
+      nearby = obstacles.get(bucket)
+      candidates = lots(p)
+    }
     if (nearby)
       for (const q of nearby) if ((q.x - x) ** 2 + (q.z - z) ** 2 < q.radius2) return false
-    for (const b of lots(p)) {
+    for (const b of candidates) {
       if (Math.abs(b.x - x) > b.w / 2 + radius || Math.abs(b.z - z) > b.d / 2 + radius) continue
       if (blocks(p, b, radius)) return false
     }
@@ -78,17 +89,23 @@ function sidewalkClear(buildings: Lot[], fixtures?: Fixtures) {
     return (
       streetKind(map, x + dx, z + dz) === 'concrete' &&
       streetKind(map, x - dx, z - dz) === 'concrete' &&
-      land(x, z)
+      urbanLand(x, z)
     )
   }
 }
 
+// One bit per 3 m reservation cell. The grid is rotated relative to the
+// flight area, so bound every corner by its distance from the origin.
+// Include the 20 m margin in each direction used by sidewalkClear.
+const half = Math.ceil((32 + Math.max(...perimeterPoints.map(([x, z]) => Math.hypot(x, z)))) / 3)
+const spanCells = 2 * half
+const key = (p: Point) => (Math.floor(p.x / 3) + half) * spanCells + Math.floor(p.z / 3) + half
+
 // The painted curb has 3.1 m of concrete behind it. Leave the first
 // 0.8 m to street furniture. Keep U-turns back from every marked crossing.
-function spans(center: Lane, clear: ReturnType<typeof sidewalkClear>, claimed: Set<number>) {
+function spans(center: Lane, clear: ReturnType<typeof sidewalkClear>, claimed: Uint32Array) {
   // Acute forks and parallel carriageways may describe the same strip.
   // Reserve only sections that will actually have pedestrians.
-  const key = (p: Point) => Math.floor(p.x / 3) * 16384 + Math.floor(p.z / 3)
   const samples: number[] = []
   const lanes: Lane[] = []
   let from = 0,
@@ -96,14 +113,18 @@ function spans(center: Lane, clear: ReturnType<typeof sidewalkClear>, claimed: S
   for (let d = 0; d <= center.span; d++) {
     const p = center.frame(d, 1, 2)
     const y = terrainHeight(p.x, p.z)
-    samples.push(key(p))
-    const pass = Math.abs(y - height) < 0.16 && !claimed.has(samples[d]) && clear(p, y)
+    const k = key(p)
+    samples.push(k)
+    const pass = Math.abs(y - height) < 0.16 && !(claimed[k >>> 5] & (1 << (k & 31))) && clear(p, y)
     height = y
     if (pass && d + 1 <= center.span) continue
     const start = from,
       span = d - start - 2
     if (span >= 19) {
-      for (let i = start; i <= start + span; i++) claimed.add(samples[i])
+      for (let i = start; i <= start + span; i++) {
+        const k = samples[i]
+        claimed[k >>> 5] |= 1 << (k & 31)
+      }
       lanes.push({
         span,
         frame(s: number, sign: number, turn: number) {
@@ -173,7 +194,7 @@ export function neighborhoodWalks(
   const clear = sidewalkClear(buildings, fixtures)
   const cells = new Map<number, Group[]>()
   const names = new Set<string>()
-  const claimed = new Set<number>()
+  const claimed = new Uint32Array(Math.ceil((spanCells * spanCells) / 32))
   let eligibleLinks = 0,
     walkedLinks = 0,
     sidewalk = 0,

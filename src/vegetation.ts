@@ -3,8 +3,9 @@ import crowns from '../assets/vegetation/crowns.json' with { type: 'json' }
 import northern from '../assets/vegetation/north-crowns.json' with { type: 'json' }
 import { landmarkFootprint } from './campus-sites'
 import type { Building } from './buildings'
-import { clamp, grid, inside, land, random, terrainHeight } from './world'
+import { clamp, grid, inside, random, terrainHeight } from './world'
 import { nearby } from './streets'
+import { urbanLand } from './urbanLand.ts'
 import { treeWells } from './vegetationWells'
 import { foliageAtlas } from './vegetationAtlas'
 import { crownTint, treeModel, understory } from './vegetationMesh'
@@ -30,9 +31,19 @@ function grove(buildings: Building[]) {
   for (const [e, s, dm, light] of [...crowns, ...northern]) {
     const point = grid(47.6205 - s / 111200, -122.3493 + e / 75000)
     const { x, z } = point
-    if (!land(x, z) || landmarkFootprint(x, z)) continue
+    if (!urbanLand(x, z) || landmarkFootprint(x, z)) continue
     const id = Math.floor(x / 64) * 1024 + Math.floor(z / 64)
-    if (cells.get(id)?.some((b) => inside(b.ring, point))) continue
+    if (
+      cells
+        .get(id)
+        ?.some(
+          (b) =>
+            Math.abs(x - b.x) <= b.w * 0.5 &&
+            Math.abs(z - b.z) <= b.d * 0.5 &&
+            inside(b.ring, point),
+        )
+    )
+      continue
     const gap = nearby(x, z, 5).clearance
     if (gap < 0.32) continue
     const rnd = random(e * 3667 + s * 37213)
