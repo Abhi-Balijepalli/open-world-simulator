@@ -77,6 +77,38 @@ export function walkingLane(road: Road, side: number) {
   }
 }
 
+// Keep the original sidewalk when possible. On a divided street the
+// nominal inner sidewalk may lie entirely inside the opposite travel lane.
+// Fit the longest usable run, switching sides only if that run is too short.
+export function pavedLane(road: Road, side: number, concrete: (x: number, z: number) => boolean) {
+  if (road.walkLift) return walkingLane(road, side)
+  for (const offset of [side, -side]) {
+    const lane = walkingLane(road, offset)
+    let start = 0,
+      from = 0,
+      span = 0
+    const n = Math.ceil(lane.span * 2)
+    for (let i = 0; i <= n; i++) {
+      const d = (lane.span * i) / n
+      const p = lane.frame(d, 1, 2)
+      const pass = concrete(p.x, p.z)
+      if (pass && i < n) continue
+      const length = (pass ? d : d - 1) - start
+      if (length > span) {
+        from = start
+        span = length
+      }
+      start = d + 1
+    }
+    if (span === lane.span) return lane
+    if (span >= 16)
+      return {
+        span,
+        frame: (s: number, sign: number, turn: number) => lane.frame(from + s, sign, turn),
+      }
+  }
+}
+
 type Walker = { lane: ReturnType<typeof walkingLane>; height: number }
 
 // Sample the same continuous route for both the body and the planted

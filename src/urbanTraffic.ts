@@ -8,12 +8,12 @@ import { neighborhoodWalks, walkerBudget } from './neighborhoodWalks'
 import type { Building } from './buildings'
 import { cameraSweep, type CarBody } from './trafficCamera'
 import { random } from './world'
-import { pavementHeight } from './urbanSurface'
+import { pavementHeight, pavementKind } from './urbanSurface'
 import type { StreetEmitter } from './streetParticles'
 import {
   walkCycle,
   walkPose,
-  walkingLane,
+  pavedLane,
   shoeContact,
   heelStrike,
   stride,
@@ -418,12 +418,11 @@ export function cityTraffic(
   for (const { frame, sign } of shops.parked) park(frame, sign)
   const farRoutes = new Set(shops.routes)
   routes.push(...shops.routes)
-  const campus = pedestrians.map(({ road, side, ...person }) => ({
-    ...person,
-    lane: walkingLane(road, side),
-    bounds: undefined,
-    offset: 0,
-  }))
+  const concrete = (x: number, z: number) => pavementKind(x, z) === 'concrete'
+  const campus = pedestrians.flatMap(({ road, side, ...person }) => {
+    const lane = pavedLane(road, side, concrete)
+    return lane ? [{ ...person, lane, bounds: undefined, offset: 0 }] : []
+  })
   const neighborhoods = buildings
     ? neighborhoodWalks(
         buildings,

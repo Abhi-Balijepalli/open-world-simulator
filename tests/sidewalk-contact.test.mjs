@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import { createServer } from 'vite'
+import { roadbeds } from '../src/distantStreets.ts'
+import { pavedLane } from '../src/urbanStride.ts'
 import { pavementIndex } from '../src/sidewalkContact.ts'
 import { districtRoads, campusWalks } from '../src/urbanNetwork.ts'
 import { terrainHeight } from '../src/world.ts'
@@ -109,6 +111,61 @@ test('the indexed supporting surface matches downward rays against real campus p
       assert.ok(Math.abs(indexed - base - lift) < 0.0001, 'lift ' + [x, z, indexed - base, lift])
     return indexed - base
   }
+  await t.test('curb returns and divided streets clear the actual traffic lanes', () => {
+    const section = (a, dx, dz, length, width) => {
+      const offset = Math.min(2.7, width / 2 - 1)
+      const n = Math.ceil(length / 0.83)
+      for (let i = 0; i < n; i++) {
+        const along = (length * (i + 0.5)) / n
+        for (const v of [0, -offset, offset]) {
+          const x = a.x + dx * along - dz * v,
+            z = a.z + dz * along + dx * v
+          assert.equal(pavementKind(x, z), 'asphalt')
+        }
+      }
+    }
+    for (const r of roads)
+      for (const s of r.pieces) section(s.a, s.dx, s.dz, s.end - s.start, r.width)
+    // Outside campus the concrete mesh can still overhang adjoining
+    // streets painted on the terrain. Check both sides of that seam.
+    for (const { width, points } of roadbeds) {
+      if (!points.some((p) => Math.abs(p.x) < 1250 && Math.abs(p.z) < 1250)) continue
+      for (let i = 1; i < points.length; i++) {
+        const a = points[i - 1],
+          b = points[i],
+          dx = b.x - a.x,
+          dz = b.z - a.z
+        const span = Math.hypot(dx, dz)
+        if (span) section(a, dx / span, dz / span, span, width)
+      }
+    }
+    // Opposite directions on Seventh are too close to support two inner
+    // sidewalks. Probe the rendered triangles and the resited walkers.
+    const divided = roads.filter((r) => /^7TH (NB|SB) AVE N$/.test(r.name))
+    assert.equal(divided.length, 4)
+    for (const r of divided) {
+      check(r.frame(r.length * 0.5, 0), 0.028 + r.width * 0.0004)
+      const middle = r.frame(r.length * 0.47, r.name.includes('NB') ? -2.3 : 2.3)
+      ray.set(new T.Vector3(middle.x, 250, middle.z), new T.Vector3(0, -1, 0))
+      assert.equal(
+        ray.intersectObjects(scene.children).length,
+        1,
+        'one asphalt layer across both directions',
+      )
+      for (const side of [-1, 1]) {
+        const lane = pavedLane(
+          r,
+          side * (r.width * 0.5 + 1.7),
+          (x, z) => pavementKind(x, z) === 'concrete',
+        )
+        assert.ok(lane && lane.span > 70)
+        for (let d = 0; d <= lane.span; d += 0.5) {
+          const p = lane.frame(d, 1, 2)
+          assert.equal(pavementKind(p.x, p.z), 'concrete')
+        }
+      }
+    }
+  })
   const roadLift = 0.028 + broad.width * 0.0004
   check(broad.frame(70, 0), roadLift)
   check(sample, roadLift + 0.12)

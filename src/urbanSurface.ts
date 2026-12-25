@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { sharedStreetProfiles, streetKind } from './streetProfiles.ts'
+import { roadbeds } from './distantStreets.ts'
 import { pavementIndex } from './sidewalkContact.ts'
 import { cos30, eastScale, southScale, grids } from './elevation'
 import { type Corner, rampHeight, walkWidth } from './curbLayout.ts'
@@ -190,12 +191,123 @@ type SurfaceTag = Pick<Road, 'width' | 'length' | 'begin' | 'end'> & {
   parking?: boolean
   walkLift?: number
 }
+// A pair of close one-way links can share most of the carriageway. A curb
+// generated independently on each side would run through the opposite
+// lanes. The same problem occurs at acute forks or at a campus boundary
+// where the adjoining road is painted directly on the DEM.
+function carriageways(roads: Road[]) {
+  const strips: {
+    road?: Road
+    left: number
+    right: number
+    top: number
+    bottom: number
+    edges: ((p: Vertex) => number)[]
+  }[] = []
+  const scaleU = grid.step * eastScale,
+    scaleV = grid.step * southScale
+  function add(a: Point, dx: number, dz: number, length: number, width: number, road?: Road) {
+    if (length < 1e-5) return
+    const u = ((a.x * cos30 + a.z * 0.5) / eastScale - grid.x) / grid.step
+    const v = ((a.z * cos30 - a.x * 0.5) / southScale - grid.z) / grid.step
+    const du = dx * cos30 + dz * 0.5,
+      dv = dz * cos30 - dx * 0.5
+    const u1 = u + (length * du) / scaleU,
+      v1 = v + (length * dv) / scaleV
+    const half = width * 0.5
+    const left = Math.min(u, u1) - half / scaleU,
+      right = Math.max(u, u1) + half / scaleU
+    const top = Math.min(v, v1) - half / scaleV,
+      bottom = Math.max(v, v1) + half / scaleV
+    if (left > grid.cols + 2 || right < -2 || top > grid.rows + 2 || bottom < -2) return
+    const along = (p: Vertex) => (p.u - u) * scaleU * du + (p.v - v) * scaleV * dv
+    const across = (p: Vertex) => (p.v - v) * scaleV * du - (p.u - u) * scaleU * dv
+    strips.push({
+      road,
+      left,
+      right,
+      top,
+      bottom,
+      edges: [(p) => half + across(p), (p) => half - across(p), along, (p) => length - along(p)],
+    })
+  }
+  for (const road of roads)
+    for (const s of road.pieces) add(s.a, s.dx, s.dz, s.end - s.start, road.width, road)
+  for (const { points, width } of roadbeds)
+    for (let i = 1; i < points.length; i++) {
+      const a = points[i - 1],
+        b = points[i]
+      const dx = b.x - a.x,
+        dz = b.z - a.z,
+        length = Math.hypot(dx, dz)
+      if (length > 0) add(a, dx / length, dz / length, length, width)
+    }
+
+  return (road: SurfaceTag, poly: Vertex[]) => {
+    let left = Infinity,
+      right = -Infinity,
+      top = Infinity,
+      bottom = -Infinity
+    for (const p of poly) {
+      left = Math.min(left, p.u)
+      right = Math.max(right, p.u)
+      top = Math.min(top, p.v)
+      bottom = Math.max(bottom, p.v)
+    }
+    let parts = [poly]
+    for (const strip of strips) {
+      if (
+        road === strip.road ||
+        left >= strip.right ||
+        right <= strip.left ||
+        top >= strip.bottom ||
+        bottom <= strip.top
+      )
+        continue
+      const { edges } = strip
+      const kept: Vertex[][] = []
+      for (const part of parts) {
+        // Only split patches with nonzero overlap. A coincident edge
+        // must retain its existing vertical curb face.
+        if (edges.some((edge) => part.every((p) => edge(p) < 1e-6))) {
+          kept.push(part)
+          continue
+        }
+        let inner = part
+        for (const edge of edges) {
+          const outside = clip(inner, (p) => -edge(p))
+          if (outside.length >= 3) kept.push(outside)
+          inner = clip(inner, edge)
+          if (inner.length < 3) break
+        }
+        if (inner.length < 3 || part.some((p) => p.y < 0)) continue
+        // Close the new exposed face down to grade. Clip it against any
+        // subsequent carriageways just like the original curb walls.
+        const foot = (p: Vertex) => ({ ...p, side: p.side - p.y - 0.008, y: -0.008 })
+        for (let i = 0; i < inner.length; i++) {
+          const a = inner[i],
+            b = inner[(i + 1) % inner.length]
+          if (Math.abs(a.u - b.u) + Math.abs(a.v - b.v) < 1e-6) continue
+          if (edges.some((edge) => Math.abs(edge(a)) < 1e-6 && Math.abs(edge(b)) < 1e-6))
+            kept.push([a, b, foot(b), foot(a)])
+        }
+      }
+      parts = kept
+      if (!parts.length) break
+    }
+    return parts
+  }
+}
+
 class Batch {
   xyz: number[] = []
   uv: number[] = []
   meta: number[] = []
   indices: number[] = []
-  constructor(public walk: boolean) {}
+  constructor(
+    public walk: boolean,
+    private trim?: ReturnType<typeof carriageways>,
+  ) {}
   emit(road: SurfaceTag, poly: Vertex[]) {
     if (poly.length < 3) return
     const base = this.xyz.length / 3
@@ -217,6 +329,10 @@ class Batch {
     for (let j = 2; j < poly.length; j++) this.indices.push(base, base + j - 1, base + j)
   }
   patch(road: SurfaceTag, poly: Vertex[]) {
+    if (!this.trim || road.walkLift) return this.project(road, poly)
+    for (const part of this.trim(road, poly)) this.project(road, part)
+  }
+  project(road: SurfaceTag, poly: Vertex[]) {
     const v = poly.map((p) => p.v)
     for (let j = Math.floor(Math.min(...v)); j < Math.max(...v); j++) {
       const row = clip(
@@ -340,25 +456,49 @@ class Batch {
       }
     }
   }
-  draw(road: Road) {
+  draw(road: Road, opposite?: Road | false) {
     for (const end of [road.begin, road.end]) if (end.corner) this.corner(end.corner)
+    if (opposite === false) return
     const h = road.width / 2
     const lift = 0.028 + road.width * 0.0004
+    // The two Seventh Avenue links describe opposing directions with
+    // shared endpoints. Span both outer curb lines with one set of stripes.
+    const surface = opposite
+      ? {
+          ...road,
+          width:
+            road.width +
+            Math.max(
+              ...road.pieces.map(({ a }, i) => {
+                const b = opposite.pieces[i].a
+                return Math.hypot(a.x - b.x, a.z - b.z)
+              }),
+            ),
+        }
+      : road
     for (const [i, seg] of road.pieces.entries()) {
       const make = (t: number, v: number, y: number, sign: number) => {
         const lateral = sign ? sign * (h + v) : v
         // Offset along the miter at a bend, so adjacent profiles meet at
         // the same point even when their independently sampled grades differ.
-        const other =
-          t === seg.start ? road.pieces[i - 1] : t === seg.end ? road.pieces[i + 1] : undefined
+        const pieces = opposite && v < 0 ? opposite.pieces : road.pieces
+        const line = pieces[i]
+        const other = t === seg.start ? pieces[i - 1] : t === seg.end ? pieces[i + 1] : undefined
         const factor = other
-          ? lateral / Math.max(0.8, 1 + seg.dx * other.dx + seg.dz * other.dz)
+          ? lateral / Math.max(0.8, 1 + line.dx * other.dx + line.dz * other.dz)
           : lateral
-        const x = seg.a.x + seg.dx * (t - seg.start) - (seg.dz + (other?.dz ?? 0)) * factor
-        const z = seg.a.z + seg.dz * (t - seg.start) + (seg.dx + (other?.dx ?? 0)) * factor
+        const d = t === seg.end ? line.end - line.start : t - seg.start
+        const x = line.a.x + line.dx * d - (line.dz + (other?.dz ?? 0)) * factor
+        const z = line.a.z + line.dz * d + (line.dx + (other?.dx ?? 0)) * factor
         const u = ((x * cos30 + z * 0.5) / eastScale - grid.x) / grid.step
         const w = ((z * cos30 - x * 0.5) / southScale - grid.z) / grid.step
-        return { u, v: w, side: v, along: t, y: y + lift }
+        return {
+          u,
+          v: w,
+          side: opposite ? (v * surface.width) / road.width : v,
+          along: t,
+          y: y + lift,
+        }
       }
       function piece(
         t0: number,
@@ -382,7 +522,7 @@ class Batch {
         continue
       }
       if (!this.walk) {
-        this.patch(road, piece(seg.start, seg.end, -h, h, 0, 0, 0))
+        this.patch(surface, piece(seg.start, seg.end, -h, h, 0, 0, 0))
         continue
       }
       const lo = road.begin.inset,
@@ -485,9 +625,25 @@ export function pavement(scene: T.Scene, roads: Road[], walks: Road[]) {
   field.magFilter = T.LinearFilter
   field.minFilter = T.LinearMipMapLinearFilter
   field.generateMipmaps = field.needsUpdate = true
+  const opposite = new Map<Road, Road | false>()
+  for (const r of roads) {
+    if (r.name !== '7TH NB AVE N') continue
+    const south = roads.find(
+      (q) =>
+        q.name === '7TH SB AVE N' &&
+        r.begin.name === q.begin.name &&
+        r.end.name === q.end.name &&
+        q.pieces.length === r.pieces.length &&
+        r.width === q.width,
+    )
+    if (south) {
+      opposite.set(r, south)
+      opposite.set(south, false)
+    }
+  }
   for (const walk of [false, true]) {
-    const batch = new Batch(walk)
-    for (const r of roads) batch.draw(r)
+    const batch = new Batch(walk, walk ? carriageways(roads) : undefined)
+    for (const r of roads) batch.draw(r, walk ? undefined : opposite.get(r))
     if (!walk) batch.parking()
     else {
       batch.forecourt()
