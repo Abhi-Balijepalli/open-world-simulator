@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { bedHeight } from './bathymetry.ts'
+import { waterContact } from './waterContact.ts'
 import { clamp, land, terrainHeight, type Player } from './world.ts'
 
 export function chase(camera: T.PerspectiveCamera) {
@@ -123,13 +123,8 @@ export function chase(camera: T.PerspectiveCamera) {
       if (!wet) return limit
       // Looking up can put the boom behind the floor. Test along the
       // entire segment so a camera on the far side of a ridge is blocked too.
-      for (let d = 0.25; d <= limit + 0.25; d += 0.25) {
-        const u = Math.min(d, limit) / reach
-        const x = p.x + offset.x * u,
-          z = p.z + offset.z * u
-        if (land(x, z) || p.y + offset.y * u < bedHeight(x, z) + 0.46) return d - 0.25
-      }
-      return limit
+      const barrier = waterContact(p, offset, limit / reach, 0.46, false)
+      return barrier ? Math.max(0, barrier.distance * reach - 0.25) : limit
     }
     let limit = probe()
     if (orbit && limit < follow * 0.82) {

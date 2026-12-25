@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { radius } from './structure.ts'
 import { sole, type Player } from './world.ts'
+import { submergedFaces } from './submerged.ts'
 
 type Point = { x: number; y: number; z: number }
 const cell = (v: number) => Math.floor(v / 8)
@@ -210,7 +211,7 @@ export function landmarkCollision(scene: T.Scene) {
       if (ny > 0.68 && p.vy <= 0) {
         p.y += (skin - remainder) / ny
         p.vy = 0
-        p.grounded = true
+        p.grounded = p.y >= 0
       } else {
         p.x += (skin - remainder) * nx
         p.y += (skin - remainder) * ny
@@ -228,13 +229,13 @@ export function landmarkCollision(scene: T.Scene) {
     }
     // move() only knows bare-earth support. Follow the contact surface
     // across small downhill changes and let positive thrust release it.
-    if (p.vy <= 0 && !p.grounded) {
+    if (p.y >= 0 && p.vy <= 0 && !p.grounded) {
       end.set(p.x, p.y - 0.06, p.z)
       const support = sweep(p, end)
       if (support.ny > 0.68) {
         p.y -= 0.06 * support.t - skin / support.ny
         p.vy = 0
-        p.grounded = true
+        p.grounded = p.y >= 0
         p.speed = Math.hypot(p.vx, p.vz)
       }
     }
@@ -254,5 +255,5 @@ export function landmarkCollision(scene: T.Scene) {
     })
     return name ? { name, distance } : undefined
   }
-  return { sweep, collide, scan }
+  return { sweep, collide, scan, submerged: () => submergedFaces(data) }
 }

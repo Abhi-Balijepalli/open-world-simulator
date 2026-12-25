@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { bedHeight } from '../src/bathymetry.ts'
+import { waterContact } from '../src/waterContact.ts'
 import { margin } from '../src/flightArea.ts'
 import { flightToggle } from '../src/flightToggle.ts'
 import { land, move, spawn, random, sole, shorelines, terrainHeight } from '../src/world.ts'
@@ -26,6 +27,9 @@ test('boost cannot cross a pier corner between two water samples, but flight cle
             z = point.z + 0.03 * sign * dx
           if (!land(x, z) || land(x - dx / 6, z - dz / 6) || land(x + dx / 6, z + dz / 6)) continue
           const p = swimmer(x - dx / 6, z - dz / 6, 40 * dx, 40 * dz)
+          const ray = waterContact(p, { x: dx, y: 0, z: dz }, 1 / 3)
+          assert.equal(ray?.surface, 'Shoreline')
+          assert.ok(ray.distance > 0 && ray.distance <= 1 / 6 + 1e-9)
           const air = { ...p, y: 200 }
           move(p, 1, 0, 0, true, dt)
           for (const t of [0.25, 0.5, 0.75, 1]) {

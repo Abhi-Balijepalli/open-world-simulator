@@ -67,12 +67,12 @@ export function land(x: number, z: number) {
 // Endpoints alone miss a pilot cutting across the corner of a pier. Sweep
 // the water-side step against the exact edges used by land(), including
 // short spans at canal bends. High passes clear the top of the wall.
-function seawall(p: Player, x: number, z: number, dt: number, height: typeof terrainHeight) {
+export function shoreCrossing(p: Point, x: number, z: number, clears?: (t: number) => boolean) {
   const dx = x - p.x,
     dz = z - p.z
   const last = Math.floor(Math.max(p.z, z) / 50)
   let first = Infinity
-  let tangent: Point | undefined
+  let tangent: (Point & { t: number }) | undefined
   for (let band = Math.floor(Math.min(p.z, z) / 50); band <= last; band++) {
     for (const [a, b] of edges.get(band) ?? []) {
       const ex = b.x - a.x,
@@ -87,14 +87,19 @@ function seawall(p: Player, x: number, z: number, dt: number, height: typeof ter
       if (u < 0 || u > 1) continue
       // A spawn exactly on the water side may move away from the edge.
       if (t === 0 && !land(p.x + dx * 1e-6, p.z + dz * 1e-6)) continue
-      const y = p.y + p.vy * dt * t
-      if (y >= 0 && y >= height(p.x + dx * t, p.z + dz * t) + sole) continue
+      if (clears?.(t)) continue
       first = t
       const length = Math.hypot(ex, ez)
-      tangent = { x: ex / length, z: ez / length }
+      tangent = { x: ex / length, z: ez / length, t }
     }
   }
   return tangent
+}
+function seawall(p: Player, x: number, z: number, dt: number, height: typeof terrainHeight) {
+  return shoreCrossing(p, x, z, (t) => {
+    const y = p.y + p.vy * dt * t
+    return y >= 0 && y >= height(p.x + (x - p.x) * t, p.z + (z - p.z) * t) + sole
+  })
 }
 
 export type Block = { x: number; z: number; w: number; d: number; h: number }

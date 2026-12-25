@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import { bedHeight } from '../src/bathymetry.ts'
 import { seabed } from '../src/seabed.ts'
+import { waterContact } from '../src/waterContact.ts'
 import { land, move, spawn, sole } from '../src/world.ts'
 
 const bays = [
@@ -51,6 +52,27 @@ test('seabed triangles match contact across grid diagonals, travel, quality and 
     camera.position.set(x, -1, z)
     update(1, camera, i % 4)
     parent.updateMatrixWorld(true)
+    // Compare the analytic trace with the actual indexed triangles,
+    // including diagonals, integer grid origins and a vertical shot.
+    for (const [dx, dz] of [
+      [0, 0],
+      [1, 0],
+      [0, -1],
+      [-1, 1],
+      [1, -1],
+      [-0.23, 0.56],
+      [0.57, 0.33],
+    ]) {
+      ray.set(camera.position, new T.Vector3(dx, -2, dz).normalize())
+      const [floor] = ray.intersectObject(ground, false)
+      const barrier = waterContact(camera.position, ray.ray.direction, 100)
+      if (barrier.surface === 'Shoreline') {
+        assert.ok(barrier.distance < floor.distance)
+        continue
+      }
+      assert.equal(barrier.surface, 'Seabed')
+      assert.ok(Math.abs(barrier.distance - floor.distance) < 1e-5)
+    }
     for (const [dx, dz] of [
       [0.21, 0.31],
       [0.6, 0.84],

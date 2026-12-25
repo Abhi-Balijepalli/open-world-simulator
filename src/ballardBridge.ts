@@ -123,8 +123,11 @@ class Panels {
   }
 }
 
-// Concrete counterweight houses and angled timber guide walls. Their feet
-// extend through the simulator's common tidal plane, below the real canal.
+// The underwater supports are approximate. Bury their toes in the simulated
+// canal bed so the divers' view and the solid geometry remain continuous.
+const embed = -16
+
+// Concrete counterweight houses and angled timber guide walls.
 function machinery(masonry: Panels, steel: Panels, trim: Panels, lights: Panels) {
   const rand = random(1917)
   for (const end of signs) {
@@ -135,6 +138,14 @@ function machinery(masonry: Panels, steel: Panels, trim: Panels, lights: Panels)
     masonry.box(0xe6d9c0, 0, 19.63, z, 17.4, 1.12, 14.04)
     masonry.box(0xd3c8b1, 0, 18.73, z, 17.03, 0.33, 14.13)
     for (const side of signs) {
+      // Each cap bears on two rows of piles. Leave a swimmable gap
+      // between the rows all the way out to the navigation channel.
+      for (const row of [2.65, 6.65]) {
+        const column = side * row
+        masonry.box(cement, column, -1.28, z, 1.93, 0.57, 13.26)
+        for (const dz of [-5.45, 0, 5.45])
+          masonry.box(dark, column, (embed - 1.4) / 2, z + dz, 1.32, -1.4 - embed, 1.48)
+      }
       const x = 8.42 * side
       for (const k of signs) {
         masonry.beam(0xc5bdab, V(x * 1.046, 0, z + 5.86 * k), V(x, 19, z + 5.8 * k), 1.27, 1.67)
@@ -165,7 +176,7 @@ function machinery(masonry: Panels, steel: Panels, trim: Panels, lights: Panels)
       ]) {
         for (let j = 0; j < 6; j++) {
           const p = from.clone().lerp(to, j / 6)
-          steel.box(0x45392e, p.x, 0.91, p.z, 0.54, 3.92, 0.54)
+          steel.box(0x45392e, p.x, (2.87 + embed) / 2, p.z, 0.54, 2.87 - embed, 0.54)
           trim.box(0xad9981, p.x, 2.88, p.z, 0.58, 0.1, 0.58)
         }
         for (const level of [0.53, 1.15, 1.77, 2.4]) {
@@ -473,7 +484,8 @@ export function ballardBridge(scene: T.Scene) {
         b = width(z, 1) - 1.12
       masonry.box(cement, (a + b) / 2, y - 0.58, z, b - a, 1.36, 1.22)
       for (const x of [a + 1.08, 0, b - 1.08]) {
-        masonry.box(0xd8d8cf, x, (y - 1.5) / 2, z, 1.19, y + 1.5, 1.09)
+        const base = Math.abs(z) < 240 ? embed : -1.5
+        masonry.box(0xd8d8cf, x, (y + base) / 2, z, 1.19, y - base, 1.09)
         masonry.box(cement, x, y - 1.44, z, 1.96, 0.56, 1.45)
         masonry.box(dark, x, 0.29, z, 1.58, 2.18, 1.58)
       }

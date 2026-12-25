@@ -21,4 +21,6 @@ The highest returns on the green operator house roof were about 28.9 m. The tend
 
 ## Play checks and limits
 
+The submerged piles and the lower ends of the timber fenders are modeled to meet the simulated canal bed. Their spacing and depth are approximate. The pilot, camera and scanner use the same solid triangles as the underwater view. Run `node --experimental-strip-types --test tests/submerged.test.mjs` to check the footings and the open channel.
+
 Run `node --test tests/ballard-bridge.test.mjs` for deck heights, chamber and underside collision, landing, walking and lift-off. The end ramps blend into the coarser terrain model. The game flattens inland water to zero while surveyed water near the bridge was approximately 5.6 m. This increases visible clearance relative to [SDOT's 44 ft figure](https://www.seattle.gov/transportation/projects-and-programs/programs/bridges-stairs-and-other-structures/bridges). The simulated lanes repeat at the ends of the approaches. Bridge opening sequences and individual drawbridge machinery are outside this fixed configuration.

@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { bedHeight, bedVertex, shorelines } from './bathymetry.ts'
 import { random } from './world.ts'
+import { concreteTexture } from './streetTextures.ts'
 
 // Four metre seamless tidal ripples, loose grit and small embedded pebbles.
 // Differentiate the same relief used to shade the edges of the grains.
@@ -304,7 +305,7 @@ function contacts(sample: typeof bedHeight) {
   return { mesh, mark, finish }
 }
 
-export function seabed(parent: T.Object3D) {
+export function seabed(parent: T.Object3D, foundations?: T.BufferGeometry) {
   const surface = sediment()
   const side = radius * 2
   const g = new T.PlaneGeometry(side, side, side, side).rotateX(-Math.PI / 2)
@@ -320,6 +321,14 @@ export function seabed(parent: T.Object3D) {
   floor.frustumCulled = false
   const wall = quay(surface.map)
   wall.name = 'Submerged shoreline'
+  if (foundations) {
+    const supports = new T.Mesh(
+      foundations,
+      new T.MeshLambertMaterial({ map: concreteTexture(), vertexColors: true, side: T.DoubleSide }),
+    )
+    supports.name = 'Submerged foundations'
+    parent.add(supports)
+  }
   // Reuse the vertices for thousands of nearby scatter points instead
   // of evaluating the bathymetry function three times for each contact.
   function sample(x: number, z: number) {
