@@ -30,6 +30,7 @@ def check(page, site, folder):
     page.evaluate("document.fonts.ready")
     for w, h in [
         (320, 320),
+        (320, 400),
         (390, 420),
         (480, 550),
         (320, 568),
@@ -42,6 +43,12 @@ def check(page, site, folder):
         page.set_viewport_size({"width": w, "height": h})
         assert page.evaluate(
             """() => {
+          const note = document.querySelector('.fanNotice').getBoundingClientRect()
+          const brand = document.querySelector('.flightLabel').getBoundingClientRect()
+          if (!note.height || note.top < 0 || note.bottom > brand.top) return false
+          const api = document.getElementById('apiChoice').getBoundingClientRect()
+          const play = document.getElementById('play').getBoundingClientRect()
+          if (api.top < play.bottom) return false
           for (const id of ['play','watchTrailer','useGL','useGPU']) {
             const el = document.getElementById(id)
             const r = el.getBoundingClientRect()

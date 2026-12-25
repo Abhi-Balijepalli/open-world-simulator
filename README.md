@@ -1,4 +1,4 @@
-# Iron Man Open World Simulator
+# Emerald City — Seattle Flight Simulator
 
 A single-player browser sandbox about powered flight, a changing Seattle and the people who live there. Fly between Seattle Center, Elliott Bay, Interbay and Ballard, switch between an external camera and a helmet view, and see what happens when a fast-moving suit meets a fragile world.
 

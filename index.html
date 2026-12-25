@@ -6,11 +6,15 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="theme-color" content="#0a1e26" />
     <link rel="stylesheet" href="/src/arrival.css" />
-    <title>Iron Man Open World Simulator • Seattle</title>
+    <title>Emerald City — Seattle Flight Simulator</title>
   </head>
   <body>
     <video id="bayApproach" muted playsinline preload="none" aria-hidden="true" hidden></video>
     <section id="arrival" aria-labelledby="gameTitle">
+      <p class="fanNotice" role="note">
+        <strong>Strictly non-commercial</strong>
+        <span>A fan project built for fun.</span>
+      </p>
       <div class="intro">
         <div class="flightLabel">
           <svg viewBox="0 0 52 49" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true">
@@ -19,7 +23,7 @@
           </svg>
           Seattle, Washington
         </div>
-        <h1 id="gameTitle">Iron Man <span>Open World Simulator</span></h1>
+        <h1 id="gameTitle">Emerald City <span>Seattle Flight Simulator</span></h1>
         <p class="mapCredit">Built from Seattle street and building data</p>
         <div class="launchControls">
           <button id="play" type="button" aria-keyshortcuts="Enter" disabled>
@@ -70,9 +74,9 @@
         </div>
       </div>
       <button id="skipApproach" type="button" aria-keyshortcuts="Escape" hidden>Skip intro <kbd>Esc</kbd></button>
-      <noscript>Enable JavaScript to play Iron Man Open World Simulator.</noscript>
+      <noscript>Enable JavaScript to play Emerald City — Seattle Flight Simulator.</noscript>
     </section>
-    <canvas id="world" aria-label="Iron Man Open World Simulator in Seattle"></canvas>
+    <canvas id="world" aria-label="Emerald City — Seattle Flight Simulator"></canvas>
     <div id="openingDialogue" hidden>
       <span>Wake up. Daddy’s home.</span>
       <span>Welcome home, sir.</span>
@@ -99,7 +103,7 @@
             />
           </svg>
           <div>
-            <h1>IRON MAN</h1>
+            <h1>EMERALD CITY</h1>
             <small><b></b> SEATTLE, WA</small>
           </div>
         </div>
@@ -310,7 +314,7 @@
         <p id="mapStatus" role="status">Files stay on your device.</p>
       </div>
       <div id="credits">
-        <h3>Iron Man Open World Simulator</h3>
+        <h3>Emerald City — Seattle Flight Simulator</h3>
         <p>Original flight simulation and procedural scenery • Apache 2.0</p>
         <div id="characterCredit" hidden>
           <h3>Local suit</h3>

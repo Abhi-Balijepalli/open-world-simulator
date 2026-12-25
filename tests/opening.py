@@ -83,7 +83,9 @@ def play(page, args):
         ),
     )
     page.goto(url)
-    expect(page.locator("#gameTitle")).to_have_text("Iron Man Open World Simulator")
+    expect(page).to_have_title("Emerald City — Seattle Flight Simulator")
+    expect(page.locator("#gameTitle")).to_have_text("Emerald City Seattle Flight Simulator")
+    expect(page.get_by_role("note")).to_have_text("Strictly non-commercial A fan project built for fun.")
     assert page.evaluate("!window.output") and not media, media
 
     def linked(name):
