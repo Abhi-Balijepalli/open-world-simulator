@@ -1,4 +1,7 @@
 import test from 'node:test'
+import { Scene } from 'three'
+import { monorail } from '../src/campus-transit.ts'
+import { landmarkCollision } from '../src/landmarkCollision.ts'
 import assert from 'node:assert/strict'
 import { footprints, northFootprints } from '../src/footprints.ts'
 import { grid, land, inside, terrainHeight } from '../src/world.ts'
@@ -87,6 +90,37 @@ test('flight arrivals follow the queried street above terrain and exclude non-su
   }
   assert.equal(visits.section(-1), undefined)
   assert.equal(visits.section(streets.findIndex((r) => /TUNNEL/.test(r.name))), undefined)
+})
+
+test('Fifth Avenue keeps the monorail supports out of the camera and flight path', (t) => {
+  const prior = globalThis.document
+  t.after(() => {
+    globalThis.document = prior
+  })
+  globalThis.document = { createElement: () => ({ getContext: () => ({ fillText() {} }) }) }
+  const scene = new Scene()
+  monorail(scene)
+  const solid = landmarkCollision(scene)
+  const sightline = (from, to) => solid.sweep(from, to, 0.17, 0.17).t * from.distanceTo(to)
+  const origin = { x: 704, z: -5778 }
+  const center = streetVisits([]).nearest('5TH AVE', origin)
+  const arrival = streetVisits([], terrainHeight, sightline).nearest('5TH AVE', origin)
+  assert.equal(arrival.id, center.id)
+  const approach = ({ player: p }) => {
+    const point = (m) => ({ x: p.x - m * Math.sin(p.yaw), z: p.z + m * Math.cos(p.yaw), y: p.y })
+    return solid.sweep(point(-6), point(10)).name
+  }
+  assert.equal(approach(center), 'Monorail guideway')
+  assert.equal(approach(arrival), '')
+})
+
+test('Aurora arrival avoids the abrupt trench walls ahead of the portal', () => {
+  const { player: p } = streetVisits([]).nearest('AURORA AVE N', { x: -660, z: 362 })
+  assert.ok(Math.hypot(p.x - 463, p.z + 6) < 50)
+  for (let m = -8; m <= 28; m += 2) {
+    const y = terrainHeight(p.x - m * Math.sin(p.yaw), p.z + m * Math.cos(p.yaw))
+    assert.ok(Math.abs(y - (p.y - 3.65)) < 3)
+  }
 })
 
 test('passages fit the source lot, clear all road probes and ignore foreign footprints', () => {
