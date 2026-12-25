@@ -262,10 +262,13 @@ export function shoal(parent: T.Group) {
     away = new T.Vector3(),
     travel = new T.Vector3(),
     eye = new T.Vector3(),
+    lastPilot = new T.Vector3(Infinity, Infinity, Infinity),
     side = new T.Vector3()
   const body = new T.Object3D()
   return (t: number, camera: T.Camera, p: Player, quality: number) => {
     let count = 0
+    const jumped = lastPilot.distanceToSquared(point.set(p.x, p.y, p.z)) > 12 ** 2
+    lastPilot.copy(point)
     travel.set(p.vx, p.vy, p.vz)
     const speed = travel.length()
     const range = 1.35 + Math.min(2.45, speed * 0.12)
@@ -276,7 +279,7 @@ export function shoal(parent: T.Group) {
       for (let i = 0; i < n; i++) {
         const f = group.fish[i]
         const gap = t - f.last,
-          reset = gap > 0.3 || gap < 0
+          reset = jumped || gap > 0.3 || gap < 0
         const dt = reset ? 0 : gap
         f.last = t
         const { seed, slot, escape, heading } = f
@@ -336,6 +339,11 @@ export function shoal(parent: T.Group) {
         body.rotation.set(pitch, turn, 0.19 * Math.sin(bob) + 0.15 * Math.sin(3 * a), 'YXZ')
         if (reset) heading.copy(body.quaternion)
         else heading.slerp(body.quaternion, 1 - Math.exp(-dt * (9 + 13 * alert)))
+        // A chase camera can pass through the school behind the pilot.
+        // Keep that fish swimming but avoid slicing it across the near plane.
+        if (reset) f.beat = seed
+        f.beat += dt * alert * 22
+        if (point.distanceToSquared(camera.position) < 0.38 ** 2) continue
         body.position.copy(point)
         body.quaternion.copy(heading)
         body.scale.setScalar(f.length)
@@ -348,8 +356,6 @@ export function shoal(parent: T.Group) {
         const flash = Math.abs(side.dot(eye.normalize())) ** 38
         const light = 0.97 + 0.16 * Math.sin(seed) + 1.16 * flash
         mesh.setColorAt(count, tint.setRGB(light * 0.89, light, light * 1.03))
-        if (reset) f.beat = seed
-        f.beat += dt * alert * 22
         const phase = t * (16 + Math.cos(seed) * 2) + f.beat
         const stroke = 0.71 + 0.34 * alert
         sample.morphTargetInfluences![0] = stroke * Math.cos(phase)

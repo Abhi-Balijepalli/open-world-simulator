@@ -5,6 +5,7 @@ import { clamp, land, terrainHeight, type Player } from './world.ts'
 export function chase(camera: T.PerspectiveCamera) {
   const pivot = new T.Vector3(),
     end = new T.Vector3(),
+    up = new T.Vector3(),
     offset = new T.Vector3()
   let distance = 4.6,
     roll = 0,
@@ -14,6 +15,7 @@ export function chase(camera: T.PerspectiveCamera) {
     pull = 0,
     dip = 0,
     priorVertical = 0,
+    priorSpeed = 0,
     priorGround = false,
     obstructed = false,
     landing = 0,
@@ -45,7 +47,8 @@ export function chase(camera: T.PerspectiveCamera) {
     pivot.set(p.x, p.y, p.z)
     // Clear the camera springs on fast travel, including returning home
     // during a turn. Keep the view axis fixed on the pilot's aim.
-    const jump = last.distanceTo(pivot) > Math.max(9, 490 * dt)
+    const jump = last.distanceTo(pivot) > 2 + Math.max(priorSpeed, p.speed) * dt
+    priorSpeed = p.speed
     // Model suspension travel as a damped compression and rebound. The
     // physical eye and boot colliders stay fixed on the contact surface.
     if (jump || !shake || orbit) landing = 0
@@ -75,7 +78,8 @@ export function chase(camera: T.PerspectiveCamera) {
     const vibration = shake ? Math.sin(performance.now() * 0.077) * high * 0.00085 : 0
     const pitch = p.pitch + tilt
     camera.rotation.set(pitch + vibration, Math.PI - p.yaw + orbit, roll, 'YXZ')
-    const fov = T.MathUtils.damp(camera.fov, 57 + (shake ? high * 17 : 0), 6, dt)
+    const target = 57 + (shake ? high * 17 : 0)
+    const fov = jump ? target : T.MathUtils.damp(camera.fov, target, 6, dt)
     if (Math.abs(fov - camera.fov) > 0.0001) {
       camera.fov = fov
       camera.updateProjectionMatrix()
@@ -89,16 +93,36 @@ export function chase(camera: T.PerspectiveCamera) {
     const height =
       center + 0.22 * high + dip - compression * 0.44 - Math.max(0, center - 0.33) * streetHeight
     const length = follow + 0.35 * high + pull - 0.63 * shoulder
+    const wet = p.y < 0
+    const surface = wet ? -0.1 : 0.1
+    const aimBoom = () => {
+      const lift = height - 0.21 * shoulder
+      offset.set(1.16 * shoulder + side, lift, length).applyQuaternion(camera.quaternion)
+      const shift = surface - (p.y + offset.y)
+      if (wet ? shift >= 0 : shift <= 0) return
+      // A boom aimed inland can stop at the seawall while its eye is
+      // still over water. Skip the water plane only for dry land trips.
+      if (!wet && land(p.x, p.z) && land(p.x + offset.x, p.z + offset.z)) return
+      // Slide along camera-up while the pilot stays in the middle half
+      // of the frame. At steeper angles retract along the boom instead.
+      // Clamping world Y alone can put the camera in front of the pilot.
+      up.set(0, 1, 0).applyQuaternion(camera.quaternion)
+      const room = length * 0.27
+      const slide = clamp(shift / Math.max(0.001, up.y), -room - lift, room - lift)
+      offset.addScaledVector(up, slide)
+      if (Math.abs(shift - slide * up.y) > 1e-6) {
+        offset.multiplyScalar(clamp((surface - p.y) / offset.y, 0, 1))
+      }
+    }
     const probe = () => {
-      offset
-        .set(1.16 * shoulder + side, height - 0.21 * shoulder, length)
-        .applyQuaternion(camera.quaternion)
+      aimBoom()
+      const reach = offset.length()
+      if (reach < 0.001) return 0
       end.copy(pivot).add(offset)
-      const limit = clearance(pivot, end)
-      if (p.y >= 0) return limit
+      const limit = Math.min(reach, clearance(pivot, end))
+      if (!wet) return limit
       // Looking up can put the boom behind the floor. Test along the
       // entire segment so a camera on the far side of a ridge is blocked too.
-      const reach = offset.length()
       for (let d = 0.25; d <= limit + 0.25; d += 0.25) {
         const u = Math.min(d, limit) / reach
         const x = p.x + offset.x * u,
@@ -125,14 +149,12 @@ export function chase(camera: T.PerspectiveCamera) {
         }
       }
       camera.rotation.y = best
-      offset
-        .set(1.16 * shoulder + side, height - 0.21 * shoulder, length)
-        .applyQuaternion(camera.quaternion)
+      aimBoom()
     }
     distance = jump ? limit : Math.min(limit, T.MathUtils.damp(distance, limit, 9, dt))
     // A little extra clearance on exit prevents rapid view changes when
     // moving along a fence. A map jump always starts with a fresh probe.
-    const threshold = obstructed && !jump ? 1.52 : 1.23
+    const threshold = (obstructed && !jump ? 1.52 : 1.23) + (wet ? 0.3 : 0)
     obstructed = distance < Math.min(follow - 0.05, threshold)
     if (obstructed) {
       if (orbit) camera.rotation.set(p.pitch + vibration, Math.PI - p.yaw, roll, 'YXZ')
