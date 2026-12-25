@@ -18,7 +18,9 @@
     "docs/asset-library/ballard.md",
     "docs/asset-library/locks.md",
     "docs/asset-library/interbay.md",
-    "docs/asset-library/commons.md"
+    "docs/asset-library/commons.md",
+    "docs/asset-library/architecture.md",
+    "docs/asset-library/roofscape.md"
   ],
   "assets": [
     {

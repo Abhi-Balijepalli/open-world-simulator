@@ -37,6 +37,9 @@ SCENES = [
     ("bridge", "Salmon Bay · Ballard Bridge", "Ballard Bridge"),
     ("ballard", "Ballard · Market Street district", "Ballard"),
     ("locks", "Ballard Locks · west passage", "Ballard Locks"),
+    ("market", "NW Market Street · masonry and glass", "Market Street"),
+    ("fifth", "Fifth Avenue · twilight", "Fifth Avenue"),
+    ("shops", "Ballard Avenue · window lighting", "Ballard Avenue"),
 ]
 
 
@@ -234,6 +237,22 @@ def exercise(page, args, report):
             check(False, title, "Below 30 FPS or a p95 interval over 50 ms", True)
         print(f"{title} · {stats['fps']:.1f} FPS · p95 {stats['p95Ms']:.1f} ms", flush=True)
 
+        if key in ("market", "fifth", "shops"):
+            windows = scene["frontage"] = ev("hit=>audit.shopfronts(hit)", key == "shops")
+            check(
+                windows["initial"] > 70,
+                title,
+                f'{windows["count"]} display panels nearby · {windows["initial"]} light units on the pavement',
+            )
+            if key == "shops":
+                check(
+                    windows.get("hit")
+                    and windows["hp"] < 3
+                    and windows["broken"] < windows["initial"] * 0.5
+                    and windows["repaired"] == windows["initial"],
+                    "Shop lighting after a strike and repair",
+                    f'Light before {windows["initial"]}, after impact {windows.get("broken")}, after repair {windows.get("repaired")}',
+                )
     end = report["particles"] = ev("audit.particles()")
     samples = [s["performance"] for s in report["scenes"]]
     if require_gpu:
@@ -329,7 +348,7 @@ nav{{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin:
 <nav aria-label="Inspect scenes">{''.join(navigation)}</nav>
 <table>{checks}</table><p>Ground gaps use the lowest rendered wheel vertex or the supporting shoe against the pavement mesh.
 Review thresholds are 25 mm for tires and 40 mm for shoes. The independent WebGPU probe checks device support.
-Grass roots should sit within 5 cm below the terrain. Frame intervals exclude screenshots and contact sampling. Open a frame at full size to judge materials and movement.</p>
+Grass roots should sit within 5 cm below the terrain. Shop light readings sum the warm and cool channels at 94 cm outside the glass, on a scale of 0 to 494. Frame intervals exclude screenshots and contact sampling. Open a frame at full size to judge materials and movement.</p>
 <a href="report.json">Measurements and particle counters</a></header>
 {''.join(gallery)}</body></html>"""
 

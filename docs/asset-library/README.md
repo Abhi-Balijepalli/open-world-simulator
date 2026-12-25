@@ -1,11 +1,11 @@
 # Seattle Center asset inventory
 
-See the [vertical slice guide](../vertical-slice.md) for gameplay and the [performance report](../performance/README.md) for browser measurements. The [manifest](manifest.json) records 30 public source files totaling 35,805,305 bytes at the 2026-12-24 check. Transfer size varies with bundling, compression, caching, font support and optional features.
+See the [vertical slice guide](../vertical-slice.md) for gameplay and the [performance report](../performance/README.md) for browser measurements. The [manifest](manifest.json) records 33 public source files totaling 37,617,969 bytes at the 2026-12-24 check. Transfer size varies with bundling, compression, caching, font support and optional features.
 
 | Source group | Files | Contents |
 | --- | ---: | --- |
 | Loading screen | 1 | [Space Needle terrace](needle-terrace.webp) captured in the game without a pilot |
-| Environment and surface detail | 7 | Poly Haven sunset HDR, turf color and five asphalt and concrete maps |
+| Environment and surface detail | 10 | Poly Haven sunset HDR, turf color, five road maps and three Red Brick 03 maps |
 | Aerial imagery and vegetation | 6 | Four NAIP orthophotos and two tree crown estimates |
 | Geographic layers | 9 | Streets, paths, buildings, roof estimates, terrain and water |
 | Fonts and optional map reader | 7 | Space Grotesk and Barlow Condensed in WOFF and WOFF2, plus the SQLite WebAssembly module |
@@ -33,6 +33,7 @@ The project's original modeling code uses [Apache 2.0](../../LICENSE). The geogr
 | Content | Sources and limits |
 | --- | --- |
 | Needle and Seattle Center | [Campus models](campus.md), [Memorial Stadium construction](stadium.md), [Needle survey extraction](../../tools/geography/needle.py) and [static collision coverage](landmark-collision.md). The crown, frame, pavilion and visitor terrace have changed since the original campus counts. |
+| Shopfronts, wall finishes and glass | [Street architecture, lighting and measured views](architecture.md) |
 | Downtown and nearby blocks | [Ten downtown towers](skyline.md), [Belltown profiles](belltown.md), [KOMO Plaza](plaza.md) and [roof fixtures](roofscape.md). Architectural photos informed the original geometry. Upper profiles and equipment placement include estimates. [Raised equipment tests](../../tests/roof-contact.test.mjs) cover newer collision support. |
 | Waterfront | [Pier 57, Pier 58 and Great Wheel](waterfront.md). The 42 cabins move independently of the static support collision mesh. |
 | Streets and people | [Pavement and street furniture](streets.md), [outlying roads](distant-streets.md), [updated sedan and utility models](commuter-cars.md) and [pedestrian variation](pedestrians.md). Street widths, lane markings, signals and walking routes include assumptions. |
@@ -55,7 +56,7 @@ Without options both tools check local files without writing. The asset checker 
 
 ## Distribution review on 2026-12-24
 
-- [Poly Haven licenses its assets under CC0](https://polyhaven.com/license). The sky, turf and five road material files were checked individually against the [Belfast Sunset](https://polyhaven.com/a/belfast_sunset_puresky), [Leafy Grass](https://polyhaven.com/a/leafy_grass), [Asphalt 02](https://polyhaven.com/a/asphalt_02) and [Concrete Floor 02](https://polyhaven.com/a/concrete_floor_02) records. The sky is lighting artwork photographed outside Seattle. The manifest records contributors and file fingerprints.
+- [Poly Haven licenses its assets under CC0](https://polyhaven.com/license). The sky, turf, five road material files and three masonry maps were checked individually against the [Belfast Sunset](https://polyhaven.com/a/belfast_sunset_puresky), [Leafy Grass](https://polyhaven.com/a/leafy_grass), [Asphalt 02](https://polyhaven.com/a/asphalt_02), [Red Brick 03](https://polyhaven.com/a/red_brick_03) and [Concrete Floor 02](https://polyhaven.com/a/concrete_floor_02) records. The sky is lighting artwork photographed outside Seattle. The manifest records contributors and file fingerprints.
 - [USGS 3DEP](https://www.usgs.gov/3d-elevation-program/) and [USDA NAIP](https://www.usda.gov/sites/default/files/documents/3_10_10_Coppess_Admin_FSA_House_Ag.pdf#page=11) permit unrestricted reuse of these public mapping products. The [USGS NAIP catalog](https://www.usgs.gov/centers/eros/science/usgs-eros-archive-aerial-photography-national-agriculture-imagery-program-naip) describes the image products. The [source log](../../data/terrain-sources.json) pins the imagery and terrain requests. The crown estimates use these products and USGS point clouds. Derived roof heights are indexed to OSM outlines and accompany them under ODbL.
 - Preserve [OpenStreetMap attribution](https://www.openstreetmap.org/copyright), the [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) terms and machine-readable downloads for the four derived databases. The [OpenMapTiles schema](https://github.com/openmaptiles/openmaptiles/blob/master/LICENSE.md) has a separate CC BY 4.0 credit. Keep the map caption and linked credits. See [map sources](../../data/SOURCES.md) for snapshot dates, transformations and source archives.
 - The [Seattle Streets listing](https://data.seattle.gov/dataset/Seattle-Streets/w3hh-bqt5) gives an accuracy disclaimer. The [city policy](https://www.seattle.gov/documents/Departments/Tech/OpenData/COS_OpenDataPolicy.pdf#page=4) supports reuse of open datasets. [Portal terms](https://data.seattle.gov/stories/s/Data-Policy/6ukr-wvup/) restrict commercial use of lists of people. This subset contains street names, widths and coordinates only. Confirm the [intermediate filtered dataset's terms](https://github.com/zwake313/seattle-walkability/tree/382cb05a31555935b06ee1954ae4a939db84dc25) before a public package. Both [user-supplied archives](../geographic-controls.md) stay local.

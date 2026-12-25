@@ -371,7 +371,63 @@
     ).length
     return { moving }
   }
+  // Measure the light texture itself, before fog, tone mapping or HUD.
+  // A visible warm bitmap on a window alone should never pass this check.
+  async function shopfronts(damage) {
+    let field
+    scene.traverse((o) => {
+      field ??= o.material?.userData?.fronts
+    })
+    if (!field) throw Error('Cannot find shop illumination on pavement')
+    const panel = []
+    for (const b of sim.buildings)
+      if (b.windows?.length > 1 && b.hp === 3) {
+        for (const pane of b.windows) {
+          const d = distance(pane, camera.position)
+          if (d < 36 && !pane.house) panel.push({ pane, d, b })
+        }
+      }
+    panel.sort((a, b) => a.d - b.d)
+    const span = field.span
+    const probe = new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true })
+    const light = (pane) => {
+      const { x, z, dx, dz } = pane,
+        n = Math.hypot(dx, dz)
+      const canvas = field.map.image
+      const scale = canvas.width / span
+      const u = Math.floor((x - field.origin.x - (0.94 * dz) / n + span * 0.5) * scale)
+      const v = Math.floor((z - field.origin.y + (0.94 * dx) / n + span * 0.5) * scale)
+      probe.drawImage(canvas, u, v, 1, 1, 0, 0, 1, 1)
+      const [r, g] = probe.getImageData(0, 0, 1, 1).data
+      return Math.max(0, r - 8) + Math.max(0, g - 8)
+    }
+    const sample = panel.find(({ pane }) => light(pane) > 70)
+    if (!sample) return { count: panel.length, initial: 0 }
+    const { pane, b } = sample
+    const result = { count: panel.length, initial: light(pane), tile: pane.tile }
+    if (damage) {
+      const { x, z, dx, dz } = pane,
+        n = Math.hypot(dx, dz)
+      const origin = camera.position.clone().set(x - (2 * dz) / n, b.base + 1.81, z + (2 * dx) / n)
+      const direction = origin.clone().set(dz, 0, -dx)
+      try {
+        result.hit = sim.physics.projectile(origin, direction, 5)
+        await frame()
+        await frame()
+        result.hp = b.hp
+        result.broken = light(pane)
+      } finally {
+        sim.physics.reset()
+        await frame()
+        await frame()
+        result.repaired = light(pane)
+      }
+    }
+    return result
+  }
+
   window.audit = {
+    shopfronts,
     hardware,
     place,
     subject,
