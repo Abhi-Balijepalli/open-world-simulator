@@ -153,6 +153,23 @@ def exercise(page):
     reset()
     print("Ground cutoff, takeoff, heavy landing and return to hover passed", flush=True)
 
+    for landing in ("f", "Shift+f"):
+        key("m")
+        page.select_option("#viewpoint", label="Bay hover")
+        page.click("#visit")
+        wait("sim.p.y === 1.74 && vectorQA.hover()")
+        with held(page, "Shift"), held(page, "d"):
+            wait("sim.p.speed > 345")
+        key(landing)
+        wait("sim.lift.braking && sim.suit.drive.retro > .4")
+        # Check intermediate frames as well. Buoyancy can hide an unintended dive.
+        wait("sim.p.y < 0 || !sim.lift.active")
+        assert page.evaluate("sim.p.y >= 0 && sim.p.y < .0001 && sim.p.speed === 0")
+        key("f")
+        wait("sim.p.y > 2.44 && !sim.lift.active && vectorQA.hover()")
+    reset()
+    print("Boost braking, surface touchdown and relaunch passed", flush=True)
+
 
 def measure(page):
     """Time live browser frames over the bay after warming both views."""

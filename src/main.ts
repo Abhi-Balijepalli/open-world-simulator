@@ -506,7 +506,8 @@ window.onkeydown = (e) => {
     openPage('Settings')
     return
   }
-  if (e.code === 'KeyI') {
+  // A weapon still winding up must keep the reticle on the flight heading.
+  if (e.code === 'KeyI' && !reactor.state.locked && weapons.ready) {
     sceneryCamera(false)
     if (first) view()
     controls.orbit = controls.orbit ? 0 : Math.PI
@@ -661,7 +662,7 @@ function tick(now: number) {
       assisted ? lift.vertical(p, dt / steps) : vertical,
       boost,
       dt / steps,
-      braking,
+      braking || lift.braking,
       !!key('KeyG'),
       pavementHeight,
     )
@@ -706,7 +707,7 @@ function tick(now: number) {
     freefall: !!key('KeyG'),
     forward,
     strafe,
-    braking,
+    braking: braking || lift.braking,
     hit,
     crouch: !!key('KeyC'),
   }
