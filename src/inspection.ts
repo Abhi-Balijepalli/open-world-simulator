@@ -63,7 +63,13 @@ export function inspection(
     const fps = (1000 * count) / (now - times[0])
     const traffic = contacts()
     const fx = particles.stats()
-    const gap = (n: number, y: number) => (n ? `${n} · ${(100 * y).toFixed(1)} cm` : 'None nearby')
+    const gap = (index: number, n: number, y: number, limit: number) => {
+      const warning = n > 0 && y >= limit
+      rows[index].classList.toggle('warning', warning)
+      rows[index].textContent = n
+        ? `${warning ? 'Check · ' : ''}${n} · ${(1000 * y).toFixed(1)} mm`
+        : 'None nearby'
+    }
     const elevation = pavementHeight(p.x, p.z)
     rows[0].textContent =
       count > 2
@@ -73,9 +79,10 @@ export function inspection(
     rows[2].textContent = land(p.x, p.z)
       ? pavementKind(p.x, p.z) + ' · ' + Math.max(0, p.y - sole - elevation).toFixed(1) + ' m'
       : 'Water'
-    rows[3].textContent = gap(traffic.feet, traffic.maxFootGap)
-    rows[4].textContent = gap(traffic.tires, traffic.maxTireGap)
+    gap(3, traffic.feet, traffic.maxFootGap, 0.04)
+    gap(4, traffic.tires, traffic.maxTireGap, 0.025)
     rows[5].textContent = (fx.backend === 'webgpu' ? 'WebGPU' : 'CPU') + ' · ' + fx.active + ' live'
+    rows[6].textContent = String(fx.bounces)
   }
   return { toggle, sample }
 }
