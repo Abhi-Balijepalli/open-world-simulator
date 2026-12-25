@@ -3,12 +3,13 @@ import { grid, inside, land, random, terrainHeight, type Point } from './world.t
 import { roadbeds } from './distantStreets.ts'
 import { sharedStreetProfiles, streetKind } from './streetProfiles.ts'
 import { streetLine } from './urbanNetwork.ts'
+import { junction, signJunctions } from './streetBlades.ts'
 import { margin } from './flightArea.ts'
 import crowns from '../assets/vegetation/crowns.json' with { type: 'json' }
 import northern from '../assets/vegetation/north-crowns.json' with { type: 'json' }
 
 export type Fixture = Point & { dx: number; dz: number; sign: number; road: number }
-type Cross = Fixture & { name: string; other: string }
+type Cross = Fixture & { name: string; other: string; across: { dx: number; dz: number } }
 type Footprint = Pick<Building, 'ring'>
 const key = (x: number, z: number) => x * 65536 + z
 
@@ -94,21 +95,10 @@ function clearance(buildings: Footprint[]) {
   }
 }
 
-const junction = (p: Point) => key(Math.round(p.x * 2), Math.round(p.z * 2))
-
-// Place a single pair of street blades at real cross streets. The
-// perpendicular label belongs to the intersecting line, even on one-ways.
-export function curbFixtures(buildings: Footprint[]) {
+// Place one pair of street blades at a verified intersection, including
+// nodes shared by the terrain streets and Seattle Center geometry.
+export function curbFixtures(buildings: Footprint[], crossing = signJunctions()) {
   const clear = clearance(buildings)
-  const endpoints = new Map<number, Map<string, number>>()
-  for (const { name, points, width } of roadbeds) {
-    for (const p of [points[0], points.at(-1)!]) {
-      const k = junction(p)
-      const names = endpoints.get(k) ?? new Map<string, number>()
-      names.set(name, width)
-      endpoints.set(k, names)
-    }
-  }
   const signed = new Set<number>()
   const lamps: Fixture[] = [],
     crossings: Cross[] = [],
@@ -127,16 +117,16 @@ export function curbFixtures(buildings: Footprint[]) {
     }
     for (const sign of [-1, 1]) {
       const inset = sign === 1 ? end : begin
-      const node = junction(sign === 1 ? points.at(-1)! : first)
+      const endpoint = sign === 1 ? points.at(-1)! : first
+      const node = junction(endpoint)
       if (!inset || signed.has(node)) continue
-      const other = [...endpoints.get(node)!]
-        .filter(([label]) => label !== name)
-        .sort((a, b) => b[1] - a[1])[0]
+      const { dx, dz } = sign === 1 ? path.pieces.at(-1)! : path.pieces[0]
+      const other = crossing(endpoint, name, { dx, dz })
       if (!other) continue
       const at = sign === 1 ? length - inset - 4.7 : inset + 4.7
       const p = place(at, sign, 3.2)
       if (p) {
-        crossings.push({ ...p, name, other: other[0] })
+        crossings.push({ ...p, dx, dz, name, other: other.name, across: other })
         signed.add(node)
       }
     }

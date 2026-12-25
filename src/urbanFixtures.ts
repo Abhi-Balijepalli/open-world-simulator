@@ -1,21 +1,12 @@
 import { auroraBridge, pavementHeight, pavementKind } from './urbanSurface'
 import type { Building } from './buildings'
 import { curbFixtures } from './curbFixtures'
+import { signJunctions, streetBlades } from './streetBlades.ts'
 import * as T from 'three'
 import { random, terrainHeight } from './world'
 import type { Road } from './urbanNetwork'
 import { phaseFor } from './urbanRoutes'
-import {
-  advanceLights,
-  Fleet,
-  StreetKit,
-  dark,
-  steel,
-  ivory,
-  heading,
-  roadPose,
-  type Frame,
-} from './urbanKit'
+import { advanceLights, Fleet, StreetKit, dark, steel, ivory, type Frame } from './urbanKit'
 
 const green = 0x265b52,
   painted = 0xc7b682
@@ -41,7 +32,10 @@ function signal(phase: number) {
   g.pole(steel, 0, 0.22, 0, 0.41, 0.59)
   g.pole(steel, 0, 3.58, 0, 0.23, 6.46)
   g.pole(steel, 0, 6.82, 0, 0.31, 0.105)
-  for (const y of [3.24, 3.6]) g.box(green, 0, y, 0, 0.265, 0.24, 0.265)
+  for (const y of [3.19, 3.62]) {
+    g.pole(dark, 0, y, 0, 0.259, 0.202)
+    for (const d of [-0.075, 0.075]) g.pole(steel, 0, y + d, 0, 0.271, 0.035)
+  }
   g.pole(steel, -2.88, 6.23, 0, 0.13, 6.08, 'x')
   g.box(steel, -1.48, 5.91, 0, 3.11, 0.09, 0.09, 0.37, 0, 0, 0, -0.21)
   for (const x of [-3.13, -5.57]) {
@@ -175,106 +169,6 @@ function utility() {
   return new Fleet('Utility cabinets', g, 145)
 }
 
-// All sign faces fit in one canvas atlas. Labels come from the real
-// intersecting centerline, not from an independently maintained place list.
-function signs(scene: T.Scene, roads: Road[], extra: string[]) {
-  const names = [...new Set([...roads.map((r) => r.name), ...extra])]
-  const lookup = new Map(names.map((key, i) => [key, i]))
-  const centers: T.Vector3[] = []
-  const columns = 10
-  const c = document.createElement('canvas')
-  const rows = Math.ceil(names.length / columns)
-  c.width = columns * 384
-  c.height = rows * Math.min(60, Math.floor(4096 / rows))
-  const ctx = c.getContext('2d')!
-  ctx.scale(c.width / (columns * 512), c.height / (rows * 96))
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'middle'
-  ctx.font = 'bold 61px Arial'
-  names.forEach((name, i) => {
-    const x = (i % columns) * 512,
-      y = Math.floor(i / columns) * 96
-    ctx.fillStyle = '#006245'
-    ctx.fillRect(x, y, 512, 96)
-    ctx.strokeStyle = ctx.fillStyle = '#ebf3ec'
-    ctx.lineWidth = 3
-    ctx.strokeRect(x + 7, y + 7, 498, 82)
-    const label = name
-      .replace(/\b[A-Z]+/g, (w) =>
-        /^(N|E|S|W|NE|NW|SE|SW)$/.test(w) ? w : w[0] + w.slice(1).toLowerCase(),
-      )
-      .replace(/(\d)(ST|ND|RD|TH)/g, (s) => s.toLowerCase())
-    ctx.fillText(label, x + 256, y + 50, 458)
-  })
-  const tex = new T.CanvasTexture(c)
-  tex.colorSpace = T.SRGBColorSpace
-  tex.anisotropy = 8
-  const g = new T.BufferGeometry()
-  const xyz: number[] = [],
-    uv: number[] = [],
-    indices: number[] = []
-  const v = new T.Vector3()
-  const labels = new T.Mesh(
-    g,
-    new T.MeshStandardMaterial({
-      map: tex,
-      emissiveMap: tex,
-      emissive: 0x7c7c7c,
-      roughness: 0.63,
-    }),
-  )
-  labels.name = 'Street signs'
-  scene.add(labels)
-  const previous = new T.Vector3(Infinity, 0, 0)
-  let detail = -1
-  function add(name: string, p: Frame, sign: number, angle: number, y: number, lift = 0.15) {
-    const i = lookup.get(name)!,
-      u = (i % columns) / columns,
-      t = 1 - Math.floor(i / columns) / rows
-    const base = xyz.length / 3
-    const origin = roadPose(p, lift)
-    centers.push(origin)
-    const yaw = heading(p, sign) + angle
-    for (const face of [-1, 1])
-      for (const b of [0, 1])
-        for (const a of [0, 1]) {
-          v.set(face * (a - 0.5) * 1.95, y + 0.343 * b, face * 0.135)
-            .applyAxisAngle(T.Object3D.DEFAULT_UP, yaw)
-            .add(origin)
-          xyz.push(v.x, v.y, v.z)
-          uv.push(u + a / columns, t - (1 - b) / rows)
-        }
-    for (const n of [base, base + 4]) indices.push(n, n + 1, n + 2, n + 2, n + 1, n + 3)
-  }
-  return {
-    add,
-    finish() {
-      g.setAttribute('position', new T.Float32BufferAttribute(xyz, 3))
-      g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
-      g.setIndex(indices)
-      g.computeVertexNormals()
-      g.computeBoundingSphere()
-      g.index!.setUsage(T.DynamicDrawUsage)
-    },
-    refresh(camera: T.Camera, quality: number) {
-      if (detail === quality && previous.distanceToSquared(camera.position) < 625) return
-      previous.copy(camera.position)
-      detail = quality
-      const radius = 390 * [0.5, 0.75, 1, 1.45][quality]
-      const index = g.index!
-      let count = 0
-      for (let i = 0; i < centers.length; i++) {
-        if (centers[i].distanceToSquared(previous) > radius * radius) continue
-        for (let k = 0; k < 12; k++) index.array[count++] = indices[i * 12 + k]
-      }
-      // Offshore or above the street detail radius, avoid empty indexed draws.
-      labels.visible = count > 0
-      g.setDrawRange(0, count)
-      if (count) index.needsUpdate = true
-    },
-  }
-}
-
 export function furniture(scene: T.Scene, roads: Road[], walks: Road[], buildings: Building[]) {
   const lights = lamp(),
     benches = bench(),
@@ -285,18 +179,18 @@ export function furniture(scene: T.Scene, roads: Road[], walks: Road[], building
     drains = grate(),
     cabinets = utility()
   const mast = new StreetKit()
-  mast.pole(steel, 0, 1.856, 0, 0.065, 3.85)
-  for (const y of [3.24, 3.6]) mast.box(green, 0, y, 0, 0.265, 0.24, 0.265)
-  const posts = new Fleet('Street name posts', mast, 520)
+  mast.pole(steel, 0, 1.46, 0, 0.071, 3.04)
+  mast.pole(dark, 0, 2.96, 0, 0.091, 0.087)
+  mast.box(steel, 0, 3.004, 0, 0.21, 0.047, 0.052)
+  mast.pole(steel, 0, 3.405, 0, 0.088, 0.104)
+  mast.box(steel, 0, 3.811, 0, 0.168, 0.042, 0.047)
+  const posts = new Fleet('Street name posts', mast, 390)
   const signals = [signal(0), signal(1)]
   const all = [posts, lights, benches, bins, hydrants, bus, parking, drains, cabinets, ...signals]
-  const plan = curbFixtures(buildings)
+  const crossing = signJunctions(roads)
+  const plan = curbFixtures(buildings, crossing)
   scene.userData.curbFixtures = plan
-  const names = signs(
-    scene,
-    roads,
-    plan.crossings.flatMap((p) => [p.name, p.other]),
-  )
+  const names = streetBlades(scene)
   const rand = random(662)
   for (const road of roads) {
     const { width, length, begin, end, frame, name } = road
@@ -320,12 +214,20 @@ export function furniture(scene: T.Scene, roads: Road[], walks: Road[], building
       if (anchor.name) {
         const corner = pt(from + 4.9, 0.63)
         if (sidewalk(corner)) {
+          const node = frame(sign === 1 ? length : 0, 0)
+          const across = crossing(node, name, node)
           if (anchor.signal) {
             const phase = phaseFor(name)
             signals[phase].place(corner, sign)
-          } else posts.place(corner, sign)
-          names.add(anchor.name, corner, sign, 0, 3.07)
-          names.add(name, corner, sign, Math.PI / 2, 3.435)
+          } else if (across) posts.place(corner, sign)
+          if (across)
+            names.add(
+              { ...corner, dx: node.dx, dz: node.dz, name, sign },
+              across.name,
+              across,
+              0.15,
+              anchor.signal,
+            )
         }
         drains.place(pt(from + 6, -0.34), sign, 0.035)
         if (rand() > 0.66) place(cabinets, pt(from + 9, 2.42))
@@ -366,8 +268,7 @@ export function furniture(scene: T.Scene, roads: Road[], walks: Road[], building
   for (const p of plan.bins) bins.place(p, p.sign, 0)
   for (const p of plan.crossings) {
     posts.place(p, p.sign, 0)
-    names.add(p.other, p, p.sign, 0, 3.07, 0)
-    names.add(p.name, p, p.sign, Math.PI / 2, 3.435, 0)
+    names.add(p, p.other, p.across)
   }
   names.finish()
   for (const group of all) group.mount(scene)
