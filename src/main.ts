@@ -98,7 +98,7 @@ const { renderer } = backend
 const canvas = renderer.domElement
 const localLayer = await stored().catch(() => undefined)
 localMenu(localLayer)
-const lens = renderer instanceof T.WebGLRenderer ? optics(renderer) : undefined
+const lens = optics(renderer, backend.device)
 renderer.info.autoReset = false
 const scene = new T.Scene()
 const camera = new T.PerspectiveCamera(57, 1, 0.12, 250000)
@@ -127,7 +127,6 @@ const weather = environment(scene)
 const buildings = city(scene, localLayer?.buildings),
   lod = detailLevel(scene),
   physics = damage(scene, buildings, sun)
-const reflections = renderer instanceof T.WebGLRenderer ? shoreline(renderer, scene) : undefined
 const pilotSky = renderer instanceof T.WebGLRenderer ? pilotProbe(renderer, scene) : undefined
 await prepare('streets')
 const canopy = vegetation(scene, buildings)
@@ -144,6 +143,9 @@ const weapons = pilotWeapons(scene, camera, physics, say)
 const melee = closeCombat(physics, particles, say)
 
 const reactor = coreBeam(scene, camera, physics, say)
+// Include the two persistent reactor lights in both cameras. Changing the
+// number of lights between passes invalidates the cached depth shaders.
+const reflections = renderer instanceof T.WebGLRenderer ? shoreline(renderer, scene) : undefined
 const nativeFrame = backend.nativeScene?.(scene)
 const underwater = dive(scene, camera, fog, physics, backend.nativeColumn)
 const p = spawn(),
@@ -188,7 +190,7 @@ function resize() {
   const ultra = Math.min(2, Math.max(1.5, devicePixelRatio))
   renderer.setPixelRatio([0.7, 1, realistic, ultra][quality])
   renderer.setSize(innerWidth, innerHeight, false)
-  lens?.resize(canvas.width, canvas.height, quality === 3)
+  lens.resize(canvas.width, canvas.height, quality === 3)
   camera.aspect = innerWidth / innerHeight
   camera.updateProjectionMatrix()
   el('qualityInfo').textContent = [
@@ -727,9 +729,9 @@ function tick(now: number, preparing = false) {
   if (panel.open) {
     if (sample) {
       renderer.info.reset()
-      reflections?.(camera, pref.selectedIndex, elapsed + (now - sample) / 1000)
+      reflections?.draw(camera, pref.selectedIndex, elapsed + (now - sample) / 1000)
       renderer.render(scene, camera)
-      lens?.draw()
+      lens.draw()
       frames++
       if (now - sample > 3000) {
         const fps = Math.round((frames * 1000) / (now - sample))
@@ -845,6 +847,7 @@ function tick(now: number, preparing = false) {
       Math.min(
         physics.cameraDistance(eye, desired),
         trafficCameraDistance(eye, desired, elapsed),
+        canopy.clearance(eye, desired),
         streetscape.clutter.contact.cameraDistance(eye, desired),
       ),
     controls.orbit ? Math.min(controls.distance, 3.07) : controls.distance - 0.42 * focus,
@@ -956,9 +959,14 @@ function draw() {
       Math.max(0, terrainHeight(p.x, p.z)),
       pref.selectedIndex,
     )
-  reflections?.(camera, pref.selectedIndex, elapsed)
+  reflections?.draw(camera, pref.selectedIndex, elapsed)
   renderer.render(scene, camera)
-  lens?.draw()
+  lens.draw(
+    p,
+    camera,
+    controls.shake && !scenic && !controls.orbit && !actor?.previewing,
+    first || !!actor?.hands.visible,
+  )
 }
 // Prepare the chosen spawn, camera, LOD and lighting before compiling. Keep
 // the GPU wait out of the physics clock and do not expose a half-ready sim.
@@ -971,7 +979,16 @@ if (backend.device) {
   camera.coordinateSystem = T.WebGPUCoordinateSystem
   camera.updateProjectionMatrix()
 }
-await renderer.compileAsync(scene, camera)
+await Promise.all([
+  renderer.compileAsync(scene, camera),
+  pref.selectedIndex >= 2 && reflections?.prepare(camera),
+  lens.prepare(),
+])
+// Three defers attribute discovery and shader diagnostics until the first
+// draw, including for precompiled materials. Finish that work while the
+// loading screen is up, before the first jet wake, landing and water pass.
+if (renderer instanceof T.WebGLRenderer)
+  for (const program of renderer.info.programs ?? []) program.getUniforms()
 await prepare('frame')
 draw()
 await firstFrame(backend)

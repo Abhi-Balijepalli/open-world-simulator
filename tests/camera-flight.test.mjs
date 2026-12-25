@@ -59,3 +59,54 @@ test('helmet distinguishes foot travel, freefall, braking, floating and a dive',
   ])
     assert.equal(flightMode({ ...p, ...state }), mode)
 })
+
+test('walking frames the pilot below and left of center without changing helmet or flight aim', () => {
+  const p = { ...spawn(), x: -88, y: 41.32, z: 125, pitch: -0.08, grounded: true, speed: 2 }
+  const camera = new T.PerspectiveCamera(57, 1.6)
+  const follow = chase(camera)
+  const pilot = () => {
+    camera.updateMatrixWorld()
+    return new T.Vector3(p.x, p.y, p.z).project(camera)
+  }
+  const tick = (first = false, limit = Infinity) =>
+    follow(p, 1 / 60, first, () => limit, 4.45, false)
+  assert.equal(tick(), false)
+  const onFoot = pilot()
+  assert.ok(onFoot.x < -0.14 && onFoot.x > -0.23)
+  assert.ok(onFoot.y < -0.2 && onFoot.y > -0.3)
+  assert.ok(camera.position.y - p.y > 1.4)
+  assert.ok(camera.rotation.x < -0.21 && camera.rotation.x > -0.25)
+  assert.equal(p.pitch, -0.08)
+  assert.equal(tick(true), true)
+  assert.equal(camera.rotation.x, p.pitch)
+  assert.equal(camera.position.y, p.y + 0.64)
+  assert.equal(tick(false, 1), true)
+  assert.equal(camera.rotation.x, p.pitch)
+  p.grounded = false
+  for (let i = 0; i < 85; i++) tick()
+  assert.ok(Math.abs(pilot().x) < 1e-6)
+  assert.ok(Math.abs(camera.rotation.x - p.pitch) < 1e-6)
+})
+
+test('ground camera moves inward past an obstruction and eases back over the shoulder', () => {
+  const p = { ...spawn(), y: 45, pitch: 0, yaw: 0, grounded: true }
+  const camera = new T.PerspectiveCamera(57, 1.6)
+  const follow = chase(camera)
+  const tick = (blocked) =>
+    follow(
+      p,
+      1 / 60,
+      false,
+      (a, b) => (blocked && Math.abs(b.x - a.x) > 0.4 ? 2 : Infinity),
+      4.45,
+      false,
+    )
+  assert.equal(tick(true), false)
+  const near = p.x - camera.position.x
+  assert.ok(near > 0.2 && near < 0.35)
+  assert.ok(p.z - camera.position.z > 4)
+  tick(false)
+  assert.ok(p.x - camera.position.x > near && p.x - camera.position.x < near + 0.1)
+  for (let i = 0; i < 60; i++) tick(false)
+  assert.ok(p.x - camera.position.x > 0.65)
+})

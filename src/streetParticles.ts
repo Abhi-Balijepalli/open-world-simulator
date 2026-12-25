@@ -72,6 +72,9 @@ function display(scene: T.Scene, state: Float32Array) {
   ].map((row) => row.map((c) => new T.Color(c)))
   batches.forEach((m, i) => {
     m.name = ['Loose road grit', 'Street dust', 'Windblown leaves'][i]
+    // Select the tinted instance shader during startup, even if the
+    // first visible impact only happens after a long flight.
+    m.setColorAt(0, dyes[i][0])
     m.instanceMatrix.setUsage(T.DynamicDrawUsage)
     m.frustumCulled = false
     m.visible = false

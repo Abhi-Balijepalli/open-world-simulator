@@ -10,6 +10,7 @@ export function chase(camera: T.PerspectiveCamera) {
   let distance = 4.6,
     roll = 0,
     streetHeight = 0,
+    shoulderRoom = 1,
     lastYaw = 0,
     side = 0,
     pull = 0,
@@ -93,16 +94,35 @@ export function chase(camera: T.PerspectiveCamera) {
     // Swing to a three-quarter view so the pilot doesn't hide the person
     // ahead. The resulting camera boom still passes the obstruction probe.
     camera.rotation.y += 0.62 * combat
-    // A short ground camera needs room for both the helmet and the boots.
+    // Frame the walk from above the right shoulder. Pitch the boom itself,
+    // leaving the pilot's heading, takeoff vector and helmet aim untouched.
+    // Ease out at steep look angles to keep the full vertical look range.
+    const street =
+      orbit || p.y <= 0
+        ? 0
+        : streetHeight *
+          (1 - T.MathUtils.smoothstep(Math.abs(pitch), 0.32, 1.05)) *
+          (1 - shoulder) *
+          (1 - combat)
+    camera.rotation.x -= 0.154 * street
+    const wide = street * Math.min(0.69, follow * 0.108 * camera.aspect)
+    let across = wide
+    // The height in camera space controls space below the boots. The
+    // downward pitch adds the rest of the camera's height in world space.
     const height =
-      center + 0.22 * high + dip - compression * 0.44 - Math.max(0, center - 0.33) * streetHeight
+      center +
+      0.22 * high +
+      dip -
+      compression * 0.44 -
+      Math.max(0, center - 0.33) * streetHeight +
+      0.24 * street
     const length = follow + 0.35 * high + pull - 0.63 * shoulder
     const wet = p.y < 0
     const surface = wet ? -0.1 : 0.1
     const aimBoom = () => {
       const lift = height - 0.21 * shoulder + 0.09 * combat
       offset
-        .set(1.16 * shoulder + side + 0.32 * combat, lift, length)
+        .set(across + 1.16 * shoulder + side + 0.32 * combat, lift, length)
         .applyQuaternion(camera.quaternion)
       const shift = surface - (p.y + offset.y)
       if (wet ? shift >= 0 : shift <= 0) return
@@ -133,6 +153,25 @@ export function chase(camera: T.PerspectiveCamera) {
       return barrier ? Math.max(0, barrier.distance * reach - 0.25) : limit
     }
     let limit = probe()
+    // Slip inward past a trunk or door jamb before pushing the camera
+    // close to the pilot. Check the actual path again as the boom reopens.
+    if (wide > 0.04 && limit < length * 0.86) {
+      const blocked = limit
+      across = wide * 0.36
+      limit = probe()
+      if (limit <= blocked + 0.12) {
+        across = wide
+        limit = blocked
+        aimBoom()
+      }
+    }
+    if (jump || !wide || across < wide) shoulderRoom = wide ? across / wide : 1
+    else if (shoulderRoom < 1) {
+      shoulderRoom = T.MathUtils.damp(shoulderRoom, 1, 7.5, dt)
+      if (shoulderRoom > 0.995) shoulderRoom = 1
+      across = wide * shoulderRoom
+      limit = probe()
+    }
     if (orbit && limit < follow * 0.82) {
       // Only inspection can change azimuth independently of the controls.
       // Check both shoulders before shortening the shot against an obstruction.
@@ -158,7 +197,7 @@ export function chase(camera: T.PerspectiveCamera) {
     const threshold = (obstructed && !jump ? 1.52 : 1.23) + (wet ? 0.3 : 0)
     obstructed = distance < Math.min(follow - 0.05, threshold)
     if (obstructed) {
-      if (orbit || combat) camera.rotation.set(p.pitch + vibration, Math.PI - p.yaw, roll, 'YXZ')
+      camera.rotation.set(p.pitch + vibration, Math.PI - p.yaw, roll, 'YXZ')
       return helmet(p, compression)
     }
     camera.position.copy(pivot).addScaledVector(offset, distance / offset.length())

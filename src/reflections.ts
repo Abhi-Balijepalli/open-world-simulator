@@ -30,8 +30,24 @@ export function shoreline(renderer: T.WebGLRenderer, scene: T.Scene) {
     type: renderer.extensions.has('EXT_color_buffer_float') ? T.HalfFloatType : T.UnsignedByteType,
   })
   target.texture.name = 'Waterfront radiance'
+  // A linear render target selects different tone mapping and shader
+  // variants from the canvas. Compile only the reflected batches, using
+  // the original scene lights, without reparenting any of its meshes.
+  function prepare(camera: T.PerspectiveCamera) {
+    const images = new T.Group()
+    scene.traverse((o) => {
+      if (o instanceof T.Mesh && o.layers.test(mirror.layers)) images.children.push(o)
+    })
+    const pass = renderer.getRenderTarget()
+    renderer.setRenderTarget(target)
+    try {
+      return renderer.compileAsync(images, camera, scene)
+    } finally {
+      renderer.setRenderTarget(pass)
+    }
+  }
   let last = -Infinity
-  return (camera: T.PerspectiveCamera, quality: number, t: number) => {
+  function draw(camera: T.PerspectiveCamera, quality: number, t: number) {
     const { x, y, z } = camera.position
     const range = 1 - T.MathUtils.smoothstep(y, 310, 560)
     const coast = 1 - T.MathUtils.smoothstep(x, -390, 100)
@@ -81,4 +97,5 @@ export function shoreline(renderer: T.WebGLRenderer, scene: T.Scene) {
       renderer.setClearColor(clear, alpha)
     }
   }
+  return { prepare, draw }
 }
