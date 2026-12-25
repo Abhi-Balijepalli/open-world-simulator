@@ -3,50 +3,27 @@ import crowns from '../assets/vegetation/crowns.json' with { type: 'json' }
 import northern from '../assets/vegetation/north-crowns.json' with { type: 'json' }
 import { landmarkFootprint } from './campus-sites'
 import type { Building } from './buildings'
-import { clamp, grid, inside, random, terrainHeight } from './world'
+import { clamp, grid, random, terrainHeight } from './world'
 import { nearby } from './streets'
 import { urbanLand } from './urbanLand.ts'
 import { treeWells } from './vegetationWells'
 import { foliageAtlas } from './vegetationAtlas'
 import { crownTint, treeModel, understory } from './vegetationMesh'
 import { CanopyView } from './vegetationView'
-import { trunkClearance } from './trunkClearance'
+import { clearFronts, trunkClearance, trunkRadius } from './trunkClearance'
+import { blocks, occupiedLots } from './curbFixtures'
 import { streetTree } from './vegetationStreet'
 import { barkMaterial } from './vegetationBark'
 
 // Center each inferred crown over its bare-earth sample, excluding roads and
 // whichever buildings are actually in the current game (including local imports).
 function grove(buildings: Building[]) {
-  const cells = new Map<number, Building[]>()
-  for (const b of buildings) {
-    for (let i = Math.floor((b.x - b.w * 0.5) / 64); i <= Math.floor((b.x + b.w * 0.5) / 64); i++)
-      for (
-        let j = Math.floor((b.z - b.d * 0.5) / 64);
-        j <= Math.floor((b.z + b.d * 0.5) / 64);
-        j++
-      ) {
-        const id = i * 1024 + j
-        if (!cells.has(id)) cells.set(id, [])
-        cells.get(id)!.push(b)
-      }
-  }
+  const lots = occupiedLots(buildings, 1)
   const result = []
   for (const [e, s, dm, light] of [...crowns, ...northern]) {
     const point = grid(47.6205 - s / 111200, -122.3493 + e / 75000)
     const { x, z } = point
     if (!urbanLand(x, z) || landmarkFootprint(x, z)) continue
-    const id = Math.floor(x / 64) * 1024 + Math.floor(z / 64)
-    if (
-      cells
-        .get(id)
-        ?.some(
-          (b) =>
-            Math.abs(x - b.x) <= b.w * 0.5 &&
-            Math.abs(z - b.z) <= b.d * 0.5 &&
-            inside(b.ring, point),
-        )
-    )
-      continue
     const gap = nearby(x, z, 5).clearance
     if (gap < 0.32) continue
     const rnd = random(e * 3667 + s * 37213)
@@ -57,6 +34,16 @@ function grove(buildings: Building[]) {
     // widening the small, closely planted sidewalk specimens over roads.
     const spread = fir ? 1 : 1 + 0.22 * clamp((gap - 2) / 4, 0, 1) * clamp((height - 4) / 5, 0, 1)
     const width = Math.min(20, height) * (rnd() * 0.4 + 0.78) * spread
+    const radius = trunkRadius(width)
+    if (
+      lots(point).some(
+        (b) =>
+          Math.abs(x - b.x) < b.w * 0.5 + radius &&
+          Math.abs(z - b.z) < b.d * 0.5 + radius &&
+          blocks(point, b, radius),
+      )
+    )
+      continue
     const y = terrainHeight(x, z)
     const matrix = new T.Matrix4().makeRotationY(rnd() * Math.PI * 2)
     matrix.scale(new T.Vector3(width, height, width * (0.85 + rnd() * 0.3))).setPosition(x, y, z)
@@ -209,7 +196,11 @@ function foliageMaterial(time: { value: number }) {
 }
 
 export function vegetation(scene: T.Scene, buildings: Building[] = []) {
-  const stems = grove(buildings)
+  const districts = scene.children.filter((o): o is T.Mesh => o.userData.district)
+  const stems = clearFronts(
+    grove(buildings),
+    districts.map((o) => o.geometry),
+  )
   // Reject whole blocks before visiting individual trunks in a fast flyover.
   const blocks = new Map<number, { x: number; z: number; trees: typeof stems }>()
   const span = 384
