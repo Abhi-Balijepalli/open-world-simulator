@@ -1,3 +1,4 @@
+import { sceneCulling } from './sceneCulling'
 import { ballardCommons } from './ballardCommons'
 import { interbay } from './interbay'
 import { drawCampus } from './campus'
@@ -84,6 +85,10 @@ export function detailLevel(scene: T.Scene) {
       const mid = full.filter((group) => group.materialIndex !== 7)
       return { tile, full, mid, coarse: mid.filter((group) => group.materialIndex !== 5) }
     })
+  sceneCulling(
+    scene,
+    districts.map(({ tile }) => tile),
+  )
   const terrain = scene.children.filter((o) => o.userData.updateTerrain)
   const last = new T.Vector3(Infinity, Infinity, Infinity)
   let prev = -1
