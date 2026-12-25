@@ -2,6 +2,21 @@
 
 The Realistic preset averaged **71.2 FPS** cruising over Seattle Center on the test Mac. Rapid changes in view still cause long frames. A boosted approach to Broad Street averaged **35.8 FPS**. Use Balanced for headroom on this hardware, especially at street level.
 
+## Needle flyby
+
+On the Apple M5 Pro, **WebGPU averaged 80.6 FPS on the first boosted pass** with the linked pilot, HUD and Realistic preset at 1440 × 900. The first WebGL 2 pass had a 200 ms hitch. Both renderers reached 372 m/s, cleared the Needle and came to a hover without damage. These short flights do not measure sustained street performance.
+
+| Renderer | Pass | Mean FPS | p95 interval | Slowest interval |
+| --- | --- | ---: | ---: | ---: |
+| WebGPU | First chase | 80.6 | 16.8 ms | 18.2 ms |
+| WebGPU | Repeat chase | 81.5 | 16.8 ms | 18.2 ms |
+| WebGPU | Helmet | 76.7 | 16.8 ms | 18.6 ms |
+| WebGL 2 | First chase | 54.3 | 26.3 ms | 199.9 ms |
+| WebGL 2 | Repeat chase | 57.5 | 25.0 ms | 25.4 ms |
+| WebGL 2 | Helmet | 53.5 | 25.1 ms | 26.5 ms |
+
+Each renderer started in a fresh Chromium 145.0.7632.6 profile with `?qa&start=needle-flyby` and the corresponding renderer query. Let the scene settle for 1.15 seconds after loading, then time animation intervals from **Shift + W** through a complete stop. Keep the starting heading and hold **B** as the pilot crosses `sim.p.z >= 0`. Use the map to return to Needle flyby, repeat, then switch to the helmet for the third run.
+
 ## Powered flight over Elliott Bay
 
 The [four-engine flight check](../../tests/vector_flight.py) warms both views with the linked pilot, then times cruise, boost, a right bank and an active stop over open water. Each run reached 372 m/s. These are browser animation intervals on the Apple M5 Pro in Chromium 145.0.7632.6, Realistic at 1280 × 720 with the HUD visible. Each sample covers about 3.3 seconds. The city takes more work to draw at street level. The short flight excludes loading, recording and shader warmup.
