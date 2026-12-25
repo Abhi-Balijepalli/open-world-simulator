@@ -460,6 +460,26 @@
       "collision": "None",
       "lod": "None",
       "status": "Loaded on demand"
+    },
+    {
+      "file": "docs/asset-library/needle-terrace.webp",
+      "name": "Space Needle terrace at sunset",
+      "category": "Loading screen",
+      "source": "Emerald City gameplay capture",
+      "creator": "Emerald City contributors",
+      "license": "Original game rendering. Retain underlying map and material credits.",
+      "originalUrl": "https://github.com/Abhi-Balijepalli/open-world",
+      "requiredAttribution": "© OpenStreetMap contributors, City of Seattle, USGS and USDA NAIP. See data/SOURCES.md and the asset inventory.",
+      "collision": "None",
+      "lod": "Single image",
+      "status": "Bundled",
+      "fileSizeBytes": 192464,
+      "sha256": "ccb03e01d36c486f53a063c2d51e80388950869e8660724d8d3a249da0887e9a",
+      "polygonCount": null,
+      "textureResolution": [
+        1440,
+        900
+      ]
     }
   ]
 }

@@ -1,9 +1,10 @@
 # Seattle Center asset inventory
 
-See the [vertical slice guide](../vertical-slice.md) for gameplay and the [performance report](../performance/README.md) for browser measurements. The [manifest](manifest.json) records 24 public source files totaling 22,969,209 bytes at the 2026-12-24 check. Transfer size varies with bundling, compression, caching, font support and optional features.
+See the [vertical slice guide](../vertical-slice.md) for gameplay and the [performance report](../performance/README.md) for browser measurements. The [manifest](manifest.json) records 25 public source files totaling 23,161,673 bytes at the 2026-12-24 check. Transfer size varies with bundling, compression, caching, font support and optional features.
 
 | Source group | Files | Contents |
 | --- | ---: | --- |
+| Loading screen | 1 | [Space Needle terrace](needle-terrace.webp) captured in the game without a pilot |
 | Environment and surface detail | 7 | Poly Haven sunset HDR, turf color and five asphalt and concrete maps |
 | Aerial imagery and vegetation | 4 | Three NAIP orthophotos and a derived tree crown dataset |
 | Geographic layers | 6 | Streets, paths, buildings, roof estimates, terrain and water |

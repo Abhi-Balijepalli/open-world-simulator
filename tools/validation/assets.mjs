@@ -17,6 +17,12 @@ function dimensions(file, data) {
     assert(m, file)
     return [Number(m[2]), Number(m[1])]
   }
+  if (file.endsWith('.webp')) {
+    assert.equal(data.toString('ascii', 0, 4), 'RIFF', file)
+    assert.equal(data.toString('ascii', 8, 16), 'WEBPVP8 ', 'Expected a lossy VP8 still in ' + file)
+    assert.equal(data.readUIntBE(23, 3), 0x9d012a, file)
+    return [data.readUInt16LE(26) & 0x3fff, data.readUInt16LE(28) & 0x3fff]
+  }
   if (file.endsWith('.jpg')) {
     assert.equal(data.readUInt16BE(0), 0xffd8, file)
     for (let i = 2; i < data.length; i += 2 + data.readUInt16BE(i + 2)) {
@@ -72,6 +78,9 @@ for (const m of text('src/style.css').matchAll(/@import ['"](@fontsource\/.+?\.c
   for (const f of text(css).matchAll(/url\((\.\/files\/.+?)\)/g))
     expected.push(posix.join(posix.dirname(css), f[1]))
 }
+// Only the selected in-game loading view participates in the distribution.
+for (const m of text('src/arrival.css').matchAll(/url\(['"](\.\.\/docs\/asset-library\/[^'"]+)['"]\)/g))
+  expected.push(posix.join('src', m[1]))
 expected.push('node_modules/wa-sqlite/dist/wa-sqlite.wasm')
 assert.deepEqual(
   assets.map((a) => a.file).sort(),
