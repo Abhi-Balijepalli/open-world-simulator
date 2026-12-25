@@ -2,7 +2,7 @@
 
 A single-player browser sandbox about powered flight, a changing Seattle and the people who live there. Fly from Seattle Center to Elliott Bay, switch between an external camera and a helmet view, and see what happens when a fast-moving suit meets a fragile world.
 
-Read the [phased plan and simulation cases](docs/PLAN.md) before contributing. The roadmap describes goals. Playable features and controls are listed separately below.
+Start with the [Seattle Center vertical slice](docs/vertical-slice.md) for the playable route, [matching screenshots and measurements](docs/performance/README.md) for visual comparisons, and the [phased plan](docs/PLAN.md) for longer-term goals.
 
 ## Contributing
 
@@ -25,21 +25,29 @@ Open the URL printed by Vite. Start in a hover at Seattle Center. Click the land
 
 | Control | Action |
 | --- | --- |
-| W A S D | Fly or strafe |
+| W A S D | Walk, fly or strafe |
+| F / Shift + F | Take off or land / heavy landing |
+| B / G / C | Brake / freefall / crouch |
 | Space / Q | Climb / descend |
 | Shift | Boost |
 | V | Helmet or third-person camera |
 | 1 / 2 / 3 | Pulse cannon, impact wave, survey scanner |
-| F / click while captured | Use tool |
+| Enter / click while captured | Use the equipped tool |
+| J | Deploy shoulder jets |
+| I / N / Shift + N | Inspect the suit / next clip / previous clip |
+| U / Y / wheel | Hide HUD / scenic flight / scenic zoom |
+| T / K | Toggle marine mist / show live measurements |
 | M | Search streets or track a landmark |
 | H / P | Controls / pause menu |
 | R | Return to Seattle Center without repairing buildings |
+
+The visible pilot and helmet hands require a private, compatible GLB. On loopback Vite, a link at `.tools/local-suits/DeltaPilot.glb` loads automatically. [Setup and re-export instructions](docs/vertical-slice.md#use-the-latest-artist-export) cover file selection, reload and animation previews. Without a linked file use **P → Settings → Local character file** to select one. The model stays local.
 
 In Settings, benchmark each preset on your computer. Ultra adds cloud and water detail plus supersampling. It is an experimental rendering preset. Photorealism remains a goal. The benchmark measures the paused scene, so assess performance during flight and destruction too.
 
 ## Map files
 
-See [map sources and licenses](data/SOURCES.md). This demo includes a central Seattle street subset, walkable paths, building exteriors and two shoreline outlines. The terrain is flat. The scene uses approximate landmarks, generated materials and fallback heights. The source databases have separate terms from the code. Confirm municipal redistribution terms before a public packaged release.
+See [map sources and licenses](data/SOURCES.md). This demo includes a central Seattle street subset, walkable paths, building exteriors and two shoreline outlines. The terrain uses nested USGS 3DEP elevations. LiDAR supplies many roof estimates. Landmarks and other buildings still include inferred dimensions. See [control observations](docs/geographic-controls.md). The source databases have separate terms from the code. Confirm municipal redistribution terms before a public packaged release.
 
 Press **P → Local map files**. To try another building layer, choose a ZIP containing a matching SHP, DBF and PRJ or a single polygon GeoJSON. Apply to restart with the local outlines. The replacement persists in IndexedDB for that browser origin. Use the same panel to restore the bundled layer. An archive with an unsupported projection, format or size may require preprocessing. Keep raw datasets outside the repository.
 

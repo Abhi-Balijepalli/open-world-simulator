@@ -1,0 +1,44 @@
+# Emerald City — Seattle Center vertical slice
+
+## Try the route
+
+Run `npm ci` and `npm run dev` with Node 24 and open the loopback address printed by Vite. Use a hardware-accelerated desktop browser. WebGL 2 is the default. The optional WebGPU renderer can be selected in Settings on a compatible device. The [performance report](performance/README.md) compares the four WebGL presets and has matching city views from before and after the work.
+
+1. Start above Seattle Center. Look toward the Needle, Pacific Science Center and downtown. **I** turns the camera toward the pilot with the low western sun behind the suit. Use **I** again to return to the chase camera.
+2. Use **M**, select **Broad Street sidewalk** under **Start from**, then visit. **WASD** walks, **Shift** runs and **C** crouches. **F** lifts about 2.45 m into hover. **F** again lands, and **Shift + F** requests a heavier touchdown. **Space**, **Q**, **Ctrl**, **G** or **B** resume manual vertical control.
+3. Try **V** to see the gauntlets and wrist display. Hold **W** to accelerate, **Shift** for boost, **B** to brake or **G** to coast under gravity. Try the waterline, then **Space** to surface. **R** returns to Seattle Center and keeps structural damage.
+4. **1**, **2** and **3** equip a pulse, impact wave or survey scanner. Hold **Enter** or the primary mouse button after capturing the pointer. **J** deploys paired shoulder jets when a compatible pilot is loaded. With the pointer free, clicking a visible shoulder pod also deploys them. Aim at an ordinary building to test progressive damage. **P → Restore buildings & restart** clears the local damage journal.
+5. **Y** enters scenic flight. Zoom with the wheel or brackets and use **Y** to return. **U** hides the HUD while retaining the pilot. **T** switches between dry sunset and marine mist. **K** shows frame and street contact measurements. **H** lists controls.
+
+## Use the latest artist export
+
+The game loads one optional local character. The local development server reads the file through an ignored link and the game can also use the file picker under **Settings → Local character file**. A public build or missing link starts with working camera flight and no visible character until a compatible file is chosen. A failed replacement leaves the current pilot attached.
+
+On a Mac with the export in Downloads, run the following once in a fresh checkout.
+
+```sh
+mkdir -p .tools/local-suits
+ln -s "$HOME/Downloads/DeltaPilot.glb" .tools/local-suits/DeltaPilot.glb
+```
+
+When the artist overwrites the source at that path, finish the export and choose **Reload linked GLB**. **N** and **Shift + N** cycle through all embedded clips, including new names. Arrow keys orbit the preview. Move to return to flight. See [asset checks and Blender inspection](../tools/asset-pipeline/README.md) and [inventory](asset-library/README.md) for bone names, validation warnings, licensing and export instructions.
+
+The supplied standalone flight demo informed the 224 ms paired discharge, assisted flight switch and 2.3 s shoulder cycle. The game uses the full-resolution GLB. The HTML, its compressed copy of the model and the private source file remain outside version control. The model cites CC BY-NC 4.0 and refers to a separate NOTICE.txt that was absent beside this export. Obtain that attribution file before considering any distribution.
+
+## Technical decisions
+
+| Change | Reason and observable limit |
+| --- | --- |
+| Keep one dry dusk with optional marine mist | Warm light comes from the west. A low band of reflected color sits above the opposite horizon. The HDR cloud source is a licensed panorama from another location. |
+| Reflect Seattle on the pilot | WebGL 2 uses the sky shader and simplified district surfaces in a 128 px per face local cube map on Balanced and higher. The clearcoat and rough base sample different mip levels. Captures reuse building buffers and skip fine trim. The cube omits cars, trees, nearby pieces of broken walls and detailed interiors. Performance uses directional fill. WebGPU uses its own analytical sky response. Both renderers use the two nearest lamp positions. |
+| Keep the artist’s source unchanged | A runtime material adjustment warms the red pigment and retains mapped surface variation. The pilot and camera-local arms come from one skin. Poses blend on top of flight movement, with aim correction at both elbows. The 19 authored clips remain individually previewable. |
+| Use actual contact surfaces | The previous ground clamp used terrain under the raised pavement. Foot support now includes indexed pavement, roof fixtures and static landmark geometry. Descending through a roof while holding Q also required swept support on subsequent ticks. The player collision shape remains simpler than the skin. |
+| Keep newer source layers | The historical road file supplied comparison data and aliases. The heightless building file can be selected locally with height transfer and preservation of tower parts. The default uses municipal streets, OSM footprints and 3DEP terrain with a LiDAR height supplement. See [map comparisons](geographic-controls.md) and [source lineage](../data/SOURCES.md). |
+| Limit destruction to supported structures | Ordinary shells fracture near the impact, eject debris and can lose support. A journal restores strikes across reloads. Major landmarks block projectiles and remain protected. Roof contact is approximate once an exterior starts falling. |
+
+## Remaining work
+
+- Refine the four geographic control outliers and shoreline transitions, far hills, tree bark, facade variation, street signs and campus interiors. The scene remains a finite reconstruction of Seattle.
+- Profile high-speed approaches and impacts, repeated reloads and extended play. Reduce JS parse cost, stream detail, and measure memory again on more devices. The current measurements cover short runs on one Mac.
+- Extend traffic routing, moving-object contact, material fracture, water interaction and the helmet instruments. See the [longer roadmap](PLAN.md) for acceptance cases.
+- Review redistribution of filtered municipal data and the optional importer dependency notices. Retain private local file handling for the pilot. See the [team log](agent-coordination/README.md) for ownership and follow-up tests.

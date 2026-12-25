@@ -1,6 +1,10 @@
 # Emerald City • Local Codex handoff
 
-Paste the following into Codex after opening the cloned repository locally.
+Read the [current vertical slice guide](vertical-slice.md), [measured performance](performance/README.md), [geographic checks](geographic-controls.md) and [integration log](agent-coordination/README.md) first. The linked artist export is the only pilot. Keep the sunset dry, with marine mist available. Preserve the local files in Downloads and keep private assets and captures out of Git.
+
+## Original project brief
+
+The following records the starting point before local inspection. The current guide supersedes the setup tasks and character direction below.
 
 ---
 
@@ -19,7 +23,7 @@ Act as the execution lead. Read README.md, docs/PLAN.md, data/SOURCES.md and doc
 5. Improve the original flight suit and animation. Add walking, rooftop landing, inertial flight, braking, high-altitude air density, takeoff effects, cockpit instrumentation and larger selectable armor generations including heavy and adaptive nano designs. Keep the HUD legible at speed. My Iron Man reference requires supplied source material for that character. Keep public assets original or cleared for redistribution. Support private character packs separately.
 6. Replace threshold-based destruction with localized fracture and structural load propagation. Use fixed-step swept collision, material-specific responses, particle energy budgets, debris collisions, damage persistence and repair. Simulate fast and slow water entry, pressure, buoyancy, boat wakes, flooding, emergency resurfacing and falling debris. Replace kinematic aircraft and ferry loops with schedules, avoidance and physical interaction. Continue with traffic, pedestrian routines and emergency response. Use the acceptance cases in docs/PLAN.md.
 
-## Current implementation boundaries
+## Historical cloud baseline
 
 - TypeScript, Three.js, Vite, custom physics and DOM/canvas instruments. The plan describes future targets. Rapier, multiplayer, a persistent world and detailed interiors are not implemented.
 - The bundled source includes 2,042 SDOT street segments, 287 unique municipal names, 26,838 OSM walkable lines, 6,540 building and building-part records and two water boundaries. The renderer filters selected landmarks and water overlaps. Many heights are estimates. Terrain is flat, some visual landmarks lack collisions, and the finite map does not cover the whole city.
