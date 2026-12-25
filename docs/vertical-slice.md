@@ -20,6 +20,16 @@ Try **Bay hover** with the linked pilot. Press **U** to hide the instruments and
 
 The flight controller budgets thrust for gravity, drag and steering. The pilot shifts weight through the shoulders, spine and knees, then extends the arms as the suit brakes. Each nozzle follows an animated socket. Jet direction and brightness use the current acceleration, and the wake records the path the boots took through the air. Ground contact stirs grit. The water effect simulates spreading foam and droplets on the existing surface. The flight dynamics are tuned for fast play and the pilot still uses a simplified collider.
 
+## Elliott Bay dive
+
+Choose **Elliott Bay dive** on the map or open `?renderer=webgpu&start=elliott-bay-dive`. The pilot starts 7 m below the surface. Look up to see the refracted sunset. Use **V** for the helmet and **W** to swim through a school of herring. Release the controls to hold depth below 1.6 m. Close to the surface the suit floats up. **Q** descends, **B** brakes and **Space** ascends. The depth instrument measures distance below the surface. The map reports distance from the pilot's centre to the bed.
+
+Hold **Q** until the dive light reaches the rippled sand. Jets on a linked pilot stir loose sediment close to the floor. Look up from the bottom to test automatic camera clearance. Hold **Space** to break the surface. To practise entry from above, start at **Bay hover**.
+
+The seabed is an approximation based on distance to the mapped shoreline. Its triangles also determine the collision height. Depths and fish locations are procedural. Rocks, shells and plants are decorative. The water surface remains at zero elevation for contact. Refraction, light patterns, wakes and spray are visual effects.
+
+Run `python3 tests/dive.py http://127.0.0.1:5173/ --webgpu` against the local Vite server. Omit `--webgpu` for WebGL 2, add `--pilot` to exercise the linked character, or add `--captures` to save local screenshots. The timing covers a 2.4-second underwater strafe at 1440 × 900 after loading.
+
 ## Tower approach
 
 Choose **M → Start from → Tower approach → Go there**. With the default map, leave the camera facing the tower. Hold **X** for about half a second and release. The pilot braces, the camera moves over one shoulder and the beam cuts into the wall. Use **3** and **Enter** to scan the remaining structure. Switch views with **V** and try a full charge. The ring takes 1.45 seconds to fill. Hold until the release prompt appears, then let go. **B** arrests the recoil in flight.
