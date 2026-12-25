@@ -177,6 +177,37 @@ test('unpowered falls and submerged movement use a flying pose with different th
   check('Fly')
 })
 
+test('braking restores thrust while the gravity key is still down', (t) => {
+  const { tick, check } = rig(t)
+  const falling = tick({ freefall: true, boost: true, vy: -30 })
+  check('Fly')
+  near(falling.airPower, 0)
+  near(falling.sprint, 0)
+  const stopped = tick({ freefall: true, braking: true }, 70)
+  check('Hover')
+  near(stopped.airPower, 1)
+  near(stopped.cruise, 0)
+  near(tick({ freefall: true, vy: -5 }, 60).airPower, 0)
+  check('Fly')
+})
+
+test('submerged vertical controls keep the nozzles down and re-enable aquatic thrust', (t) => {
+  const { tick, check } = rig(t)
+  tick({ freefall: true, vy: -12 })
+  for (const vy of [-13, 0, 13]) {
+    const vertical = tick({ freefall: true, wet: true, vy }, 70)
+    near(vertical.airPower, 0.47)
+    near(vertical.cruise, 0)
+    check('Hover')
+  }
+  const swim = tick({ freefall: true, wet: true, forward: 1, vz: 13 }, 70)
+  near(swim.airPower, 0.47)
+  check('Fly')
+  const steep = tick({ wet: true, forward: 1, pitch: 1.5, vy: 13, vz: 1 }, 70)
+  near(steep.pitch, -1.5)
+  check('Fly')
+})
+
 test('additive fire preserves the active leg pose and uses only the selected arm', (t) => {
   for (const [frame, pose, fireLeft] of [
     [flight, 'Fly', true],

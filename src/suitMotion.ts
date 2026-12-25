@@ -144,15 +144,18 @@ export function flightMixer(model: T.Object3D, clips: T.AnimationClip[]) {
     lastVy = p.vy
     yaw = p.yaw
     initialized = true
-    const flying = (p.freefall && !grounded) || (p.wet && speed > 5)
-    const target = flying ? 1 : smoothstep(fast, 7, 58)
+    // Match move(): braking and water entry both restore propulsion even
+    // while G stays held. A straight plunge or ascent keeps the boots down.
+    const falling = p.freefall && !grounded && !p.wet && !p.braking
+    const swimming = p.wet && Math.max(Math.hypot(p.vx, p.vz), fast) > 5
+    const target = falling || swimming ? 1 : smoothstep(fast, 7, 58)
     cruise = damp(
       cruise,
       grounded || p.braking ? 0 : target,
       grounded || p.braking ? 14 : 7.5,
       decay,
     )
-    sprint = damp(sprint, p.boost ? 1 : 0, 9, decay)
+    sprint = damp(sprint, p.boost && !falling && !p.braking ? 1 : 0, 9, decay)
     ground = damp(ground, grounded ? 1 : 0, 18, decay)
     walk = damp(walk, smoothstep(speed, 0.1, 1.2), 18, decay)
     run = damp(run, smoothstep(speed, 2.9, 6), 11, decay)
@@ -163,7 +166,7 @@ export function flightMixer(model: T.Object3D, clips: T.AnimationClip[]) {
       7,
       decay,
     )
-    airPower = damp(airPower, grounded || p.freefall ? 0 : p.wet ? 0.47 : 1, 16, decay)
+    airPower = damp(airPower, grounded || falling ? 0 : p.wet ? 0.47 : 1, 16, decay)
     const weights: Record<Loop, number> = {
       Idle: ground * (1 - walk),
       Walk: ground * walk * (1 - run),
