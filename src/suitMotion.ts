@@ -1,5 +1,6 @@
 import * as T from 'three'
 import type { Player } from './world.ts'
+import { flightBalance } from './flightBalance.ts'
 
 export type SuitFrame = Player & {
   forward: number
@@ -22,6 +23,7 @@ export function flightMixer(model: T.Object3D, clips: T.AnimationClip[]) {
   const bank = new Map(clips.map((c) => [c.name, c]))
   for (const name of essential) if (!bank.has(name)) throw new Error('Missing pose ' + name)
   const mixer = new T.AnimationMixer(model)
+  const balance = flightBalance(model)
   const actions = new Map<string, T.AnimationAction>()
   for (const clip of clips) {
     let source = clip
@@ -56,6 +58,7 @@ export function flightMixer(model: T.Object3D, clips: T.AnimationClip[]) {
     crouch = 0,
     lockout = 0
   let state = '',
+    eventStart = 0,
     event: T.AnimationAction | undefined,
     fire: T.AnimationAction | undefined
   const low = bank.get('HardLand')
@@ -69,6 +72,12 @@ export function flightMixer(model: T.Object3D, clips: T.AnimationClip[]) {
     if (!next) return
     event?.stop()
     event = next.reset().play().setEffectiveWeight(0)
+    // The full clips contain pre-lift anticipation and the last part of the
+    // airborne descent. Physics has already left or touched the surface.
+    const lead = Math.max(0, event.getClip().duration - 0.45)
+    eventStart = 0
+    if (name === 'Takeoff') event.time = eventStart = Math.min(0.25, lead)
+    else if (name === 'Land' || name === 'HardLand') event.time = Math.min(0.19, lead)
   }
   function shoot(left: boolean) {
     const next = actions.get('DualFire') ?? actions.get(left ? 'Fire_L' : 'Fire_R')
@@ -93,15 +102,19 @@ export function flightMixer(model: T.Object3D, clips: T.AnimationClip[]) {
     preview = samples.get(name)!.reset().setEffectiveWeight(1).play()
   }
   function reset() {
+    balance.reset()
     preview?.stop()
     preview = undefined
     initialized = false
     event?.stop()
     fire?.stop()
     event = fire = undefined
-    lockout = 0
+    bankAngle = lockout = 0
   }
   function tick(dt: number, p: SuitFrame, brace = 0) {
+    // Overdrive and palm aim restore their overlays first. Remove only
+    // our own inertial offsets before Three samples the next pose.
+    balance.restore()
     if (preview) {
       state = preview.getClip().name
       mixer.update(dt)
@@ -109,6 +122,7 @@ export function flightMixer(model: T.Object3D, clips: T.AnimationClip[]) {
       return {
         pitch: 0,
         roll: 0,
+        yawOffset: 0,
         cruise: Number(flying),
         airPower: Number(flying || state === 'Hover'),
         sprint: Number(state === 'Boost'),
@@ -149,9 +163,13 @@ export function flightMixer(model: T.Object3D, clips: T.AnimationClip[]) {
     const falling = p.freefall && !grounded && !p.wet && !p.braking
     const swimming = p.wet && Math.max(Math.hypot(p.vx, p.vz), fast) > 5
     const target = falling || swimming ? 1 : smoothstep(fast, 7, 58)
+    // Keep the prone clip underneath the matching first AirBrake frames.
+    // Dropping it early would tuck both legs, then extend them again.
+    const enteringBrake =
+      !grounded && !brace && event?.getClip().name === 'AirBrake' && event.time < 0.085
     cruise = damp(
       cruise,
-      grounded || p.braking ? 0 : target * (1 - brace),
+      enteringBrake ? cruise : grounded || p.braking ? 0 : target * (1 - brace),
       grounded || p.braking || brace ? 14 : 7.5,
       decay,
     )
@@ -160,12 +178,6 @@ export function flightMixer(model: T.Object3D, clips: T.AnimationClip[]) {
     walk = damp(walk, smoothstep(speed, 0.1, 1.2), 18, decay)
     run = damp(run, smoothstep(speed, 2.9, 6), 11, decay)
     crouch = damp(crouch, p.crouch && grounded && kneel ? 1 : 0, 12, decay)
-    bankAngle = damp(
-      bankAngle,
-      clamp((turn * 0.24 + p.strafe * 0.34) * (1 - ground) * (1 - brace), -0.86, 0.86),
-      7,
-      decay,
-    )
     airPower = damp(airPower, grounded || falling ? 0 : p.wet ? 0.47 : 1, 16, decay)
     const weights: Record<Loop, number> = {
       Idle: ground * (1 - walk),
@@ -179,6 +191,7 @@ export function flightMixer(model: T.Object3D, clips: T.AnimationClip[]) {
     if (!actions.has('Run')) weights.Walk += weights.Run
     if (!actions.has('Walk')) weights.Idle += weights.Walk
     let mix = 0
+    let brake: number | undefined
     if (event) {
       const c = event.getClip()
       const remaining = c.duration - event.time
@@ -187,7 +200,8 @@ export function flightMixer(model: T.Object3D, clips: T.AnimationClip[]) {
         event = undefined
         if (c.name === 'Knockdown' && grounded) cue('GetUp')
       } else {
-        mix = smoothstep(event.time + dt, 0, 0.085) * smoothstep(remaining, 0, 0.17)
+        mix = smoothstep(event.time - eventStart + dt, 0, 0.085) * smoothstep(remaining, 0, 0.17)
+        if (c.name === 'AirBrake') brake = mix * smoothstep(remaining / c.duration, 0.15, 0.43)
         event.setEffectiveWeight(mix)
       }
     }
@@ -219,9 +233,18 @@ export function flightMixer(model: T.Object3D, clips: T.AnimationClip[]) {
     if (event && mix > strongest) state = event.getClip().name
     if (fire) state = fire.getClip().name
     mixer.update(dt)
-    // The authored Fly pose points along local +Z. Pitch only its flight
-    // vector, leaving standing and hovering upright. Roll about local Z.
-    return { pitch: -p.pitch * cruise * (1 - mix), roll: bankAngle, cruise, airPower, sprint }
+    const attitude = balance.apply(p, dt, decay, {
+      cruise,
+      ground,
+      brace,
+      event: mix,
+      brake,
+      falling,
+      firing: !!fire,
+      turn,
+    })
+    bankAngle = attitude.roll
+    return { ...attitude, cruise, airPower, sprint }
   }
   return {
     tick,
@@ -235,6 +258,7 @@ export function flightMixer(model: T.Object3D, clips: T.AnimationClip[]) {
       return state
     },
     dispose() {
+      balance.reset()
       mixer.stopAllAction()
       mixer.uncacheRoot(model)
     },
