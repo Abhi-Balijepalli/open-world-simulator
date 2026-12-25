@@ -3,7 +3,7 @@ import { paintStreets } from './distantStreets'
 import { terrainIndices, terrainStride } from './terrainLod'
 import grassURL from '../assets/materials/leafy_grass_diff_1k.jpg'
 import { concreteTexture } from './streetTextures'
-import { footprints, northFootprints } from './footprints'
+import { footprintShadow } from './footprintShadow'
 import { skyUniforms } from './climate'
 import * as T from 'three'
 import { cos30, eastScale, grids, southScale, type Region } from './elevation'
@@ -42,19 +42,9 @@ function ambientMap(g: Region) {
   paintStreets(c, g)
   c.globalCompositeOperation = 'multiply'
   c.fillStyle = '#b4b4b4'
-  c.beginPath()
-  for (const [, ring] of footprints.concat(northFootprints)) {
-    const east = (ring[0][1] + 122.3493) * 75000,
-      south = (47.6205 - ring[0][0]) * 111200
-    if (east < g.x - 150 || east > g.right + 150 || south < g.z - 150 || south > g.bottom + 150)
-      continue
-    c.moveTo(east, south)
-    for (const [lat, lon] of ring) c.lineTo((lon + 122.3493) * 75000, (47.6205 - lat) * 111200)
-    c.closePath()
-  }
   c.shadowBlur = g.name === 'north' ? 3 : urbanGrid(g) ? 6 : 8
   c.shadowColor = '#000b'
-  c.fill()
+  c.fill(footprintShadow(g))
   const map = new T.CanvasTexture(canvas)
   map.anisotropy = 4
   return map
