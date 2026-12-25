@@ -14,6 +14,10 @@ export type Particle = {
   kind: Material
   spin: number
   sleep: boolean
+  support?: number
+  restHeight?: number
+  slopeX?: number
+  slopeZ?: number
   source: number
   mass: number
 }
@@ -32,9 +36,55 @@ const properties: Record<Material, [number, number, number, number, number, numb
 }
 export type SecondaryContact = (q: Particle, from: { x: number; y: number; z: number }) => void
 
-export function integrate(q: Particle, dt: number, contact?: SecondaryContact) {
+export type SupportHeight = (index: number) => number
+export function particleScale(q: Particle) {
+  return q.size * Math.max(0, Math.min(1, (q.life - q.age) * 2))
+}
+export function particleHalfHeight(q: Particle) {
+  const half = q.kind === 'glass' ? 0.025 : q.kind === 'panel' || q.kind === 'steel' ? 0.09 : 0.5
+  return particleScale(q) * half
+}
+
+export function restOn(q: Particle, support: number, height: number) {
+  q.support = support
+  q.restHeight = height
+  q.sleep = true
+  q.vx = q.vy = q.vz = 0
+  q.y = height + particleHalfHeight(q)
+  q.slopeX = q.slopeZ = 0
+  if (support < 0 && q.kind !== 'spark' && land(q.x, q.z)) {
+    // Cache a local tangent only at rest. Avoid pitching along a cliff at the coast.
+    const dx = terrainHeight(q.x + 0.5, q.z) - terrainHeight(q.x - 0.5, q.z)
+    const dz = terrainHeight(q.x, q.z + 0.5) - terrainHeight(q.x, q.z - 0.5)
+    if (dx * dx + dz * dz < 0.64) {
+      q.slopeX = dx
+      q.slopeZ = dz
+    }
+  }
+}
+
+export function integrate(
+  q: Particle,
+  dt: number,
+  contact?: SecondaryContact,
+  supportHeight?: SupportHeight,
+) {
   q.age += dt
-  if (q.sleep) return
+  if (q.sleep) {
+    if (q.restHeight === undefined) return
+    const h =
+      q.support !== undefined && q.support >= 0 && supportHeight
+        ? supportHeight(q.support)
+        : q.restHeight
+    if (Number.isFinite(h) && h >= q.restHeight - 0.001) {
+      q.restHeight = h
+      q.y = h + particleHalfHeight(q)
+      return
+    }
+    // Roof dropped away. Resume gravity in this substep, without injecting momentum.
+    q.sleep = false
+    q.support = q.restHeight = undefined
+  }
   const [mass, drag, bounce, friction] = properties[q.kind]
   const wet = q.y < 0
   const speed = Math.hypot(q.vx, q.vy, q.vz)
@@ -57,6 +107,7 @@ export function integrate(q: Particle, dt: number, contact?: SecondaryContact) {
   q.z += q.vz * dt
   q.y += q.vy * dt
   if (from) contact!(q, from)
+  if (q.sleep) return
   if (q.kind === 'dust' || q.kind === 'smoke') {
     // Advect the trailing dust with a light crosswind. Smoke separates
     // upward while the heavy front rolls out across the pavement.
@@ -72,15 +123,16 @@ export function integrate(q: Particle, dt: number, contact?: SecondaryContact) {
     return
   }
   if ((q.kind === 'bubble' && q.y >= 0) || (q.kind === 'spray' && q.y <= 0)) q.age = q.life
-  const half = q.kind === 'glass' ? 0.04 : q.kind === 'panel' || q.kind === 'steel' ? 0.095 : 0.5
-  const floor = (land(q.x, q.z) ? terrainHeight(q.x, q.z) : -100) + q.size * half
-  if (q.y <= floor && q.vy < 0) {
+  const height = land(q.x, q.z) ? terrainHeight(q.x, q.z) : -100
+  const floor = height + particleHalfHeight(q)
+  if (q.y <= floor) {
     q.y = floor
+    if (q.vy >= 0) return
     q.vy *= -bounce
     q.vx *= friction
     q.vz *= friction
     q.spin *= 0.56
-    if (q.vy < 0.7) q.sleep = true
+    if (q.vy < 0.7 && q.vx * q.vx + q.vz * q.vz < 2.25) restOn(q, -1, height)
   }
 }
 
@@ -121,6 +173,7 @@ export function emitter(capacity = 1800) {
       q.size = diameter * variation
       q.spin = rand() * 6 - 3
       q.sleep = false
+      q.support = q.restHeight = q.slopeX = q.slopeZ = undefined
       q.source = source
       shape?.(q)
       kinetic += 0.5 * q.mass * (q.vx * q.vx + q.vy * q.vy + q.vz * q.vz)

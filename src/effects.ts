@@ -2,7 +2,13 @@ import { surfaceSplash } from './splash.ts'
 import { plumes } from './plumes.ts'
 import { debris } from './debris.ts'
 import * as T from 'three'
-import { emitter, integrate, type SecondaryContact } from './particles.ts'
+import {
+  emitter,
+  integrate,
+  particleScale,
+  type SupportHeight,
+  type SecondaryContact,
+} from './particles.ts'
 import { clamp, land, terrainHeight, type Player } from './world.ts'
 
 export function particles(scene: T.Scene) {
@@ -57,6 +63,7 @@ export function particles(scene: T.Scene) {
     spark: 0xffab58,
   }
   const color = new T.Color(),
+    tilt = new T.Quaternion(),
     up = new T.Vector3(0, 1, 0),
     velocity = new T.Vector3()
   solid.name = 'Fractured concrete'
@@ -65,6 +72,7 @@ export function particles(scene: T.Scene) {
   sparks.name = 'Incandescent chips'
   const meshes = [solid, slabs, panes, sparks]
   for (const m of meshes) {
+    m.geometry.computeBoundingBox()
     m.frustumCulled = false
     m.count = 0
     m.setColorAt(0, color)
@@ -134,6 +142,7 @@ export function particles(scene: T.Scene) {
     contact?: SecondaryContact,
     player?: Player,
     hasEngines = false,
+    supportHeight?: SupportHeight,
   ) {
     if (!Number.isFinite(dt) || dt < 0) return
     skim -= dt
@@ -149,7 +158,7 @@ export function particles(scene: T.Scene) {
     // the full interval so old splashes expire before rendering resumes.
     remainder += Math.min(dt, 0.25)
     while (remainder >= 1 / 120) {
-      for (const q of pool) if (q.age < q.life) integrate(q, 1 / 120, contact)
+      for (const q of pool) if (q.age < q.life) integrate(q, 1 / 120, contact, supportHeight)
       remainder -= 1 / 120
     }
     for (const m of meshes) m.count = 0
@@ -168,7 +177,7 @@ export function particles(scene: T.Scene) {
               ? slabs
               : solid
       const life = 1 - q.age / q.life
-      const s = q.size * clamp((q.life - q.age) * 2, 0, 1)
+      const s = particleScale(q)
       data.position.set(q.x, q.y, q.z)
       color.set(colors[q.kind]).multiplyScalar(0.86 + q.spin * 0.065)
       if (mesh === sparks) {
@@ -184,6 +193,13 @@ export function particles(scene: T.Scene) {
         else if (q.kind === 'steel') data.scale.set(s * 0.21, s * 0.18, s * 1.35)
         else if (q.kind === 'glass') data.scale.set(s * 0.66, s * 0.06, s * 1.6)
         else data.scale.set(s * (0.63 + 0.14 * q.spin), s * 0.77, s * (0.82 - 0.11 * q.spin))
+        if (q.sleep && q.restHeight !== undefined) {
+          // The lowest vertex stays on the supporting plane throughout the fade.
+          const normal = velocity.set(-(q.slopeX ?? 0), 1, -(q.slopeZ ?? 0)).normalize()
+          data.quaternion.premultiply(tilt.setFromUnitVectors(up, normal))
+          data.position.y =
+            q.restHeight - (mesh.geometry.boundingBox!.min.y * data.scale.y) / normal.y
+        }
       }
       data.updateMatrix()
       mesh.setMatrixAt(mesh.count, data.matrix)
