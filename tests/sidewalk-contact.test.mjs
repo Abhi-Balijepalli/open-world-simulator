@@ -166,6 +166,40 @@ test('the indexed supporting surface matches downward rays against real campus p
       }
     }
   })
+  await t.test(
+    'Aurora traffic and sidewalks cross SR 99 on the measured deck, preserving the cut',
+    async () => {
+      const road = roads.find((r) => r.name === 'AURORA AVE N' && r.begin.name === 'HARRISON ST')
+      assert.ok(terrainHeight(463, -7) < 16)
+      assert.ok(check({ x: 463, z: -7 }) > 9)
+      const { vehiclePose, mountWheels, tireGap } =
+        await vite.ssrLoadModule('/src/urbanVehicles.ts')
+      let previous
+      for (let s = 38; s <= 108; s++) {
+        const p = road.frame(s, 0)
+        const y = pavementHeight(p.x, p.z)
+        if (previous) assert.ok(Math.abs(y - previous) < 0.09)
+        previous = y
+        for (const side of [-1, 1]) {
+          const q = road.frame(s, side * 6)
+          assert.equal(pavementKind(q.x, q.z), 'concrete')
+          assert.ok(Math.abs(pavementHeight(q.x, q.z) - y) < 0.5)
+        }
+      }
+      for (const side of [-1, 1]) {
+        const p = road.frame(70, side * 1.9)
+        const pose = vehiclePose(new T.Matrix4(), p, side)
+        assert.ok(Math.abs(pose.elements[13] - 24.54) < 0.1)
+        let count = 0
+        mountWheels({ move() {} }, pose, 0.78, false, 0, undefined, (wheel, spin) => {
+          assert.ok(tireGap(wheel, spin, true) < 0.01)
+          count++
+        })
+        assert.equal(count, 4)
+      }
+      for (const s of [20, 135]) check(road.frame(s, 0), 0.0316)
+    },
+  )
   const roadLift = 0.028 + broad.width * 0.0004
   check(broad.frame(70, 0), roadLift)
   check(sample, roadLift + 0.12)

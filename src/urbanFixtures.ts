@@ -1,8 +1,8 @@
-import { pavementKind } from './urbanSurface'
+import { auroraBridge, pavementHeight, pavementKind } from './urbanSurface'
 import type { Building } from './buildings'
 import { curbFixtures } from './curbFixtures'
 import * as T from 'three'
-import { random } from './world'
+import { random, terrainHeight } from './world'
 import type { Road } from './urbanNetwork'
 import { phaseFor } from './urbanRoutes'
 import {
@@ -313,7 +313,9 @@ export function furniture(scene: T.Scene, roads: Road[], walks: Road[], building
       // clipping. Preserve the random stream for every subsequent street.
       const sidewalk = (p: Frame) => pavementKind(p.x, p.z) === 'concrete'
       const place = (group: Fleet, p: Frame, turn = 0) => {
-        if (sidewalk(p)) group.place(p, sign, 0.15, turn)
+        if (!sidewalk(p)) return
+        const lift = auroraBridge(road) ? pavementHeight(p.x, p.z) - terrainHeight(p.x, p.z) : 0.15
+        group.place(p, sign, lift, turn)
       }
       if (anchor.name) {
         const corner = pt(from + 4.9, 0.63)

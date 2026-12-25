@@ -187,10 +187,25 @@ function clip(input: Vertex[], d: (p: Vertex) => number) {
 }
 const grid = grids[0]
 type SurfaceTag = Pick<Road, 'width' | 'length' | 'begin' | 'end'> & {
+  name?: string
   apron?: boolean
   parking?: boolean
   walkLift?: number
 }
+// SDOT fid 19717 crosses the SR 99 cut. OpenMapTiles features 2437383062
+// and 2437383082 are layer-1 bridges. Bare earth here is ~9 m below
+// the deck. Fit only this link to 104 USGS King County 2021 class-17
+// points within 8 m of its centerline (4.4 cm RMS). The plane excludes
+// the 3.16 cm paving lift. Blend into the measured approach at each end.
+export function auroraBridge(road: SurfaceTag) {
+  return road.name === 'AURORA AVE N' && road.begin.name === 'HARRISON ST'
+}
+function deckGrade(x: number, z: number, ground: number) {
+  const plane = 24.516 - 0.0292 * (x - 463) - 0.0175 * (z + 7)
+  const weight = Math.max(0, Math.min(1, (31 - z) / 10, (z + 60) / 26))
+  return ground + weight * Math.max(0, plane - ground)
+}
+
 // A pair of close one-way links can share most of the carriageway. A curb
 // generated independently on each side would run through the opposite
 // lanes. The same problem occurs at acute forks or at a campus boundary
@@ -311,12 +326,14 @@ class Batch {
   emit(road: SurfaceTag, poly: Vertex[]) {
     if (poly.length < 3) return
     const base = this.xyz.length / 3
+    const deck = auroraBridge(road)
     for (const p of poly) {
       const e = (grid.x + p.u * grid.step) * eastScale,
         s = (grid.z + p.v * grid.step) * southScale
       const x = e * cos30 - s * 0.5,
         z = e * 0.5 + s * cos30
-      this.xyz.push(x, terrainHeight(x, z) + p.y, z)
+      const ground = terrainHeight(x, z)
+      this.xyz.push(x, (deck ? deckGrade(x, z, ground) : ground) + p.y, z)
       this.uv.push(p.side, p.along)
       this.meta.push(
         road.width * 0.5,
@@ -524,6 +541,48 @@ class Batch {
       if (!this.walk) {
         this.patch(surface, piece(seg.start, seg.end, -h, h, 0, 0, 0))
         continue
+      }
+      if (auroraBridge(road)) {
+        // Return the concrete fascia under both sidewalks. The underside
+        // and low parapets use the existing batch, UVs and mitered edges.
+        const first = 39,
+          last = 111
+        const a = Math.max(first, seg.start),
+          b = Math.min(last, seg.end)
+        // A small overhang keeps the fascia clear of the sidewalk edge.
+        const edge = walkWidth + 0.02,
+          rim = h + edge
+        if (b > a) {
+          this.project(road, piece(a, b, -rim, rim, -1.2, -1.2, 0))
+          for (const side of [-1, 1]) {
+            const at = (t: number, inset: number, height: number) => {
+              const p = make(t, edge - inset, height, side)
+              p.side += height
+              return p
+            }
+            for (const [inset, y] of [
+              [0, -1.2],
+              [0.24, 0.12],
+            ]) {
+              this.project(road, [
+                at(a, inset, y),
+                at(b, inset, y),
+                at(b, inset, 0.89),
+                at(a, inset, 0.89),
+              ])
+            }
+            this.project(road, piece(a, b, edge - 0.24, edge, 0.89, 0.89, side))
+            for (const t of [a, b]) {
+              if (t === first || t === last)
+                this.project(road, [
+                  at(t, 0, 0.12),
+                  at(t, 0, 0.89),
+                  at(t, 0.24, 0.89),
+                  at(t, 0.24, 0.12),
+                ])
+            }
+          }
+        }
       }
       const lo = road.begin.inset,
         hi = road.length - road.end.inset
