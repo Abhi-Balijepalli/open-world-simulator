@@ -9,7 +9,7 @@ import { roofColor } from './roofColors.ts'
 import type { Tint } from './roofBrick.ts'
 import { passageWalls, streetEnvelope, type Passage } from './passages'
 import { bayCounts, floorPitch, WallPlanes, wallWidth } from './wallLayout'
-import { districtIndices, districtNormals } from './districtGeometry'
+import { districtIndices, districtNormals, type LotEnd } from './districtGeometry'
 import { displayWindows } from './frontageLight'
 import type { RoofFixture } from './roofscape'
 import { districtLighting } from './skylineLight'
@@ -126,6 +126,7 @@ const wallFinishes = [
 ]
 
 class Batch {
+  private lots: LotEnd[] = []
   positions: number[] = []
   uv: number[] = []
   colors: number[] = []
@@ -256,6 +257,7 @@ class Batch {
       )
     }
     const end = this.positions.length / 3
+    this.lots.push({ x, z, trim: this.faces[5].length, shop: this.faces[7].length })
     const windows = displayWindows(this.faces[7], firstWindow, this.positions, this.uv)
     const paint = (hp: number) => {
       const pos = this.geometry.getAttribute('position')
@@ -297,7 +299,8 @@ class Batch {
     g.setAttribute('position', new T.Float32BufferAttribute(this.positions, 3))
     g.setAttribute('color', new T.Float32BufferAttribute(this.colors, 3))
     g.setAttribute('uv', new T.Float32BufferAttribute(this.uv, 2))
-    districtIndices(g, this.faces)
+    districtIndices(g, this.faces, this.lots)
+    this.lots = []
     districtNormals(g)
     // A repaired facade only needs its original heights. Release the JS
     // staging arrays once the indexed typed buffers are ready for upload.

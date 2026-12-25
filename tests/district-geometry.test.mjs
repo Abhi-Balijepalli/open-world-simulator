@@ -71,3 +71,42 @@ test('millimetre wall identity survives colliding corner keys and adjoining edge
   for (let i = 0; i < 25; i++) planes.register(0, 0, 5, 6)
   assert.equal(planes.register(0, 0, 5, 6), 0.072)
 })
+
+test('cell packing keeps entire lots together and preserves trim and shop winding', () => {
+  const lots = [
+    { x: -720, z: -740, trim: 6, shop: 0 },
+    { x: -30, z: -730, trim: 9, shop: 3 },
+    { x: -728, z: -708, trim: 12, shop: 6 },
+    { x: -25, z: -711, trim: 12, shop: 12 },
+  ]
+  const faces = [
+    [],
+    [0, 2, 1],
+    [],
+    [],
+    [5, 4, 3],
+    [0, 1, 2, 0, 2, 3, 4, 5, 6, 7, 8, 9],
+    [7, 9, 8],
+    [4, 6, 5, 7, 9, 8, 10, 11, 12, 10, 12, 13],
+  ]
+  const g = new T.BufferGeometry()
+  g.setAttribute('position', new T.Float32BufferAttribute(new Float32Array(42), 3))
+  districtIndices(g, faces, lots)
+  assert.deepEqual(
+    g.groups.map((group) => group.materialIndex),
+    [1, 4, 5, 5, 6, 7, 7],
+  )
+  assert.deepEqual(
+    g.groups.map(({ start, count }) => [...g.index.array.slice(start, start + count)]),
+    [
+      faces[1],
+      faces[4],
+      [0, 1, 2, 0, 2, 3, 7, 8, 9],
+      [4, 5, 6],
+      faces[6],
+      [4, 6, 5, 10, 11, 12, 10, 12, 13],
+      [7, 9, 8],
+    ],
+  )
+  assert.equal(g.index.count, faces.flat().length)
+})

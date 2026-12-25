@@ -67,6 +67,7 @@ export function shoreline(renderer: T.WebGLRenderer, scene: T.Scene) {
     const width = quality === 3 ? 1024 : 640
     target.setSize(width, Math.min(1280, Math.round(width / camera.aspect)))
     mirror.position.set(x, -y, z)
+    mirror.userData.shorelineEye = camera.position
     camera.getWorldDirection(direction)
     direction.y *= -1
     mirror.up.set(0, 1, 0).applyQuaternion(camera.quaternion)

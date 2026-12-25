@@ -76,27 +76,24 @@ export function detailLevel(scene: T.Scene) {
   const bridge = scene.getObjectByName('Ballard Bridge')
   const locks = scene.getObjectByName('Ballard Locks')
   const railings = bridge?.children.find((o) => o.userData.bridgeTrim)
-  const districts = scene.children
-    .filter((o): o is T.Mesh => o.userData.district)
-    .map((tile) => {
-      // Keep the crown (6) at every distance and remove whole groups.
-      // Empty draw ranges alone still incur a WebGPU submission per group.
-      const full = tile.geometry.groups
-      const mid = full.filter((group) => group.materialIndex !== 7)
-      return { tile, full, mid, coarse: mid.filter((group) => group.materialIndex !== 5) }
-    })
-  sceneCulling(
+  const districts = sceneCulling(
     scene,
-    districts.map(({ tile }) => tile),
+    scene.children.filter((o): o is T.Mesh => o.userData.district),
   )
   const terrain = scene.children.filter((o) => o.userData.updateTerrain)
   const last = new T.Vector3(Infinity, Infinity, Infinity)
-  let prev = -1
-  return (quality: number, eye: T.Vector3) => {
-    if (quality === prev && eye.distanceToSquared(last) < 24 ** 2) return
+  let prev = -1,
+    fast = false
+  return (quality: number, eye: T.Vector3, speed = 0) => {
+    const flying = speed > (fast ? 85 : 140)
+    if (quality === prev && fast === flying && eye.distanceToSquared(last) < 24 ** 2) return
     prev = quality
+    fast = flying
     last.copy(eye)
-    for (const tile of terrain) tile.userData.updateTerrain(eye, quality)
+    // Use the next coarser distant terrain mesh at high speed. This changes
+    // no elevations or physics and keeps the full nearby grid on all tiers.
+    const terrainQuality = fast ? Math.max(0, quality - 1) : quality
+    for (const tile of terrain) tile.userData.updateTerrain(eye, terrainQuality)
     const range = [2100, 3200, 4600, 7800][quality]
     const fine = [320, 660, 1160, 2200][quality]
     if (locks) locks.visible = eye.distanceTo(locks.position) < range + 290 || eye.y > 1500
@@ -105,14 +102,8 @@ export function detailLevel(scene: T.Scene) {
       bridge.visible = distance < range + 700 || eye.y > 1500
       railings.visible = distance < fine + 700
     }
-    const shopRange = [95, 155, 230, 350][quality]
-    for (const { tile, full, mid, coarse } of districts) {
-      const g = tile.geometry
-      const { center, radius } = g.boundingSphere!
-      const d = Math.hypot(eye.x - center.x, eye.z - center.z)
-      tile.visible = d < range + radius || eye.y > 1500
-      const distance = Math.hypot(d, eye.y - center.y) - radius
-      g.groups = distance > fine ? coarse : distance > shopRange ? mid : full
-    }
+    const shopRange = (fast ? [65, 95, 135, 220] : [95, 155, 230, 350])[quality]
+    const trimRange = fast ? [160, 270, 415, 760][quality] : fine
+    districts(eye, range, trimRange, shopRange)
   }
 }

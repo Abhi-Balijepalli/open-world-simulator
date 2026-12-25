@@ -858,7 +858,7 @@ function tick(now: number, preparing = false) {
     controls.orbit || scenic ? 0 : reactor.shoulder,
     focus,
   )
-  lod(pref.selectedIndex, camera.position)
+  lod(pref.selectedIndex, camera.position, p.speed)
   camera.updateMatrixWorld()
   const motion = {
     ...p,

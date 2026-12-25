@@ -37,6 +37,7 @@ export function pilotProbe(renderer: T.WebGLRenderer, scene: T.Scene) {
       }`,
   })
   const campus: T.Mesh[] = []
+  const districts: T.Mesh[] = []
   scene.updateMatrixWorld()
   scene.traverse((o) => {
     if (
@@ -63,6 +64,7 @@ export function pilotProbe(renderer: T.WebGLRenderer, scene: T.Scene) {
     }
     const mesh = new T.Mesh(geometry, backdrop)
     if (o.userData.campusSolid) campus.push(mesh)
+    if (o.userData.district) districts.push(mesh)
     mesh.matrixAutoUpdate = false
     mesh.matrix.copy(o.matrixWorld)
     env.add(mesh)
@@ -103,6 +105,14 @@ export function pilotProbe(renderer: T.WebGLRenderer, scene: T.Scene) {
     for (const mesh of campus) {
       const a = mesh.matrix.elements
       mesh.visible = (a[12] - at.x) ** 2 + (a[14] - at.z) ** 2 < 540 ** 2
+    }
+    // One texel spans roughly 23 m at 1.5 km. Retain the downtown
+    // silhouette farther out, but avoid submitting distant residential
+    // blocks to all six faces at every reflection refresh.
+    for (const mesh of districts) {
+      const { center, radius } = mesh.geometry.boundingSphere!
+      const horizon = center.y > 70 ? 3400 : 1500
+      mesh.visible = at.distanceToSquared(center) < (horizon + radius) ** 2
     }
     probe.position.copy(at)
     sky.position.copy(at)

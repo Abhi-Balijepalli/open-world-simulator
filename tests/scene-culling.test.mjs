@@ -67,3 +67,48 @@ test('thin rotated 3DEP tiles leave the draw list only when fully beyond the fru
     assert.equal(mesh.visible, true)
   }
 })
+
+test('flight and reflection culling retain nearby storefronts, walls and crowns and recover on braking', () => {
+  const scene = new T.Scene()
+  const camera = new T.PerspectiveCamera(60, 1, 0.1, 2000)
+  const g = new T.BufferGeometry()
+  const coords = []
+  for (const [material, z] of [
+    [1, -800],
+    [5, -350],
+    [5, -800],
+    [6, -800],
+    [7, -40],
+    [7, -170],
+  ]) {
+    g.addGroup(coords.length / 3, 3, material)
+    coords.push(-1, 0, z, 0, 1, z, 1, 0, z)
+  }
+  g.setAttribute('position', new T.Float32BufferAttribute(coords, 3))
+  const index = Array.from({ length: coords.length / 3 }, (_, i) => i)
+  g.setIndex(index)
+  g.computeBoundingSphere()
+  const mesh = new T.Mesh(g)
+  scene.add(mesh)
+  const update = sceneCulling(scene, [mesh])
+  const starts = () => g.groups.map(({ start }) => start)
+  const eye = camera.position
+  update(eye, 4600, 1160, 230)
+  assert.deepEqual(starts(), [0, 3, 6, 9, 12, 15])
+  update(eye, 4600, 415, 135)
+  assert.deepEqual(starts(), [0, 3, 9, 12])
+  camera.userData.shorelineEye = eye
+  const renderer = { shadowMap: { enabled: false } }
+  scene.onBeforeRender(renderer, scene, camera)
+  assert.deepEqual(starts(), [0, 9, 12])
+  scene.onAfterRender(renderer, scene, camera)
+  assert.deepEqual(starts(), [0, 3, 9, 12])
+  update(eye, 4600, 1160, 230)
+  assert.deepEqual(starts(), [0, 3, 6, 9, 12, 15])
+  assert.deepEqual([...g.index.array], index)
+  update(eye.set(11000, 0, 0), 4600, 1160, 230)
+  assert.equal(mesh.visible, false)
+  update(eye.set(0, 10, -800), 4600, 415, 135)
+  assert.equal(mesh.visible, true)
+  assert.deepEqual(starts(), [0, 6, 9])
+})

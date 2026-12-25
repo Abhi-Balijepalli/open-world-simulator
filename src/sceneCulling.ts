@@ -33,6 +33,8 @@ function coverage(mesh: T.Mesh) {
     positions,
     version: positions.version,
     boxes,
+    full: geometry.groups,
+    active: [] as Groups,
     source: geometry.groups,
     visible: [] as Groups,
   }
@@ -87,6 +89,7 @@ export function sceneCulling(scene: T.Scene, meshes: T.Mesh[]) {
     before.apply(this, args)
     const [renderer, , camera] = args
     if (!(camera instanceof T.PerspectiveCamera) || camera instanceof T.ArrayCamera) return
+    const waterEye: T.Vector3 | undefined = camera.userData.shorelineEye
     matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
     frustum.setFromProjectionMatrix(
       matrix.multiply(grid),
@@ -102,6 +105,7 @@ export function sceneCulling(scene: T.Scene, meshes: T.Mesh[]) {
     // WebGL uses this same group list for its shadow pass. Offscreen objects
     // can cast visible shadows, so let the light see every active LOD group.
     if (
+      !waterEye &&
       renderer.shadowMap.enabled &&
       shadows.some((o) => o.shadow.autoUpdate || o.shadow.needsUpdate)
     )
@@ -123,6 +127,11 @@ export function sceneCulling(scene: T.Scene, meshes: T.Mesh[]) {
       visible.length = 0
       for (const group of source) {
         const bounds = boxes.get(group)
+        // At 640–1024 px the water pass can resolve the near shore, but
+        // distant trim is sub-pixel. Use the eye above the reflecting plane.
+        if (waterEye && bounds && (group.materialIndex === 5 || group.materialIndex === 7)) {
+          if (bounds.distanceToPoint(waterEye) > 220) continue
+        }
         if (!bounds || frustum.intersectsBox(bounds)) visible.push(group)
       }
       if (visible.length < source.length) {
@@ -135,5 +144,26 @@ export function sceneCulling(scene: T.Scene, meshes: T.Mesh[]) {
   scene.onAfterRender = function (...args) {
     restore()
     after.apply(this, args)
+  }
+  return (eye: T.Vector3, range: number, trimRange: number, shopRange: number) => {
+    for (const { mesh, full, boxes, active } of districts) {
+      const g = mesh.geometry
+      const { center, radius } = g.boundingSphere!
+      const d = Math.hypot(eye.x - center.x, eye.z - center.z)
+      mesh.visible = d < range + radius || eye.y > 1500
+      if (!mesh.visible) continue
+      // Keep walls, roofs and tower crowns (6) at full view distance.
+      // Cull smaller details using tight cell bounds, without modifying
+      // the underlying geometry or making zero-count WebGPU submissions.
+      active.length = 0
+      for (const group of full) {
+        if (group.materialIndex === 5 || group.materialIndex === 7) {
+          const limit = group.materialIndex === 5 ? trimRange : shopRange
+          if (boxes.get(group)!.distanceToPoint(eye) > limit) continue
+        }
+        active.push(group)
+      }
+      g.groups = active
+    }
   }
 }
