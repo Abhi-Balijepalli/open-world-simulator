@@ -7,7 +7,8 @@ import { towerStyle, towerHeight, towerDetails } from './towers'
 import { details } from './envelope'
 import * as T from 'three'
 import { campusSites, landmarkFootprint } from './campus-sites'
-import { footprints } from './footprints'
+import { footprints, northFootprints } from './footprints'
+import { nearby } from './streets'
 import { grid, terrainHeight, land, random, inside, type Block } from './world.ts'
 import { facade, roofMaterial } from './facades'
 
@@ -65,12 +66,14 @@ class Batch {
     x: number,
     z: number,
     fixtures: RoofFixture[],
+    north: boolean,
+    retail: boolean,
   ) {
     const begin = this.positions.length / 3
     const seed = Math.floor(x * 253447 + z * 12413)
     const rand = random(seed)
     const top = base + h
-    const roof = 0.52 + rand() * 1.07
+    const roof = north && h < 11 && style !== 2 ? 0.22 + rand() * 0.62 : 0.52 + rand() * 1.07
     const tone = 0.48 + rand() * 0.78
     const wall =
       style === 0
@@ -92,18 +95,23 @@ class Batch {
       for (const [a, b, c] of T.ShapeUtils.triangulateShape(points, [])) {
         this.faces[4].push(begin + a, begin + c, begin + b)
       }
+      // Keep the surveyed roof, but fit whole floors beneath each eave.
+      // Otherwise windows are often cut in half on a one-storey building.
+      const floor = style === 1 ? 3.2 : 4
+      const vTop = north ? Math.max(1, Math.round(h / floor)) * floor : h
+      const vBase = ((bottom - base) * vTop) / h
       for (let i = 0; i < points.length; i++) {
         const a = points[i],
           b = points[(i + 1) % points.length],
           j = this.positions.length / 3
         const w = a.distanceTo(b)
         this.positions.push(a.x, bottom, a.y, b.x, bottom, b.y, b.x, top, b.y, a.x, top, a.y)
-        this.uv.push(0, bottom - base, w, bottom - base, w, h, 0, h)
+        this.uv.push(0, vBase, w, vBase, w, vTop, 0, vTop)
         for (const shade of [0.56, 0.56, 1, 1])
           this.colors.push(wall[0] * shade, wall[1] * shade, wall[2] * shade)
         this.faces[style].push(j, j + 1, j + 2, j, j + 2, j + 3)
       }
-      details(this, ring, x, z, base, h, style, seed, begin, fixtures)
+      details(this, ring, x, z, base, h, style, seed, begin, fixtures, retail)
     }
     const end = this.positions.length / 3
     return (hp: number) => {
@@ -156,7 +164,11 @@ export function skyline(scene: T.Scene, local?: import('./local').Outlines) {
   const batches = new Map<string, Batch>()
   const buildings: Building[] = [],
     rand = random(207)
-  for (const [height, polygon] of (local ?? footprints) as [number, number[][]][]) {
+  // Preserve existing damage keys and seeded core facade choices when
+  // appending northern districts, including after a local map import.
+  const core = local ?? footprints
+  const outlines = core.concat(northFootprints)
+  for (const [i, [height, polygon]] of outlines.entries()) {
     const ring = polygon.map(([lat, lon]) => grid(lat, lon))
     const xs = ring.map((p) => p.x),
       zs = ring.map((p) => p.z)
@@ -171,14 +183,31 @@ export function skyline(scene: T.Scene, local?: import('./local').Outlines) {
       (Math.abs(x) < 600 && Math.abs(z) < 600 && campusSites.some((s) => inside(ring, s)))
     )
       continue
+    const north = i >= core.length
+    const house = north && w * d < 350 && height < 11
+    // Reserve detailed entries and parapets for the commercial streets of
+    // Ballard and the 15th Avenue West corridor through Interbay.
+    const [lat, lon] = polygon[0]
+    const ballard = north && lat > 47.661 && lat < 47.671 && lon > -122.393 && lon < -122.374
+    const interbay = north && lat > 47.631 && lat < 47.653 && lon > -122.378 && lon < -122.374
+    const street = ballard || interbay ? nearby(x, z, interbay ? 55 : 42).name : ''
+    const avenue = street === 'BALLARD AVE NW' || street === 'NW VERNON PL'
+    const retail =
+      avenue ||
+      street === 'NW MARKET ST' ||
+      street === 'LEARY AVE NW' ||
+      street === '22ND AVE NW' ||
+      street === '15TH AVE W'
     const h =
       belltownHeight(x, z, towerHeight(x, z, height, w, d), w, d) ||
-      ((w * d > 900 ? 3 : 1) + Math.floor(rand() * 3)) * 3.5
+      (house ? 4.6 + rand() * 3.1 : ((w * d > 900 ? 3 : 1) + Math.floor(rand() * 3)) * 3.5)
     const draw = rand()
     const style =
       (plazaDistrict(x, z, h) ? 0 : undefined) ??
       belltownStyle(x, z, h) ??
       towerStyle(x, z, h) ??
+      (avenue || (ballard && retail && h < 15 && draw < 0.58) ? 3 : undefined) ??
+      (house ? 1 : undefined) ??
       (h > 58
         ? draw < 0.82
           ? 0
@@ -198,7 +227,7 @@ export function skyline(scene: T.Scene, local?: import('./local').Outlines) {
     if (!batches.has(key)) batches.set(key, new Batch())
     const base = terrainHeight(x, z)
     const fixtures: RoofFixture[] = []
-    const paint = batches.get(key)!.add(ring, h, style, base, x, z, fixtures)
+    const paint = batches.get(key)!.add(ring, h, style, base, x, z, fixtures, north, retail)
     buildings.push({
       x,
       z,

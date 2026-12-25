@@ -1,4 +1,5 @@
 import { random, terrainHeight, type Point } from './world.ts'
+import { nearby } from './streets.ts'
 import { roofscape, type RoofFixture } from './roofscape.ts'
 
 // A rectilinear detail is expanded directly into its district buffer. This
@@ -35,10 +36,11 @@ export function details(
   seed: number,
   roofStart?: number,
   fixtures?: RoofFixture[],
+  retail = false,
 ) {
   const range = x * x + z * z
-  if (range > 1700 ** 2 && h < 48) return
-  const campus = range < 740 ** 2
+  if (!retail && range > 1700 ** 2 && h < 48) return
+  const close = retail || range < 740 ** 2
   const rand = random(seed)
   const top = base + h
   let ux = 1,
@@ -102,10 +104,13 @@ export function details(
     const ox = clock ? -uz : uz,
       oz = clock ? ux : -ux
     solid(mx, top + 0.12, mz, w + 0.12, 0.44, 0.32, styleBand, 1.03)
-    if (!campus || w < 4) continue
+    if (!close || w < 4) continue
+    // Skip storefronts on party walls and behind the block.
+    if (retail && nearby(mx + ox * 5, mz + oz * 5, 18).clearance > 3) continue
     solid(mx, top - 0.41, mz, w + 0.08, 0.42, 0.5, 0.13)
     solid(mx, top - 0.23, mz, w + 0.18, 0.13, 0.58, edgeLight)
-    const floors = style === 1 ? 3.2 : 4
+    const floor = style === 1 ? 3.2 : 4
+    const floors = retail ? h / Math.max(1, Math.round(h / floor)) : floor
     if (h > 6 && w > 6) {
       const step = style === 3 ? floors * 2 : floors
       for (let y = step; y < h - 0.9; y += step) {
@@ -118,7 +123,7 @@ export function details(
         }
       }
     }
-    if (w < 12 || h < 4 || rand() > 0.66) continue
+    if (h < 4 || (retail ? w < 7 : w < 12 || rand() > 0.66)) continue
     const ground = terrainHeight(mx, mz)
     if (top - ground < 3.9) continue
     // Recessed shop-front band with entry reveal, door lights, overhead
