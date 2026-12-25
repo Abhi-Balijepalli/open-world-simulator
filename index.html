@@ -5,9 +5,17 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="theme-color" content="#0a1e26" />
+    <link rel="stylesheet" href="/src/arrival.css" />
     <title>Emerald City • Seattle Flight Simulator</title>
   </head>
   <body>
+    <section id="arrival" role="status">
+      <span>Seattle, Washington</span>
+      <strong>Emerald City</strong>
+      <div aria-hidden="true"></div>
+      <p id="arrivalStatus">Loading streets and buildings…</p>
+      <a hidden>Retry</a>
+    </section>
     <canvas id="world" aria-label="Seattle flight simulator"></canvas>
     <div id="hud">
       <div class="visor"></div>
@@ -354,6 +362,6 @@
       </div>
       <button class="primary" id="resume">Resume flight <i data-lucide="play"></i></button>
     </dialog>
-    <script type="module" src="/src/main.ts"></script>
+    <script type="module" src="/src/arrival.ts"></script>
   </body>
 </html>
