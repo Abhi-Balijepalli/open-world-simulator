@@ -1,6 +1,6 @@
 # Emerald City on Firebase Hosting
 
-[Play in a desktop browser](https://emerald-city-flight-a79d46.web.app/) or choose **Watch trailer** to watch the 26-second flight. **Play** starts the game with DeltaPilot and the cinematic opening. **Esc** skips the opening. **P → Settings → Change suit** accepts another compatible GLB for this session. **Restore DeltaPilot** loads the included pilot again.
+[Play in a desktop browser](https://emerald-city-flight-a79d46.web.app/) or choose **Watch trailer** to watch the 27.2-second Ultra flight. **Play** starts the game with DeltaPilot and the cinematic opening. **Esc** skips the opening. **P → Settings → Local character file** accepts another compatible GLB for this session. **Restore DeltaPilot** loads the included pilot again.
 
 The **emerald** Firebase CLI alias selects `emerald-city-flight-a79d46`. The [Hosting dashboard](https://console.firebase.google.com/project/emerald-city-flight-a79d46/hosting) shows deployment history and traffic. This site uses classic static Hosting on Spark. Billing was disabled when the project was created. There are no functions, databases, file uploads or server-side accounts for players.
 
@@ -40,7 +40,9 @@ After review, use `npm run hosting:publish`. Pass `-- --account EMAIL` when mult
 
 ## Hosted pack
 
-[The release inventory](../tools/hosting/pack.mjs) records source paths, SHA-256 digests and content-addressed URLs. The five inputs under `.tools/local-suits/` are DeltaPilot.glb, flight.webm, intro.mp3, inbound.mp3 and welcome-home.mp3. The sixth file is `.tools/hosting/seattle-flight.mp4`. The site serves these files publicly. The master video, original full recordings, source scene and raw maps stay outside the deployment.
+[The release inventory](../tools/hosting/pack.mjs) records source paths, SHA-256 digests and content-addressed URLs. The five inputs under `.tools/local-suits/` are DeltaPilot.glb, flight.webm, intro.mp3, inbound.mp3 and welcome-home.mp3. The sixth file is `.tools/hosting/seattle-flight-ultra.mp4`. The site serves these files publicly. The master video, original full recordings, source scene and raw maps stay outside the deployment.
+
+The [Ultra trailer](https://emerald-city-flight-a79d46.web.app/media/682b0806cdf05a63/seattle-flight-ultra.mp4) uses 13 in-game shots captured at 2880 × 1620 on WebGL 2. The edit follows DeltaPilot over Elliott Bay, through downtown and past the Space Needle. The palm discharges on frames 309 and 512 align with the supplied vocal. The city caption counts 41,272 generated buildings in capture revision `2de3f5c` from 41,358 footprint records. The project owner supplied the production credit of 65 AI agents in 24 hours. The project does not independently measure that figure.
 
 The web trailer keeps the source resolution, frame rate and audio stream. [The encoder script](../tools/hosting/trailer.mjs) uses FFmpeg with H.264 and fast start. Run it once for a new approved master, review the result and update the pin for the new encode. Different encoder builds can produce different bytes. Subsequent game builds copy the reviewed encode. Replacing a linked pilot or clip also requires reviewing its new hash and attribution before staging. No wildcard copies are used.
 
@@ -50,7 +52,7 @@ The web trailer keeps the source resolution, frame rate and audio stream. [The e
 
 Firebase [documents a 10 GB monthly no-cost transfer allowance](https://firebase.google.com/docs/hosting/usage-quotas-pricing). Once the free allowance and grace period are exhausted, Hosting can disable the site until the next month. Keep an eye on usage before sharing widely. The title page revalidates on each visit. Hashed game files and media cache for a year. The game starts fetching the model when the player presses Play. The trailer fetch starts separately on Watch trailer. The `?manual` query selects the standard experience for testing and does not change public file access.
 
-## Release check on December 25, 2026
+## First release check on December 25, 2026
 
 The verified site was built from `61e1710` in a clean staging directory. The operator used Firebase CLI 15.4.0, Node 24, Chromium 145 and an Apple M5 Pro with Metal. The release contains 62 files totaling 105,019,806 bytes on disk, including optional assets. The source checkout and Firebase configuration were excluded.
 

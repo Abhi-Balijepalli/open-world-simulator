@@ -71,7 +71,7 @@ def check(page, site, folder):
     expect(page.locator("#trailer")).to_be_visible()
     video = page.locator("#trailer video")
     page.wait_for_function("document.querySelector('#trailer video').currentTime > 0.3")
-    assert video.evaluate("v => !v.muted && v.videoWidth===1920 && Math.abs(v.duration-25.6)<.2")
+    assert video.evaluate("v => !v.muted && v.videoWidth===1920 && Math.abs(v.duration-27.2)<.2")
     assert not any(p.endswith((".glb", ".mp3", ".webm")) for p in requests)
     snap("trailer")
     page.keyboard.press("Escape")

@@ -5,12 +5,12 @@ import { fileURLToPath } from 'node:url'
 import { sha256 } from './pack.mjs'
 
 process.chdir(fileURLToPath(new URL('../../', import.meta.url)))
-const source = 'test-results/local/launch/Seattle-Flight-X.mp4'
-const montageDigest = 'bf3742ecd8ff09f4111f8e1f459bc0cd7845106bc0fe7b55d0af1a1cf63b0227'
+const source = 'test-results/local/launch/Seattle-Flight-Ultra-X.mp4'
+const montageDigest = '826545d28550cf5fd2abb91f7bd28073debccdec4be02bfb09346f176cbc47fb'
 
 assert.equal(sha256(readFileSync(source)), montageDigest, 'Review the source video first')
 mkdirSync('.tools/hosting', { recursive: true })
-const dest = '.tools/hosting/seattle-flight.mp4'
+const dest = '.tools/hosting/seattle-flight-ultra.mp4'
 assert(!existsSync(dest), 'Move the previous web encode before making another')
 // Keep the original audio stream and resolution. Move metadata ahead
 // of the frames so the player can start without fetching the whole movie.
@@ -33,11 +33,11 @@ execFileSync(ffmpeg, [
   '-threads',
   '6',
   '-preset',
-  'medium',
+  'slow',
   '-crf',
   '19',
   '-maxrate',
-  '5800k',
+  '6300k',
   '-bufsize',
   '9000k',
   '-pix_fmt',

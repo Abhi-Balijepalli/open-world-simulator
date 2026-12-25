@@ -34,14 +34,14 @@ export const pack = [
   ),
   asset(
     'trailer',
-    'seattle-flight.mp4',
-    'a3398c3dae1973ed04d923efb63a49d3b2759e1d86c44714e93e8fbbf8da2290',
+    'seattle-flight-ultra.mp4',
+    '682b0806cdf05a63933b0a1e74b9ce40e8c850d9dd7513c3365d82b8a9348ba5',
   ),
 ]
 export const meta = pack
   .map(({ key, path }) => `<meta name="release-${key}" content="/${path}" />`)
   .join('\n    ')
 export const credits = `<h3>DeltaPilot and flight films</h3>
-        <p>Iron Man by Grant Riley • CC BY-NC 4.0 • Adapted armor, rig and animations</p>
-        <p>AC/DC • Shoot to Thrill · Dialogue from Iron Man 2</p>
+        <p>Original armor by Grant Riley • CC BY-NC 4.0 • Adapted armor, rig and animations</p>
+        <p>AC/DC • Shoot to Thrill · Workshop scene dialogue</p>
         <p><a href="/NOTICE.txt" target="_blank" rel="noopener">Model and recording credits</a></p>`
