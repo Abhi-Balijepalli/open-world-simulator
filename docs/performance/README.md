@@ -1,4 +1,8 @@
-# Seattle Center at dusk · 24 December 2026
+# Seattle Center at dusk
+
+The [25 December flight comparison](fast-flight.md) measures the new motion blur, building detail and shader preparation at two resolutions. It includes first passes, repeat passes and a four-kilometer crossing.
+
+## Earlier measurements · 24 December 2026
 
 The Realistic preset averaged **71.2 FPS** cruising over Seattle Center on the test Mac. Rapid changes in view still cause long frames. A boosted approach to Broad Street averaged **35.8 FPS**. Use Balanced for headroom on this hardware, especially at street level.
 

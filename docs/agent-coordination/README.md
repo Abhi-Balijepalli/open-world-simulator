@@ -69,3 +69,12 @@ Both renderers passed the 13-view inspection. On Ballard Avenue a projectile dis
 - Three specialists built the basket and landing response, the four litter meshes, and the pickup trucks and their camera clearances. The lead integrated placement, rendering, pickup and disposal, hand poses, map starts and helmet cues. The [street guide](../asset-library/streets.md#baskets-and-litter) records asset counts and simulation limits.
 - [Browser testing](../../tests/cleanup.py) covers four throws at the bench, a return visit and a second set beside the truck. At the bus stop, two pieces require a short walk. A follow-up pass added a distance cue for these last few steps.
 - In Chromium 145 on the Apple M5 Pro at 1440 × 900 on Realistic, a 240-frame sample during pickup and disposal averaged 77.6 FPS in WebGPU with the linked pilot. WebGL 2 without the pilot averaged 86.5 FPS. Both samples had a 16.8 ms 95th percentile frame time. These are measurements at the bench. The public archive excludes the local pilot and its captures.
+
+### Street rendering and fast flight · 25 December 2026
+
+| Owner | Deliverables and dependencies | Integration and acceptance |
+| --- | --- | --- |
+| Storefront artist | Blender Cycles generator, eight original room views, storefront atlas and manifest. Uses existing shop UVs. | Integrated. Inspected Broad Street, Fifth Avenue and Ballard. The 146,074-byte WebP supplies recessed views behind glass. Shops remain exterior scenery. |
+| Foliage artist | Street maple and conifer meshes, foliage atlas, bark and filtered stem positions. | Integrated. Checked close trunks, branches and crowns on both APIs. The closest meshes start on Balanced. WebGPU lacks the WebGL wind deformation. |
+| Flight effects engineer | Shared velocity and shutter calculation, WebGL optics, native WebGPU blur and tests. | Integrated. Checked the clear center and moving periphery at a frozen pose, plus braking, helmet and motion settings in flight. |
+| Integration lead | Walking camera, trunk and shop clearance, curb light response, loading, district culling, terrain LOD and both reflection paths. | Integrated. Verified camera transitions and cleared a trunk through an awning. The [paired flight report](../performance/fast-flight.md) records frame pacing, including the HiDPI limit. |

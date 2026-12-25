@@ -30,6 +30,8 @@ Run `python3 tests/cleanup.py --renderer webgpu` or `python3 tests/cleanup.py --
 
 ## Powered flight
 
+At Mach 1 the edges of the view streak in the direction of travel. The pilot and the center of the helmet view stay sharp. Brake with **B** to watch the effect fade. Turn off **P → Settings → Camera motion** for a steady view, or use **Y** for a clean scenic frame.
+
 Choose **Needle flyby** on the map and hold **Shift + W** at the starting heading. The pilot passes west of the Needle in just over two seconds. Hold **B** as the tower goes by, then release the movement keys before letting go of the brake. Releasing only the movement keys lets the suit coast farther. At 350 m/s in level flight, active braking takes about 0.38 seconds and 64 meters. Give yourself extra space for reaction time.
 
 Try **Bay hover** with the linked pilot. Press **U** to hide the instruments and look at the two rings spreading below the boots. Hold **Space** to clear the spray. Once you have room, hold **G** to cut thrust, then **B** to arrest the fall. **V** shows how the gauntlets move through a turn or a hard stop. Turn off camera motion in Settings for a steady view.
@@ -51,6 +53,8 @@ The seabed is an approximation based on distance to the mapped shoreline. Its tr
 Run `python3 tests/dive.py http://127.0.0.1:5173/ --webgpu` against the local Vite server. Omit `--webgpu` for WebGL 2, add `--pilot` to exercise the linked character, or add `--captures` to save local screenshots. The timing covers a 2.4-second underwater strafe at 1440 × 900 after loading.
 
 ## On foot
+
+The chase camera rises over the right shoulder while standing, walking and running. Near a tree it moves inward to keep the pilot in view. Takeoff eases back to the centered flight view. The helmet keeps its own eye height and aim.
 
 Choose **Broad Street sidewalk** and walk forward with **W**. Face a pedestrian and look for the **E** prompt. Tap **E** to throw a punch or hold it to alternate hands. Three consecutive hits end in a heavy strike. Pedestrians stagger or fall if there is room, then get back up and resume their route. Backing away or strafing overrides the short step into range. Switch to the helmet with **V**. Switching off camera motion also disables the swing around the pilot and the impact shake.
 
