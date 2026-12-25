@@ -1,5 +1,6 @@
 import { passageWalls, streetEnvelope, type Passage } from './passages'
 import { bayCounts, floorPitch, WallPlanes, wallWidth } from './wallLayout'
+import { districtIndices, districtNormals } from './districtGeometry'
 import { displayWindows } from './frontageLight'
 import type { RoofFixture } from './roofscape'
 import { districtLighting } from './skylineLight'
@@ -209,13 +210,8 @@ class Batch {
     g.setAttribute('position', new T.Float32BufferAttribute(this.positions, 3))
     g.setAttribute('color', new T.Float32BufferAttribute(this.colors, 3))
     g.setAttribute('uv', new T.Float32BufferAttribute(this.uv, 2))
-    let start = 0
-    this.faces.forEach((f, i) => {
-      if (f.length) g.addGroup(start, f.length, i)
-      start += f.length
-    })
-    g.setIndex(this.faces.flat())
-    g.computeVertexNormals()
+    districtIndices(g, this.faces)
+    districtNormals(g)
     // A repaired facade only needs its original heights. Release the JS
     // staging arrays once the indexed typed buffers are ready for upload.
     const positions = g.getAttribute('position')
@@ -246,7 +242,7 @@ export function skyline(scene: T.Scene, local?: import('./local').Outlines) {
     storefrontMaterial(),
   ]
   for (const m of materials) m.vertexColors = true
-  const batches = new Map<string, Batch>()
+  const batches = new Map<string, { buffer: Batch; remaining: number; mesh?: T.Mesh }>()
   const planes = new WallPlanes()
   const buildings: Building[] = [],
     rand = random(207)
@@ -254,17 +250,31 @@ export function skyline(scene: T.Scene, local?: import('./local').Outlines) {
   // appending northern districts, including after a local map import.
   const core = local ?? footprints
   const outlines = core.concat(northFootprints)
+  // Preserve source order for wall overlaps, seeded finishes and damage
+  // IDs. Count the lots in each district first, so its temporary arrays
+  // can be released as soon as its last building is generated.
+  const lots = []
   for (const [i, [height, polygon]] of outlines.entries()) {
     const north = i >= core.length
     const correction =
       local && !north ? undefined : streetEnvelope(north ? i - core.length : i, north, polygon[0])
     const ring = correction?.ring ?? polygon.map(([lat, lon]) => grid(lat, lon))
-    const xs = ring.map((p) => p.x),
-      zs = ring.map((p) => p.z)
-    const w = Math.max(...xs) - Math.min(...xs),
-      d = Math.max(...zs) - Math.min(...zs)
-    const x = Math.min(...xs) + w / 2,
-      z = Math.min(...zs) + d / 2
+    // Scan each outline once without allocating two coordinate lists or
+    // passing every vertex of an imported ring as a function argument.
+    let left = Infinity,
+      right = -Infinity,
+      near = Infinity,
+      far = -Infinity
+    for (const p of ring) {
+      left = Math.min(left, p.x)
+      right = Math.max(right, p.x)
+      near = Math.min(near, p.z)
+      far = Math.max(far, p.z)
+    }
+    const w = right - left,
+      d = far - near
+    const x = left + w / 2,
+      z = near + d / 2
     if (
       !land(x, z) ||
       wheelStation(x, z, w, d, height) ||
@@ -272,6 +282,16 @@ export function skyline(scene: T.Scene, local?: import('./local').Outlines) {
       (Math.abs(x) < 600 && Math.abs(z) < 600 && campusSites.some((s) => inside(ring, s)))
     )
       continue
+    const key = [Math.floor(x / 740), Math.floor(z / 740)].join()
+    let batch = batches.get(key)
+    if (!batch) {
+      batch = { buffer: new Batch(), remaining: 0 }
+      batches.set(key, batch)
+    }
+    batch.remaining++
+    lots.push({ height, north, x, z, w, d, polygon, ring, correction, batch })
+  }
+  for (const { height, north, x, z, w, d, polygon, ring, correction, batch } of lots) {
     const house = north && w * d < 350 && height < 11
     // Reserve detailed entries and parapets for the commercial streets of
     // Ballard and the 15th Avenue West corridor through Interbay.
@@ -311,30 +331,26 @@ export function skyline(scene: T.Scene, local?: import('./local').Outlines) {
             : draw < 0.58
               ? 1
               : 2)
-    const key = [Math.floor(x / 740), Math.floor(z / 740)].join()
-    if (!batches.has(key)) batches.set(key, new Batch())
     const { base: grade, bottom } = foundation(ring, x, z, h)
     const passage = correction?.passage
     // A missing-height footbridge needs both road clearance and a whole storey.
     const base = passage ? Math.max(grade, passage.underside + 3.15 - h) : grade
     const fixtures: RoofFixture[] = []
-    const { paint, windows } = batches
-      .get(key)!
-      .add(
-        ring,
-        h,
-        style,
-        base,
-        bottom,
-        x,
-        z,
-        fixtures,
-        north,
-        retail,
-        planes,
-        passage,
-        correction?.probes,
-      )
+    const { paint, windows } = batch.buffer.add(
+      ring,
+      h,
+      style,
+      base,
+      bottom,
+      x,
+      z,
+      fixtures,
+      north,
+      retail,
+      planes,
+      passage,
+      correction?.probes,
+    )
     buildings.push({
       x,
       z,
@@ -352,8 +368,9 @@ export function skyline(scene: T.Scene, local?: import('./local').Outlines) {
       paint,
       windows,
     })
+    if (--batch.remaining === 0) batch.mesh = batch.buffer.mesh(materials)
   }
   districtLighting(materials, buildings)
-  for (const batch of batches.values()) scene.add(batch.mesh(materials))
+  for (const batch of batches.values()) scene.add(batch.mesh!)
   return buildings
 }

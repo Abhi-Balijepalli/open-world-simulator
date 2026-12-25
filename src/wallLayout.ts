@@ -11,12 +11,23 @@ export function wallWidth(metres: number, bay: number) {
 // Surveyed building parts can repeat an identical outward wall (e.g.
 // tower + podium). Preserve both for damage and give later render surfaces
 // a shallow setback. An opposite-facing party wall is a different surface.
+type Plane = { ax: number; az: number; bx: number; bz: number; count: number; next?: Plane }
 export class WallPlanes {
-  private counts = new Map<string, number>()
+  private starts = new Map<number, Plane>()
   register(ax: number, az: number, bx: number, bz: number) {
-    const key = [ax, az, bx, bz].map((n) => Math.round(n * 1000)).join('/')
-    const count = this.counts.get(key) ?? 0
-    this.counts.set(key, count + 1)
-    return Math.min(count * 0.009, 0.072)
+    ax = Math.round(ax * 1000)
+    az = Math.round(az * 1000)
+    bx = Math.round(bx * 1000)
+    bz = Math.round(bz * 1000)
+    // Index by the first corner. Always verify all four coordinates so
+    // imported extents and separate walls at a shared corner stay distinct.
+    const key = Math.imul(ax, 65537) ^ az
+    const first = this.starts.get(key)
+    for (let plane = first; plane; plane = plane.next) {
+      if (plane.ax === ax && plane.az === az && plane.bx === bx && plane.bz === bz)
+        return Math.min(plane.count++ * 0.009, 0.072)
+    }
+    this.starts.set(key, { ax, az, bx, bz, count: 1, next: first })
+    return 0
   }
 }
