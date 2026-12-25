@@ -63,6 +63,7 @@ test('seabed triangles match contact across grid diagonals, travel, quality and 
     }
     assert.deepEqual(parent.children, children)
     for (const mesh of children) {
+      assert.equal(mesh.geometry.attributes.normal.count, mesh.geometry.attributes.position.count)
       if (mesh.isInstancedMesh) {
         assert.ok(mesh.count <= mesh.instanceMatrix.count)
         assert.equal(mesh.count > 0, mesh.visible)
@@ -72,14 +73,21 @@ test('seabed triangles match contact across grid diagonals, travel, quality and 
   }
   const rocks = parent.getObjectByName('Glacial erratics')
   const original = rocks.instanceMatrix.array.slice(0, rocks.count * 16)
+  const shade = parent.getObjectByName('Seabed contacts')
+  assert.ok(shade.visible)
+  const pos = shade.geometry.attributes.position
+  for (let i = 0; i < (shade.geometry.drawRange.count * 9) / 24; i += 13) {
+    const gap = pos.getY(i) - bedHeight(pos.getX(i), pos.getZ(i))
+    assert.ok(gap > 0.006 && gap < 0.009)
+  }
   const grass = parent.getObjectByName('Eelgrass')
   assert.ok(grass.visible)
   const blades = grass.geometry.attributes.position
   const root = blades.getX(0),
-    tip = blades.getX(8)
+    tip = blades.getX(12)
   update(2, camera, 0)
   assert.equal(blades.getX(0), root)
-  assert.notEqual(blades.getX(8), tip)
+  assert.notEqual(blades.getX(12), tip)
   camera.position.set(-1330, -31, 840)
   update(3, camera, 2)
   assert.equal(grass.visible, false)
