@@ -3,6 +3,7 @@ import { Fleet, steel, StreetKit, type Frame } from './urbanKit'
 import { parkingRows, lotEast, stallWidth, type Road } from './urbanNetwork'
 import { cos30 } from './elevation'
 import { circuits, advance } from './urbanRoutes'
+import { shopTraffic } from './shopTraffic'
 import { cameraSweep, type CarBody } from './trafficCamera'
 import { random } from './world'
 import { pavementHeight } from './urbanSurface'
@@ -380,19 +381,26 @@ export function cityTraffic(scene: T.Scene, roads: Road[], walks: Road[], emit?:
       })
     }
   }
-  const walkers = pedestrians.map(({ road, side, ...person }) => ({
+  // Keep these choices after all the campus random draws. The districts
+  // share existing meshes, suspension, camera probes and contact emitters.
+  const shops = shopTraffic(visitors.length)
+  for (const { frame, sign } of shops.parked) park(frame, sign)
+  const farRoutes = new Set(shops.routes)
+  routes.push(...shops.routes)
+  const campus = pedestrians.map(({ road, side, ...person }) => ({
     ...person,
     lane: walkingLane(road, side),
+    bounds: undefined,
     offset: 0,
   }))
+  const walkers = [...campus, ...shops.walkers]
   const capacity = routes.reduce((n, r) => n + r.cars.length, 0)
   wheels.mount(scene, 4 * capacity)
   brakes.mount(scene, capacity)
   for (const group of motorists) group.mount(scene, capacity)
   for (const group of parked) group.mount(scene)
-  for (const group of [...visitors.flat(), ...legs.flat()])
-    group.mount(scene, pedestrians.length * 2)
-  const shadow = occlusion(scene, capacity + 2 * pedestrians.length + stationary.length)
+  for (const group of [...visitors.flat(), ...legs.flat()]) group.mount(scene, walkers.length * 2)
+  const shadow = occlusion(scene, capacity + 2 * walkers.length + stationary.length)
   const dir = new T.Vector3(),
     pedestrianScale = new T.Vector3()
   const rel = new T.Matrix4(),
@@ -401,6 +409,7 @@ export function cityTraffic(scene: T.Scene, roads: Road[], walks: Road[], emit?:
     route.cars.map((car) => ({
       route,
       car,
+      range: farRoutes.has(route) ? 211 : 343,
       kind: vehicleKind(car.paint, false),
       pos: new T.Vector3(),
       chassis: new T.Matrix4(),
@@ -415,6 +424,7 @@ export function cityTraffic(scene: T.Scene, roads: Road[], walks: Road[], emit?:
     if (lastTime === t) return
     const dt = T.MathUtils.clamp(t - (lastTime ?? 0), 0, 0.1)
     lastTime = t
+    shops.approach()
     for (const route of routes) advance(route, t, dt)
     for (const item of moving) {
       item.travel.advance(item.car.at, item.route.length, dt)
@@ -488,7 +498,7 @@ export function cityTraffic(scene: T.Scene, roads: Road[], walks: Road[], emit?:
     }
     for (const item of moving) {
       const { pos, car } = item
-      if (!near(pos.x, 22, pos.z, 343)) continue
+      if (!near(pos.x, 22, pos.z, item.range)) continue
       const m = chassis(item)
       motorists[car.paint].move(m)
       // Tangents a wheelbase apart give the steering angle on bends.
@@ -518,10 +528,13 @@ export function cityTraffic(scene: T.Scene, roads: Road[], walks: Road[], emit?:
     // First-person and scenic views bypass the chase probe.
     const eye = probeTime === t ? chaseEye : camera.position
     for (const person of walkers) {
-      const { delay, index, speed, height } = person
+      // Reject entire sidewalk spans before sampling a walking pose.
+      const { delay, index, speed, height, bounds } = person
+      if (bounds && (bounds.x - x) ** 2 + (bounds.z - z) ** 2 > (bounds.r + 145 * scale) ** 2)
+        continue
       const distance = delay + speed * t
       const frame = walkPose(person, distance)
-      if (!near(frame.x, 23, frame.z, 168)) continue
+      if (!near(frame.x, 23, frame.z, bounds ? 145 : 168)) continue
       const [torso, arms] = visitors[index]
       const [thighs, calves, shoes] = legs[index % legs.length]
       const { fit } = wardrobe[index]

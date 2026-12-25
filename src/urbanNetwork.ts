@@ -45,7 +45,13 @@ function crossing(point: Point, name: string, width: number) {
 
 // Arc-length coordinates in meters, along and to the right of a centerline.
 // The fixture mapper and vehicle simulation share this coordinate system.
-function line(name: string, width: number, points: Point[], walkLift = 0) {
+export function streetLine(
+  name: string,
+  width: number,
+  points: Point[],
+  walkLift = 0,
+  crosswalks?: { begin: number; end: number },
+) {
   const nodes = [points[0]]
   for (const p of points.slice(1)) if (dist(nodes.at(-1)!, p) > 0.5) nodes.push(p)
   let length = 0
@@ -60,8 +66,10 @@ function line(name: string, width: number, points: Point[], walkLift = 0) {
   })
   const endAt = (p: Point): Approach =>
     walkLift ? { name: '', inset: 0 } : crossing(p, name, width)
-  const begin = endAt(nodes[0]),
-    end = endAt(nodes.at(-1)!)
+  // Terrain-only streets already have intersection setbacks from roadbeds.
+  const corner = (inset: number): Approach => ({ name: '', inset, signal: inset >= 8 })
+  const begin = crosswalks ? corner(crosswalks.begin) : endAt(nodes[0]),
+    end = crosswalks ? corner(crosswalks.end) : endAt(nodes.at(-1)!)
   const direct = (along: number, side: number) => {
     const seg = pieces.find((q) => q.end >= along) ?? pieces.at(-1)!
     const { a, dx, dz } = seg
@@ -86,12 +94,12 @@ function line(name: string, width: number, points: Point[], walkLift = 0) {
 
 export function districtRoads() {
   const roads = surfaceStreets
-    .map(({ name, width, points }) => line(name, width, points))
+    .map(({ name, width, points }) => streetLine(name, width, points))
     .filter((r) => r.length > 1)
   fitCurbs(roads)
   return roads
 }
-export type Road = ReturnType<typeof line>
+export type Road = ReturnType<typeof streetLine>
 
 // Four banks of perpendicular stalls visible in the bundled corridor image,
 // measured east and south from the Space Needle. North corners are clipped
@@ -137,6 +145,6 @@ export function campusWalks() {
       if (points.length && dist(points.at(-1)!, way[0]) > 1.4) return []
       points.push(...way)
     }
-    return [line('Walk ' + i, width, points, 0.044 + 0.001 * i)]
+    return [streetLine('Walk ' + i, width, points, 0.044 + 0.001 * i)]
   })
 }

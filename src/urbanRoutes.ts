@@ -4,7 +4,7 @@ import { random } from './world.ts'
 
 // Waypoints select a connected chain of SDOT records. Coordinates are rounded
 // to a meter for readability. Only surveyed vertices feed the actual curve.
-type Waypoint = [x: number, z: number, road: string]
+export type Waypoint = [x: number, z: number, road: string]
 const loops: Waypoint[][] = [
   [
     [-506, -48, '1ST AVE N'],
@@ -36,9 +36,9 @@ export const lightState = (time: number, phase: number) => {
 }
 
 type Stop = { at: number; phase: number; setback: number }
-export function circuits(roads: Road[]) {
+export function circuits(roads: Road[], plan = loops) {
   const rand = random(821)
-  return loops.flatMap((waypoints) => {
+  return plan.flatMap((waypoints) => {
     const path: T.Vector3[] = [],
       stops: Stop[] = []
     for (const [i, [x, z, name]] of waypoints.entries()) {
