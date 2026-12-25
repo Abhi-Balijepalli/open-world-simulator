@@ -8,7 +8,6 @@ import {
   normalView,
   normalWorld,
   positionWorld,
-  output,
   positionViewDirection,
   reflectVector,
   select,
@@ -17,7 +16,6 @@ import {
   uv,
   vec2,
   vec3,
-  vec4,
   vertexColor,
 } from 'three/tsl'
 import { skyUniforms } from './climate'
@@ -30,6 +28,30 @@ class StreetMaterial extends MeshStandardNodeMaterial {
     super.setupDiffuseColor(builder)
     if ((builder.object as InstancedMesh).instanceColor)
       diffuseColor.rgb.assign(select(uv().x.lessThan(0), diffuseColor.rgb, vertexColor().rgb))
+  }
+  pools?: Texture
+
+  // Finish the glass and local bounce before Three applies atmospheric
+  // attenuation. Tinting a fogged output leaves windows visible in cloud.
+  override setupLighting(builder: NodeBuilder) {
+    const outgoing = vec3(super.setupLighting(builder))
+    const pools = this.pools
+    const mode = uv().y,
+      chrome = mode.lessThan(-2.5),
+      glass = mode.lessThan(-1.5)
+    const windowTint = outgoing.mul(vec3(0.57, 0.632, 0.72)).add(vec3(0.006, 0.009, 0.013))
+    let shaded = select(glass.and(chrome.not()), windowTint, outgoing)
+    if (pools) {
+      const field = positionWorld.xz.div(2400).add(0.5)
+      const warmth = texture(pools, vec2(field.x, field.y.oneMinus())).r
+      const downlight = normalWorld.y.max(0).mul(0.68).add(0.32)
+      const bounce = vec3(0.066, 0.077, 0.102).mul(normalWorld.y.mul(-0.27).add(0.61))
+      const illumination = vec3(1, 0.58, 0.29).mul(warmth).mul(downlight).mul(0.76).add(bounce)
+      const scatter = diffuseColor.rgb.mul(illumination)
+      shaded = shaded.add(select(mode.abs().lessThan(0.5), scatter, vec3(0)))
+    }
+
+    return shaded
   }
 }
 
@@ -86,17 +108,6 @@ export function nativeStreetKit(time: { value: number }, pools?: Texture) {
   const strength = select(chrome, 0.133, select(glass, 0.041, 0.019))
   const reflected = reflection.mul(select(lacquer, fresnel.mul(0.086).add(strength), 0))
   material.emissiveNode = vertexColor().rgb.mul(brightness).add(reflected)
-  const windowTint = output.rgb.mul(vec3(0.57, 0.632, 0.72)).add(vec3(0.006, 0.009, 0.013))
-  let shaded = select(glass.and(chrome.not()), windowTint, output.rgb)
-  if (pools) {
-    const field = positionWorld.xz.div(2400).add(0.5)
-    const warmth = texture(pools, vec2(field.x, field.y.oneMinus())).r
-    const downlight = normalWorld.y.max(0).mul(0.68).add(0.32)
-    const bounce = vec3(0.066, 0.077, 0.102).mul(normalWorld.y.mul(-0.27).add(0.61))
-    const illumination = vec3(1, 0.58, 0.29).mul(warmth).mul(downlight).mul(0.76).add(bounce)
-    const scatter = diffuseColor.rgb.mul(illumination)
-    shaded = shaded.add(select(mode.abs().lessThan(0.5), scatter, vec3(0)))
-  }
-  material.outputNode = vec4(shaded, output.a)
+  material.pools = pools
   return material
 }
