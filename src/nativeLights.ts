@@ -1,8 +1,10 @@
 import * as T from 'three'
 import { MeshBasicNodeMaterial } from 'three/webgpu'
+import { skyUniforms } from './climate'
 import {
   attribute,
   cameraProjectionMatrix,
+  cameraPosition,
   cameraNear,
   cameraFar,
   viewZToLogarithmicDepth,
@@ -13,6 +15,7 @@ import {
   vec3,
   vec4,
   viewportSize,
+  uniform,
   uv,
   mix,
 } from 'three/tsl'
@@ -42,20 +45,21 @@ function halos(scene: T.Scene, source: T.Points) {
     toneMapped: false,
     fog: false,
   })
-  const p = modelViewMatrix.mul(vec4(attribute('lampCenter', 'vec3'), 1)).xyz
+  const emitter = attribute('lampCenter', 'vec3')
+  const p = modelViewMatrix.mul(vec4(emitter, 1)).xyz
   const distance = p.length()
   const shifted = p.mul(
     distance
       .max(data ? 0.25 : 1)
       .reciprocal()
-      .mul(data ? 0.085 : 0.46)
+      .mul(data ? 0.085 : 0.35)
       .oneMinus(),
   )
   const clip = cameraProjectionMatrix.mul(vec4(shifted, 1))
   const px = viewportSize.y
-    .mul(data ? 1.25 : 4.55)
+    .mul(data ? 1.25 : 4.4)
     .div(shifted.z.negate().max(0.1))
-    .clamp(data ? 3 : 4, data ? 102 : 144)
+    .clamp(data ? 3 : 5, data ? 102 : 162)
   const delta = positionGeometry.xy.mul(px).mul(2).div(viewportSize).mul(clip.w)
   m.vertexNode = clip.add(
     vec4(data ? delta : delta.mul(distance.smoothstep(495, 500).oneMinus()), 0, 0),
@@ -74,9 +78,24 @@ function halos(scene: T.Scene, source: T.Points) {
       streak.add(scatter).mul(light.x),
     )
   } else {
-    const falloff = varying(distance.smoothstep(1, 7).mul(distance.smoothstep(135, 500).oneMinus()))
-    const scatter = r.mul(r).mul(-5).exp().mul(0.185).add(r.mul(-20).exp().mul(2.75))
-    m.fragmentNode = vec4(vec3(1, 0.69, 0.37), scatter.mul(falloff))
+    const under = emitter.y.sub(cameraPosition.y).div(distance.max(1)).smoothstep(-0.028, 0.056)
+    const falloff = varying(
+      distance.smoothstep(0.85, 5).mul(distance.smoothstep(155, 500).oneMinus()).mul(under),
+    )
+    const mist = uniform(0).onRenderUpdate(() => skyUniforms.storm.value)
+    const d2 = radial.dot(radial)
+    const scatter = d2
+      .mul(-4.8)
+      .exp()
+      .mul(mist.mul(0.24).add(0.089))
+      .add(d2.mul(-18).exp().mul(0.29))
+    const lens = d2
+      .mul(-118)
+      .exp()
+      .mul(1.52)
+      .add(radial.dot(vec2(-3.5, -46)).exp().mul(0.135))
+    const color = mix(vec3(1, 0.878, 0.688), vec3(1, 0.638, 0.328), d2.smoothstep(0.003, 0.113))
+    m.fragmentNode = vec4(color, scatter.add(lens).mul(falloff))
   }
   const mesh = new T.Mesh(g, m)
   mesh.name = source.name

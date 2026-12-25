@@ -8,23 +8,70 @@ import * as T from 'three'
 import { random, terrainHeight } from './world'
 import type { Road } from './urbanNetwork'
 import { phaseFor } from './urbanRoutes'
+import { emitter } from './lampField'
 import { advanceLights, Fleet, StreetKit, dark, steel, ivory, type Frame } from './urbanKit'
 
 const green = 0x265b52,
   painted = 0xc7b682
-function lamp() {
+export function streetLamp() {
   const kit = new StreetKit()
-  kit.pole(dark, 0, 0.2, 0, 0.31, 0.57)
-  kit.add(new T.CylinderGeometry(0.058, 0.111, 7.9, 9), steel, 0, 4.3, 0)
-  kit.pole(steel, 0, 8.23, 0, 0.16, 0.1)
-  kit.box(steel, -1.05, 8.17, 0, 2.35, 0.095, 0.095, 0.36, 0, 0, 0, -0.063)
-  kit.box(steel, -0.78, 7.77, 0, 1.77, 0.055, 0.055, 0.4, 0, 0, 0, -0.52)
-  kit.oval(steel, -2.34, 8.21, 0, 0.96, 0.23, 0.46)
-  kit.box(0xffe6b3, -2.36, 8.12, 0, 0.66, 0.04, 0.36, 0.3, 1)
+  const cast = 0x48535b,
+    aluminum = 0xb1b6b2,
+    lens = 0xffebc6
+  // Keep the base within the pedestrian clearance radius. A bolted shoe,
+  // service hatch and ID plate make the mast readable from the sidewalk.
+  kit.pole(dark, 0, -0.018, 0, 0.31, 0.138)
+  kit.add(new T.CylinderGeometry(0.113, 0.132, 0.53, 10), cast, 0, 0.313, 0)
+  kit.pole(steel, 0, 0.557, 0, 0.247, 0.041)
+  kit.box(dark, 0.122, 0.3, 0, 0.025, 0.302, 0.112)
+  kit.box(steel, 0.137, 0.3, 0, 0.009, 0.266, 0.084)
+  for (const side of [-1, 1]) kit.pole(dark, 0.144, 0.3 + 0.107 * side, 0, 0.018, 0.012, 'x')
+  kit.add(new T.CylinderGeometry(0.052, 0.107, 7.44, 10), steel, 0, 4.27, 0)
+  kit.box(ivory, 0.102, 1.642, 0, 0.009, 0.123, 0.079)
+  kit.box(dark, 0.107, 1.678, 0, 0.005, 0.029, 0.067)
+  kit.box(0xc28a2f, 0.107, 1.623, 0, 0.005, 0.032, 0.067)
+  kit.pole(cast, 0, 7.88, 0, 0.15, 0.238)
+  kit.pole(aluminum, 0, 8.013, 0, 0.168, 0.036)
+  // Swept tubular arm with a compression brace, then a sealed optical
+  // tray below the cast housing. Both levels share the same emitting face.
+  const arm = new T.QuadraticBezierCurve3(
+    new T.Vector3(0, 7.88, 0),
+    new T.Vector3(-1.12, 8.237, 0),
+    new T.Vector3(-2.024, 8.216, 0),
+  )
+  kit.add(new T.TubeGeometry(arm, 6, 0.048, 7), steel, 0, 0, 0)
+  kit.pole(cast, 0, 7.21, 0, 0.154, 0.135)
+  kit.add(
+    new T.CylinderGeometry(0.028, 0.034, 1.63, 7),
+    steel,
+    -0.658,
+    7.68,
+    0,
+    1,
+    1,
+    1,
+    0.44,
+    0,
+    0,
+    0,
+    0.95,
+  )
+  const { x, y } = emitter
+  kit.pole(cast, x + 0.413, y + 0.093, 0, 0.135, 0.324, 'x')
+  kit.oval(steel, x + 0.017, y + 0.139, 0, 0.974, 0.214, 0.495, 0.37)
+  kit.pole(dark, x + 0.239, y + 0.238, 0, 0.102, 0.066)
+  kit.pole(0x9ba3a7, x + 0.239, y + 0.282, 0, 0.095, 0.026)
+  kit.add(new T.CylinderGeometry(0.5, 0.46, 0.07, 12), cast, x, y + 0.069, 0, 0.96, 1, 0.476)
+  kit.add(new T.CylinderGeometry(0.5, 0.5, 0.02, 12), aluminum, x, y + 0.027, 0, 0.86, 1, 0.408)
+  for (const s of [-1, 1]) {
+    kit.box(dark, x, y + 0.016, s * 0.079, 0.603, 0.014, 0.14)
+    kit.box(lens, x, y, s * 0.079, 0.573, 0.031, 0.12, 0.3, 1)
+  }
   const far = new StreetKit()
-  far.box(steel, 0, 4.06, 0, 0.123, 8.3, 0.123)
-  far.box(steel, -1.05, 8.17, 0, 2.35, 0.11, 0.11)
-  far.box(0xffe6b3, -2.36, 8.12, 0, 0.78, 0.126, 0.38, 0.3, 1)
+  far.box(steel, 0, 3.96, 0, 0.135, 8.08, 0.135)
+  far.box(steel, -1.03, 8.047, 0, 2.17, 0.1, 0.1, 0.45, 0, 0, 0, -0.16)
+  far.box(cast, x, y + 0.127, 0, 0.94, 0.174, 0.441)
+  far.box(lens, x, y, 0, 0.72, 0.08, 0.344, 0.3, 1)
   return new Fleet('Streetlights', kit, 520, true, far)
 }
 
@@ -171,7 +218,7 @@ export function furniture(
   buildings: Building[],
   baskets: Basket[],
 ) {
-  const lights = lamp(),
+  const lights = streetLamp(),
     benches = bench(),
     bins = bin(),
     hydrants = hydrant(),

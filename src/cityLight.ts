@@ -1,4 +1,5 @@
-import { lampGrid, lampIrradiance, localLamps } from './lampField'
+import { emitter, lampGrid, lampIrradiance, lampSources, localLamps } from './lampField'
+import { localLighting } from './lampResponse'
 import type { Building } from './buildings'
 import { frontageLight, frontageSpan } from './frontageLight'
 import { nearestLights, pilotContact } from './pilotLighting'
@@ -35,7 +36,7 @@ const haze = `
 
 // Static lamp irradiance is rasterized once, independently of headlight movement.
 const lampUV = `vec2(${lampGrid.west}.,${lampGrid.north}.)`
-const diffuse = `
+const diffuse = (road: boolean) => `
   vec3 streetP = cameraPosition+(vec4(-vViewPosition,0.)*viewMatrix).xyz;
   vec2 pavingUV=(streetP.xz-${lampUV})/${lampGrid.span}.;
   float warmth=texture2D(pools,pavingUV).r;
@@ -46,8 +47,13 @@ const diffuse = `
   vec3 displayBounce=vec3(1.,.47,.174)*energy.r+vec3(.515,.65,.79)*energy.g;
   outgoingLight*=1.-rawFront.b*frontFade*.62;
   outgoingLight+=displayBounce*(diffuseColor.rgb*1.12+.038);
-  vec3 bulb = vec3(1.,.55,.225);
-  outgoingLight+=bulb*warmth*(diffuseColor.rgb*1.43+.055);
+  float smoothness=${road ? '1.-roughnessFactor' : '.21'};
+  vec2 localLamp=lampResponse(streetP,inverseTransformDirection(normal,viewMatrix),smoothness);
+  vec3 bulb=vec3(1.,.626,.337);
+  vec3 spill=warmth*(diffuseColor.rgb*1.12+.038);
+  spill+=diffuseColor.rgb*localLamp.x*.57;
+  spill+=vec3(localLamp.y*(.035+.29*smoothness*smoothness));
+  outgoingLight+=bulb*spill*(1.-rawFront.b*frontFade*.62);
 `
 const contact = `
   vec3 pilot=cameraPosition+(vec4(-vViewPosition,0.)*viewMatrix).xyz-pilotPosition;
@@ -70,9 +76,10 @@ const contact = `
     outgoingLight*=1.-min(.93,occlusion)*(1.-smoothstep(.02,2.95,lift));
   }
 `
-function lampField(positions: T.Vector3[]) {
+function lampField(positions: T.Vector3[], poses: T.Matrix4[]) {
   const { side } = lampGrid
-  const map = new T.DataTexture(lampIrradiance(positions), side, side, T.RedFormat)
+  const axes = poses.map(({ elements: m }) => ({ x: -m[0], z: -m[2] }))
+  const map = new T.DataTexture(lampIrradiance(positions, axes), side, side, T.RedFormat)
   map.name = 'Streetlamp irradiance'
   map.minFilter = T.LinearMipmapLinearFilter
   map.magFilter = T.LinearFilter
@@ -87,27 +94,31 @@ function glow(scene: T.Scene, positions: T.Vector3[]) {
     depthWrite: false,
     transparent: true,
     blending: T.AdditiveBlending,
-    uniforms: { screen: { value: 900 } },
+    uniforms: { screen: { value: 900 }, lampMist: skyUniforms.storm },
     vertexShader: `
       varying float strength;
       uniform float screen;
       void main(){
         vec4 v=modelViewMatrix*vec4(position,1.);
         float d=length(v.xyz);
-        strength=smoothstep(1.,7.,d)*(1.-smoothstep(135.,500.,d));
+        float under=(position.y-cameraPosition.y)/max(1.,d);
+        strength=smoothstep(.85,5.,d)*(1.-smoothstep(155.,500.,d))*smoothstep(-.028,.056,under);
         if(d>500.){gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=1.;return;}
         // Shift toward the viewer just enough to clear the metal housing.
-        v.xyz*=1.-.46/max(1.,d);
+        v.xyz*=1.-.35/max(1.,d);
         gl_Position=projectionMatrix*v;
-        gl_PointSize=clamp(screen*4.55/max(1.,-v.z),4.,144.);
+        gl_PointSize=clamp(screen*4.4/max(1.,-v.z),5.,162.);
       }`,
     fragmentShader: `
       varying float strength;
-      
+      uniform float lampMist;
       void main(){
-        float d=length(gl_PointCoord-.5)*2.;
-        float bloom=exp(-5.*d*d)*.185+exp(-20.*d)*2.75;
-        gl_FragColor=vec4(1.,.69,.37,bloom*strength);
+        vec2 radial=abs(gl_PointCoord-.5)*2.;
+        float d2=dot(radial,radial);
+        float scatter=exp(-4.8*d2)*(.089+.24*lampMist)+exp(-18.*d2)*.29;
+        float lens=exp(-118.*d2)*1.52+exp(-3.5*radial.x-46.*radial.y)*.135;
+        vec3 color=mix(vec3(1.,.878,.688),vec3(1.,.638,.328),smoothstep(.003,.113,d2));
+        gl_FragColor=vec4(color,(scatter+lens)*strength);
       }`,
   })
   const lights = new T.Points(g, material)
@@ -123,11 +134,13 @@ export function cityLight(scene: T.Scene, buildings: Building[]) {
   const traffic = headlights(scene)
   const m = scene.getObjectByName('Streetlights')
   const poses: T.Matrix4[] = m?.userData.lampPoses ?? []
-  const lamps = poses.map((p) => new T.Vector3(-2.36, 8.12, 0).applyMatrix4(p))
+  const lamps = poses.map((p) => new T.Vector3(emitter.x, emitter.y, 0).applyMatrix4(p))
   scene.userData.lampCenters = lamps
   const nearby = localLamps(lamps)
-  const pools = lampField(lamps),
+  const sources = lampSources(lamps)
+  const pools = lampField(lamps, poses),
     halos = glow(scene, lamps)
+  pools.userData.sources = sources
 
   const rand = random(5454)
   const noise = new T.DataTexture(
@@ -195,8 +208,10 @@ export function cityLight(scene: T.Scene, buildings: Building[]) {
       if (ground || mat.userData.streetKit) {
         Object.assign(s.uniforms, {
           pools: { value: pools },
+          lampPositions: { value: sources.map },
+          lampOrigin: { value: sources.origin },
         })
-        decl += 'uniform sampler2D pools;\n'
+        decl += 'uniform sampler2D pools;\n' + localLighting
         if (road) {
           s.uniforms.trafficBeam = { value: traffic.poses }
           decl += headlightDecl
@@ -211,22 +226,28 @@ export function cityLight(scene: T.Scene, buildings: Building[]) {
           vec3 fixturePosition=cameraPosition+(vec4(-vViewPosition,0.)*viewMatrix).xyz;
           vec2 fieldUV=(fixturePosition.xz-${lampUV})/${lampGrid.span}.;
           float warmth=texture2D(pools,fieldUV).r;
-          float upward=inverseTransformDirection(normal,viewMatrix).y;
+          vec3 fixtureNormal=inverseTransformDirection(normal,viewMatrix);
+          float upward=fixtureNormal.y;
+          float smoothness=1.-finish.x;
+          vec2 direct=lampResponse(fixturePosition,fixtureNormal,smoothness);
           float downlight=.32+.68*max(.0,upward);
           vec3 fillLight=vec3(.066,.077,.102)*(.61-.27*upward);
-          fillLight+=vec3(1.,.58,.29)*warmth*downlight*.76;
+          vec3 lampColor=vec3(1.,.626,.337);
+          fillLight+=lampColor*(warmth*downlight*.56+direct.x*.99);
           vec2 offset=fixturePosition.xz-frontOrigin;
           vec2 probe=offset+inverseTransformDirection(normal,viewMatrix).xz*.93;
           vec2 lighting=max(vec2(0.),texture2D(fronts,probe/${frontageSpan}.+.5).rg-8./255.);
           lighting*=1.-smoothstep(73.,100.,length(fixturePosition.xz-cameraPosition.xz));
           vec3 display=vec3(1.,.47,.174)*lighting.r+vec3(.515,.65,.79)*lighting.g;
           if(abs(finish.y)<.5) outgoingLight+=diffuseColor.rgb*fillLight+(diffuseColor.rgb*1.43+.019)*display;
-          if(finish.y<-.5) outgoingLight+=.116*display;
+          if(finish.y<-.5) outgoingLight+=.116*display+lampColor*direct.x*diffuseColor.rgb*.48;
+          float glint=(finish.y<-.5?2.2:.32)*smoothness*smoothness;
+          if(finish.y<.5) outgoingLight+=lampColor*direct.y*glint;
           #include <opaque_fragment>`,
         )
       }
       if (ground || roof) {
-        const spill = ground ? diffuse + (road ? illuminate : '') : ''
+        const spill = ground ? diffuse(road) + (road ? illuminate : '') : ''
         s.fragmentShader = s.fragmentShader.replace(
           '#include <opaque_fragment>',
           spill + contact + '\n#include <opaque_fragment>',
@@ -266,6 +287,7 @@ export function cityLight(scene: T.Scene, buildings: Building[]) {
     closestLamp.copy(nearestLights(nearby(pilotPosition), pilotPosition))
     if (scenic) pilotPosition.y = -10000
     fronts.update(eye)
+    sources.update(eye)
     traffic.update(eye, pixels)
     halos.uniforms.screen.value = pixels
     uniforms.hazeTime.value = t

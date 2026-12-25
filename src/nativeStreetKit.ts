@@ -1,4 +1,4 @@
-import { lampEnergy } from './nativeLamp'
+import { lampEnergy, lampResponse } from './nativeLamp'
 import type { frontageLight } from './frontageLight'
 import { pavementBounce } from './nativeFrontageLight'
 import { DataTexture, type InstancedMesh, type Texture } from 'three'
@@ -52,17 +52,24 @@ class StreetMaterial extends MeshStandardNodeMaterial {
       .add(vec3(0.006, 0.009, 0.013).mul(tint))
     if (pools) {
       const warmth = lampEnergy(pools)
+      const gloss = uv().x.abs().oneMinus()
+      const direct = lampResponse(pools, gloss)
       const downlight = normalWorld.y.max(0).mul(0.68).add(0.32)
       const bounce = vec3(0.066, 0.077, 0.102).mul(normalWorld.y.mul(-0.27).add(0.61))
-      const illumination = vec3(1, 0.58, 0.29).mul(warmth).mul(downlight).mul(0.76).add(bounce)
+      const lampColor = vec3(1, 0.626, 0.337)
+      const illumination = lampColor
+        .mul(warmth.mul(downlight).mul(0.56).add(direct.x.mul(0.99)))
+        .add(bounce)
       const displays = pavementBounce(this.fronts, true).light
       const cloth = diffuseColor.rgb.mul(1.43).add(0.019)
       const scatter = diffuseColor.rgb.mul(illumination).add(cloth.mul(displays))
+      const paint = displays.mul(0.116).add(lampColor.mul(direct.x).mul(diffuseColor.rgb).mul(0.48))
+      const glint = lampColor.mul(direct.y).mul(gloss).mul(gloss)
       shaded = shaded.add(
         select(
           mode.abs().lessThan(0.5),
-          scatter,
-          select(mode.lessThan(-0.5), displays.mul(0.116), vec3(0)),
+          scatter.add(glint.mul(0.32)),
+          select(mode.lessThan(-0.5), paint.add(glint.mul(2.2)), vec3(0)),
         ),
       )
     }

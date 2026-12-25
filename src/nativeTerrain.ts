@@ -1,4 +1,4 @@
-import { lampEnergy } from './nativeLamp'
+import { lampEnergy, lampResponse } from './nativeLamp'
 import { pavementBounce } from './nativeFrontageLight'
 import { contactShadow } from './nativePilot'
 import { nativeBlades } from './nativeBlades'
@@ -6,6 +6,7 @@ import type * as T from 'three'
 import { MeshLambertNodeMaterial } from 'three/webgpu'
 import {
   attribute,
+  float,
   mix,
   positionView,
   positionWorld,
@@ -239,9 +240,17 @@ export function nativeTerrain(mat: T.MeshLambertMaterial): T.Material {
   material.colorNode = result.rgb.mul(fronts.visibility)
   const displays = fronts.light.mul(result.rgb.mul(1.12).add(0.038))
   const ambient = result.rgb.mul(vec3(0.035, 0.048, 0.065)).mul(result.a.mul(0.65).add(0.35))
-  const warm = vec3(1, 0.55, 0.225)
-    .mul(lampEnergy(mat.userData.pools))
-    .mul(result.rgb.mul(1.43).add(0.055))
+  const direct = lampResponse(mat.userData.pools, float(0.21))
+  const warm = vec3(1, 0.626, 0.337)
+    .mul(
+      result.rgb
+        .mul(1.12)
+        .add(0.038)
+        .mul(lampEnergy(mat.userData.pools))
+        .add(result.rgb.mul(direct.x).mul(0.57))
+        .add(direct.y.mul(0.048)),
+    )
+    .mul(fronts.visibility)
   // Three reads emissiveNode in NodeMaterial.setupLighting. The Lambert
   // declarations in this release omit that optional node.
   const bounce = result.rgb
