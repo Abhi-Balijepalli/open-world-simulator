@@ -29,9 +29,13 @@ def check(page, folder):
         page.keyboard.press('p')
         page.locator('[data-page="Local maps"]').click()
         active = page.locator('#layerName').inner_text()
+        # Source order is stable. Even after filtering, both layouts have at
+        # least 5,000 central records, followed by the shared northern layer.
         summary = page.evaluate("""() => ({
           count:sim.buildings.length, tallest:Math.max(...sim.buildings.map(b=>b.h)),
           aliases:document.querySelector('#streetNames').options.length,
+          central:sim.buildings.slice(0,5000).filter(b=>b.finish||b.roofTint).length,
+          north:sim.buildings.slice(-34000).filter(b=>b.finish||b.roofTint).length,
           webgl:!sim.renderer.getContext().isContextLost()
         })""")
         print(active, summary, flush=True)
@@ -41,6 +45,7 @@ def check(page, folder):
     start = layer()
     assert 'Bundled Seattle' in start[0] and '41,358' in start[0]
     assert start[1]['count'] > 40_000
+    assert start[1]['central'] > 0 and start[1]['north'] > 0
     info = page.locator('#mapStatus')
     page.locator('#mbtiles').set_input_files(folder / ARCHIVE)
     expect(page.locator('#mbtiles')).to_be_enabled(timeout=95_000)
@@ -58,6 +63,7 @@ def check(page, folder):
     applied = layer()
     assert OUTLINES in applied[0] and '5,189' in applied[0] and applied[1]['count'] < start[1]['count']
     assert '34,818 northern outlines' in applied[0] and applied[1]['count'] > 39_000
+    assert applied[1]['central'] == 0 and applied[1]['north'] == start[1]['north']
     page.reload()
     assert layer() == applied
 

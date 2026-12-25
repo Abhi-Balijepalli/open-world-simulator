@@ -1,3 +1,12 @@
+import {
+  mappedFinish,
+  wallTint,
+  ballardFront,
+  type Finish,
+  type SplitWall,
+} from './buildingFinishes.ts'
+import { roofColor } from './roofColors.ts'
+import type { Tint } from './roofBrick.ts'
 import { passageWalls, streetEnvelope, type Passage } from './passages'
 import { bayCounts, floorPitch, WallPlanes, wallWidth } from './wallLayout'
 import { districtIndices, districtNormals } from './districtGeometry'
@@ -24,6 +33,10 @@ export type Building = Block & {
   foundationBottom?: number
   base: number
   wall: T.Material
+  splitWall?: SplitWall
+  finish?: Finish
+  wallTint?: Tint
+  roofTint?: Tint
   roof: T.Material
   ring: Point[]
   hp: number
@@ -94,11 +107,21 @@ const wallFinishes = [
     [0.57, 0.59, 0.61],
   ],
   [
-    [1.02, 0.93, 0.87],
-    [0.79, 0.65, 0.57],
-    [1.12, 0.88, 0.73],
-    [0.65, 0.67, 0.69],
-    [1.18, 1.23, 1.19],
+    // Include the variety of fired clay, tan and painted masonry seen
+    // on Seattle blocks. These swatches are estimates on untagged lots.
+    ...[
+      '#915642',
+      '#894431',
+      '#a16142',
+      '#6c4235',
+      '#be9668',
+      '#754939',
+      '#a36955',
+      '#c7ad87',
+      '#8a5140',
+      '#97462e',
+      '#a8a49c',
+    ].map((c) => wallTint(c, 3)),
   ],
 ]
 
@@ -121,6 +144,9 @@ class Batch {
     north: boolean,
     retail: boolean,
     planes: WallPlanes,
+    recorded: Finish | undefined,
+    roofTint: Tint | undefined,
+    splitFront: boolean,
     opening?: Passage,
     probes?: number[][],
   ) {
@@ -132,18 +158,27 @@ class Batch {
     const roof = north && h < 11 && style !== 2 ? 0.22 + rand() * 0.62 : 0.52 + rand() * 1.07
     const tone = 0.63 + rand() * 0.55
     const finish = wallFinishes[style]
-    const wall = finish[Math.floor(rand() * finish.length)].map((v) => v * tone)
+    const fallback = finish[Math.floor(rand() * finish.length)]
+    const wall: Tint =
+      recorded?.tint ??
+      (recorded?.color
+        ? wallTint(recorded.color, style)
+        : [fallback[0] * tone, fallback[1] * tone, fallback[2] * tone])
+    let splitWall: SplitWall | undefined
+    let standard = false
     if (
       !plazaDetails(this, ring, x, z, base, h, bottom) &&
       !belltownDetails(this, ring, x, z, base, h, bottom) &&
       !towerDetails(this, ring, x, z, base, h, opening?.underside ?? bottom)
     ) {
+      standard = true
       const points = ring.map((p) => new T.Vector2(p.x, p.z))
       if (!T.ShapeUtils.isClockWise(points)) points.reverse()
       for (const pt of points) {
         this.positions.push(pt.x, top, pt.y)
         this.uv.push(pt.x, pt.y)
-        this.colors.push(roof, roof, roof * 1.045)
+        if (roofTint) this.colors.push(...roofTint)
+        else this.colors.push(roof, roof, roof * 1.045)
       }
       const triangles = T.ShapeUtils.triangulateShape(points, [])
       for (const [a, b, c] of triangles) {
@@ -154,12 +189,10 @@ class Batch {
       const floor = floorPitch(style)
       const sill = opening?.underside ?? bottom
       const vTop = Math.max(1, Math.round((opening ? top - sill : h) / floor)) * floor
-      const bay = 16 / bayCounts[style]
       const vBase = opening ? 0 : ((bottom - base) * vTop) / h
       for (let i = 0; i < points.length; i++) {
         const a = points[i],
-          b = points[(i + 1) % points.length],
-          j = this.positions.length / 3
+          b = points[(i + 1) % points.length]
         const w = a.distanceTo(b)
         if (w < 0.001) continue
         const inset = planes.register(a.x, a.y, b.x, b.y) / w
@@ -169,17 +202,31 @@ class Batch {
           az = a.y + dz,
           bx = b.x + dx,
           bz = b.y + dz
-        this.positions.push(ax, sill, az, bx, sill, bz, bx, top, bz, ax, top, az)
-        // Align jambs with corners. Narrow returns use the unglazed
-        // strip beside a window instead of a compressed sliver of glass.
-        const u = ((Math.abs(seed) + i * 7) % 37) * bay
-        const endU = u + wallWidth(w, bay)
-        this.uv.push(u, vBase, endU, vBase, endU, vTop, u, vTop)
-        for (const shade of [0.76, 0.76, 1, 1])
-          this.colors.push(wall[0] * shade, wall[1] * shade, wall[2] * shade)
-        this.faces[style].push(j, j + 1, j + 2, j, j + 2, j + 3)
+        const offset = (Math.abs(seed) + i * 7) % 37
+        const sections = splitFront && ballardFront(ax, az, bx, bz)
+        if (sections) {
+          splitWall = { edge: i, sections }
+          for (const { from, to, tint, style: part } of sections)
+            this.wall(
+              ax + (bx - ax) * from,
+              az + (bz - az) * from,
+              ax + (bx - ax) * to,
+              az + (bz - az) * to,
+              sill,
+              top,
+              w * (to - from),
+              part,
+              tint,
+              offset,
+              vBase,
+              vTop,
+            )
+        } else {
+          this.wall(ax, az, bx, bz, sill, top, w, style, wall, offset, vBase, vTop)
+        }
       }
-      if (!opening) details(this, ring, x, z, base, h, style, seed, begin, fixtures, retail)
+      if (!opening)
+        details(this, ring, x, z, base, h, style, seed, begin, fixtures, retail, roofTint)
     }
     if (opening) {
       const points = ring.map((p) => new T.Vector2(p.x, p.z))
@@ -203,7 +250,32 @@ class Batch {
       if (pos instanceof T.BufferAttribute) pos.addUpdateRange(begin * 3, (end - begin) * 3)
       pos.needsUpdate = true
     }
-    return { paint, windows }
+    return { paint, windows, splitWall, wallTint: standard ? wall : undefined }
+  }
+  private wall(
+    ax: number,
+    az: number,
+    bx: number,
+    bz: number,
+    sill: number,
+    top: number,
+    width: number,
+    style: number,
+    wall: Tint,
+    offset: number,
+    vBase: number,
+    vTop: number,
+  ) {
+    const j = this.positions.length / 3
+    this.positions.push(ax, sill, az, bx, sill, bz, bx, top, bz, ax, top, az)
+    // Align jambs with corners. Narrow returns use the unglazed strip.
+    const bay = 16 / bayCounts[style]
+    const u = offset * bay
+    const endU = u + wallWidth(width, bay)
+    this.uv.push(u, vBase, endU, vBase, endU, vTop, u, vTop)
+    for (const shade of [0.76, 0.76, 1, 1])
+      this.colors.push(wall[0] * shade, wall[1] * shade, wall[2] * shade)
+    this.faces[style].push(j, j + 1, j + 2, j, j + 2, j + 3)
   }
   mesh(materials: T.Material[]) {
     const g = this.geometry
@@ -289,9 +361,10 @@ export function skyline(scene: T.Scene, local?: import('./local').Outlines) {
       batches.set(key, batch)
     }
     batch.remaining++
-    lots.push({ height, north, x, z, w, d, polygon, ring, correction, batch })
+    const row = north ? i - core.length : local ? -1 : i
+    lots.push({ row, height, north, x, z, w, d, polygon, ring, correction, batch })
   }
-  for (const { height, north, x, z, w, d, polygon, ring, correction, batch } of lots) {
+  for (const { row, height, north, x, z, w, d, polygon, ring, correction, batch } of lots) {
     const house = north && w * d < 350 && height < 11
     // Reserve detailed entries and parapets for the commercial streets of
     // Ballard and the 15th Avenue West corridor through Interbay.
@@ -310,10 +383,13 @@ export function skyline(scene: T.Scene, local?: import('./local').Outlines) {
       belltownHeight(x, z, towerHeight(x, z, height, w, d), w, d) ||
       (house ? 4.6 + rand() * 3.1 : ((w * d > 900 ? 3 : 1) + Math.floor(rand() * 3)) * 3.5)
     const draw = rand()
+    const custom =
+      (plazaDistrict(x, z, h) ? 0 : undefined) ?? belltownStyle(x, z, h) ?? towerStyle(x, z, h)
+    const finish = custom === undefined ? mappedFinish(row, north) : undefined
+    const roofTint = custom === undefined ? roofColor(row, north) : undefined
     const style =
-      (plazaDistrict(x, z, h) ? 0 : undefined) ??
-      belltownStyle(x, z, h) ??
-      towerStyle(x, z, h) ??
+      custom ??
+      finish?.style ??
       (avenue || (ballard && retail && h < 15 && draw < 0.58) ? 3 : undefined) ??
       (house ? 1 : undefined) ??
       (h > 58
@@ -336,7 +412,7 @@ export function skyline(scene: T.Scene, local?: import('./local').Outlines) {
     // A missing-height footbridge needs both road clearance and a whole storey.
     const base = passage ? Math.max(grade, passage.underside + 3.15 - h) : grade
     const fixtures: RoofFixture[] = []
-    const { paint, windows } = batch.buffer.add(
+    const { paint, windows, splitWall, wallTint } = batch.buffer.add(
       ring,
       h,
       style,
@@ -348,6 +424,9 @@ export function skyline(scene: T.Scene, local?: import('./local').Outlines) {
       north,
       retail,
       planes,
+      finish,
+      roofTint,
+      north && row === 176,
       passage,
       correction?.probes,
     )
@@ -361,6 +440,10 @@ export function skyline(scene: T.Scene, local?: import('./local').Outlines) {
       passage,
       foundationBottom: bottom < base - 5 ? bottom : undefined,
       wall: materials[style],
+      splitWall,
+      finish,
+      wallTint,
+      roofTint,
       roof: materials[4],
       ring,
       hp: 3,

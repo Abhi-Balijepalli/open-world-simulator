@@ -1,3 +1,5 @@
+import type { SplitWall, WallSection } from './buildingFinishes.ts'
+import type { Tint } from './roofBrick.ts'
 import * as T from 'three'
 import { type Strike } from './structure.ts'
 import { bayCounts, floorPitch, wallWidth } from './wallLayout.ts'
@@ -11,6 +13,9 @@ type Shell = {
   ring: Point[]
   foundationBottom?: number
   wall?: T.Material
+  splitWall?: SplitWall
+  wallTint?: Tint
+  roofTint?: Tint
   passage?: { underside: number; supports: Point[][] }
 }
 type Polygon = T.Vector2[]
@@ -101,7 +106,8 @@ export function shellGeometry(b: Shell, hits: Strike[]) {
   const pos: number[] = [],
     colors: number[] = [],
     uv: number[] = []
-  const groups: number[][] = [[], [], [], []]
+  // Extra intact wall styles follow exterior, roof, fracture core and heat.
+  const groups: number[][] = [[], [], [], [], [], [], [], []]
   const skin: Leaf[] = []
   const ring = b.ring.map((p) => new T.Vector2(p.x, p.z))
   if (!T.ShapeUtils.isClockWise(ring)) ring.reverse()
@@ -117,9 +123,12 @@ export function shellGeometry(b: Shell, hits: Strike[]) {
     material = 0,
     edge = 0,
     horizontal = 0,
+    section?: WallSection,
   ) {
     // Keep the surviving windows on their original jambs and floor grid.
-    const style = b.wall?.userData.facade?.style ?? 0
+    const mainStyle = b.wall?.userData.facade?.style ?? 0
+    const style = section?.style ?? mainStyle
+    const outer = style === mainStyle ? material : 4 + style
     const bay = 16 / bayCounts[style],
       pitch = floorPitch(style)
     const seed = Math.abs(Math.floor(b.x * 253447 + b.z * 12413))
@@ -131,12 +140,16 @@ export function shellGeometry(b: Shell, hits: Strike[]) {
     const n = new T.Vector3().crossVectors(u, v)
     const world = (p: T.Vector2, depth = 0) =>
       origin.clone().addScaledVector(u, p.x).addScaledVector(v, p.y).addScaledVector(n, -depth)
-    const add = (q: T.Vector3, st: T.Vector2, brightness: number) => {
+    const add = (q: T.Vector3, st: T.Vector2, brightness: number, finish?: Tint) => {
       pos.push(q.x, q.y, q.z)
-      colors.push(brightness, brightness, brightness)
+      if (finish)
+        colors.push(brightness * finish[0], brightness * finish[1], brightness * finish[2])
+      else colors.push(brightness, brightness, brightness)
       if (!material) uv.push(offset + st.x * scaleX, (st.y + b.base - sill) * scaleY)
       else uv.push(st.x, material === 1 ? -st.y : st.y)
     }
+    const tint =
+      section?.tint ?? (material === 0 ? b.wallTint : material === 1 ? b.roofTint : undefined)
     const patch = (face: Polygon, depth = 0) => {
       const j = pos.length / 3
       for (const p of face) {
@@ -146,9 +159,9 @@ export function shellGeometry(b: Shell, hits: Strike[]) {
           const d = Math.hypot(h.x - q.x, h.y - q.y, h.z - q.z) / fractureRadius(h.joules, h.charge)
           light = Math.min(light, clamp(0.24 + (d - 1) * 1.6, 0.24, 1))
         }
-        add(q, p, depth ? 0.057 : light)
+        add(q, p, depth ? 0.057 : light, depth ? undefined : tint)
       }
-      for (let i = 2; i < face.length; i++) groups[depth ? 2 : material].push(j, j + i - 1, j + i)
+      for (let i = 2; i < face.length; i++) groups[depth ? 2 : outer].push(j, j + i - 1, j + i)
       if (!material && !depth) {
         const low = Math.min(...face.map((p) => p.y)),
           high = Math.max(...face.map((p) => p.y))
@@ -343,36 +356,43 @@ export function shellGeometry(b: Shell, hits: Strike[]) {
       if (w < 0.001) continue
       // Preserve complete window rows and align slab fractures with the
       // actual facade grid. Only subdivide struck buildings.
-      const bands: Polygon[] = []
-      const bottom = low ?? Math.min(b.base, terrainHeight(p.x, p.y), terrainHeight(q.x, q.y)) - 2
-      const style = b.wall?.userData.facade?.style ?? 0
-      const sill = low ?? b.base
-      const rows = Math.max(1, Math.round((high - sill) / floorPitch(style)))
-      const step = (high - sill) / rows
-      const cols = material ? 1 : clamp(Math.round(w / 4.4), 1, 28)
-      for (let row = bottom < sill ? -1 : 0; row < rows; row++) {
-        const y = (row < 0 ? bottom : sill + row * step) - b.base
-        const end = sill + (row + 1) * step - b.base
-        for (let j = 0; j < cols; j++) {
-          const left = (w * j) / cols,
-            right = (w * (j + 1)) / cols
-          bands.push([
-            new T.Vector2(left, y),
-            new T.Vector2(right, y),
-            new T.Vector2(right, end),
-            new T.Vector2(left, end),
-          ])
+      const sections =
+        material === 0 && b.splitWall?.edge === i ? b.splitWall.sections : [undefined]
+      const along = new T.Vector3(q.x - p.x, 0, q.y - p.y).normalize()
+      for (const section of sections) {
+        const width = section ? w * (section.to - section.from) : w
+        const bands: Polygon[] = []
+        const bottom = low ?? Math.min(b.base, terrainHeight(p.x, p.y), terrainHeight(q.x, q.y)) - 2
+        const style = section?.style ?? b.wall?.userData.facade?.style ?? 0
+        const sill = low ?? b.base
+        const rows = Math.max(1, Math.round((high - sill) / floorPitch(style)))
+        const step = (high - sill) / rows
+        const cols = material ? 1 : clamp(Math.round(width / 4.4), 1, 28)
+        for (let row = bottom < sill ? -1 : 0; row < rows; row++) {
+          const y = (row < 0 ? bottom : sill + row * step) - b.base
+          const end = sill + (row + 1) * step - b.base
+          for (let j = 0; j < cols; j++) {
+            const left = (width * j) / cols,
+              right = (width * (j + 1)) / cols
+            bands.push([
+              new T.Vector2(left, y),
+              new T.Vector2(right, y),
+              new T.Vector2(right, end),
+              new T.Vector2(left, end),
+            ])
+          }
         }
+        panel(
+          new T.Vector3(p.x, b.base, p.y).addScaledVector(along, (section?.from ?? 0) * w),
+          along,
+          new T.Vector3(0, 1, 0),
+          bands,
+          material,
+          i,
+          width,
+          section,
+        )
       }
-      panel(
-        new T.Vector3(p.x, b.base, p.y),
-        new T.Vector3(q.x - p.x, 0, q.y - p.y).normalize(),
-        new T.Vector3(0, 1, 0),
-        bands,
-        material,
-        i,
-        w,
-      )
     }
   }
   walls(ring, b.passage?.underside, top, 0)

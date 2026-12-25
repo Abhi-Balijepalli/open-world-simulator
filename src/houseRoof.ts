@@ -97,6 +97,7 @@ export function pitchedRoof(
   seed: number,
   start?: number,
   fixtures?: RoofFixture[],
+  roofTint?: Tint,
 ) {
   if (h < 3.3 || h >= 11) return false
   const rng = random(seed ^ 0x51fc3871)
@@ -112,7 +113,8 @@ export function pitchedRoof(
   function world(u: number, v: number) {
     return { x: cx + u * ux - v * uz, z: cz + v * ux + u * uz }
   }
-  const roof = shingles[Math.floor(shingles.length * rng())]
+  const fallback = shingles[Math.floor(shingles.length * rng())]
+  const roof = roofTint ?? fallback
   const hip = rng() < (w < d ? 0.17 : 0.37)
   const rise = Math.min(2.16, h * 0.39, d * (0.169 + rng() * 0.11))
   const a = w / 2 + 0.43,
@@ -125,7 +127,7 @@ export function pitchedRoof(
     trim: Tint = rng() < 0.53 ? [0.57, 0.54, 0.47] : [0.121, 0.12, 0.126]
   const gable: Tint = rng() < 0.3 ? [0.68, 0.79, 0.8] : [1.33, 1.18, 0.94]
   const step = 5.6 + rng() * 3
-  // Orient and scale the existing seam map as horizontal shingle courses.
+  // A roof UV spans 24 m. Grey Roof 01 spans 8 m with rows parallel to the eave.
   function vertex(
     u: number,
     v: number,
@@ -138,7 +140,8 @@ export function pitchedRoof(
     const p = world(u, v)
     g.positions.push(p.x, top + y, p.z)
     g.colors.push(tone[0] * shade, tone[1] * shade, tone[2] * shade)
-    g.uv.push(across * step, along * 2)
+    if (tone === roof) g.uv.push(along * 3, -across * 3)
+    else g.uv.push(across * step, along * 2)
   }
   if (start !== undefined)
     for (let i = start; i < start + outline.length; i++) {

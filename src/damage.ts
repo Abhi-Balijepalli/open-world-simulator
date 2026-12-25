@@ -133,7 +133,8 @@ export function damage(scene: T.Scene, buildings: Building[], sun: T.Directional
     const old = shells.get(i)
     if (!old) return
     local.delete(i)
-    if (Array.isArray(old.material)) old.material[3]?.dispose()
+    if (Array.isArray(old.material) && old.material[3] instanceof T.MeshBasicMaterial)
+      old.material[3].dispose()
     scene.remove(old)
     old.geometry.dispose()
     shells.delete(i)
@@ -165,6 +166,15 @@ export function damage(scene: T.Scene, buildings: Building[], sun: T.Directional
       : b.wall
     const materials = [wall, b.roof, interior]
     if (hot) materials.push(hot)
+    // A shared block can have a different cladding on each street frontage.
+    // Bind the same renderer-specific materials as the original district.
+    if (b.splitWall && Array.isArray(district?.material)) {
+      for (const group of g.groups) {
+        if (group.materialIndex === undefined || group.materialIndex < 4) continue
+        const alternate = district.material[group.materialIndex - 4]
+        group.materialIndex = materials.push(alternate) - 1
+      }
+    }
     if (!settled) {
       for (const event of cuts.slice(0, -1)) buckle(b, g, event)(Infinity)
       const drop = b.hp ? buckle(b, g, cuts.at(-1)!) : undefined
@@ -270,7 +280,8 @@ export function damage(scene: T.Scene, buildings: Building[], sun: T.Directional
         shell.geometry.dispose()
         shell.geometry = rubbleGeometry(b, journal.events.get(keys[i]))
         local.delete(i)
-        if (Array.isArray(shell.material)) shell.material[3]?.dispose()
+        if (Array.isArray(shell.material) && shell.material[3] instanceof T.MeshBasicMaterial)
+          shell.material[3].dispose()
         shell.material = interior
         falling.delete(i)
       }

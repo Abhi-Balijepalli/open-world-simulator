@@ -1,3 +1,4 @@
+import type { Tint } from './roofBrick.ts'
 import { random, type Point } from './world.ts'
 import { storefronts, streetFront } from './storefronts.ts'
 import { pitchedRoof, roofscape, type RoofFixture } from './roofscape.ts'
@@ -37,13 +38,14 @@ export function details(
   roofStart?: number,
   fixtures?: RoofFixture[],
   retail = false,
+  roofTint?: Tint,
 ) {
   const range = x * x + z * z
   const pitched =
     !retail &&
     style === 1 &&
     h < 11 &&
-    pitchedRoof(g, ring, x, z, base + h, h, seed, roofStart, fixtures)
+    pitchedRoof(g, ring, x, z, base + h, h, seed, roofStart, fixtures, roofTint)
   const detailedRoof = !pitched && (retail || range <= 1700 ** 2 || h >= 48)
   const east = x * Math.sqrt(0.75) + z * 0.5
   const commercial =
@@ -161,5 +163,5 @@ export function details(
   if (!detailedRoof || longest < 6) return
   ux = directionX
   uz = directionZ
-  roofscape(g, ring, x, z, top, h, style, seed, ux, uz, roofStart, solid, fixtures)
+  roofscape(g, ring, x, z, top, h, style, seed, ux, uz, roofStart, solid, fixtures, roofTint)
 }

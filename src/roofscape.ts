@@ -67,6 +67,7 @@ export function roofscape(
   start: number | undefined,
   solid: Solid,
   fixtures?: RoofFixture[],
+  roofTint?: RGB,
 ) {
   const rnd = random(seed ^ 0x3913f12b)
   const ring = outline.map((p) => ({
@@ -90,8 +91,12 @@ export function roofscape(
   const turn = Math.sign(area)
   area = Math.abs(area) * 0.5
   const near = x * x + z * z < 740 ** 2
-  const tone = membranes[Math.floor(rnd() * membranes.length)]
-  const scale = 0.86 + rnd() * 0.28
+  // Consume the same random values even on sampled roofs. Keep the layout
+  // of vents, copings and their collision shapes independent of paint.
+  const fallback = membranes[Math.floor(rnd() * membranes.length)]
+  const variation = 0.86 + rnd() * 0.28
+  const tone = roofTint ?? fallback
+  const scale = roofTint ? 1 : variation
   const cross = rnd() < 0.37
   const pitch = 0.76 + rnd() * 0.9
   function membrane(index: number, u: number, v: number, light: number) {
