@@ -2,10 +2,17 @@ import { createReadStream, existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
 
-// Optional user-supplied character pack. Never part of Vite's import graph,
+// Optional user-supplied pilot and greeting. Never part of Vite's import graph,
 // public directory or production output. Serve only to this local game.
-const pack = fileURLToPath(new URL('./.tools/local-suits/DeltaPilot.glb', import.meta.url))
-const route = '/__local/DeltaPilot.glb'
+const localFiles = [
+  ['local-suit', 'DeltaPilot.glb', 'model/gltf-binary'],
+  ['local-greeting', 'welcome-home.mp3', 'audio/mpeg'],
+].map(([name, file, type]) => ({
+  name,
+  type,
+  route: '/__local/' + file,
+  path: fileURLToPath(new URL('./.tools/local-suits/' + file, import.meta.url)),
+}))
 export default defineConfig({
   // Share a single Three core across dynamically loaded renderer entry points.
   optimizeDeps: { include: ['three', 'three/webgpu', 'three/tsl'] },
@@ -18,29 +25,31 @@ export default defineConfig({
       apply: 'serve',
       configureServer(server) {
         server.middlewares.use((req, res, next) => {
-          if (req.url !== route) return next()
+          const entry = localFiles.find(({ route }) => route === req.url)
+          if (!entry) return next()
           const peer = req.socket.remoteAddress
           const same = req.headers['sec-fetch-site'] === 'same-origin'
           if (
             !['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(peer) ||
             !same ||
             req.method !== 'GET' ||
-            !existsSync(pack)
+            !existsSync(entry.path)
           ) {
             res.statusCode = 404
             return res.end()
           }
-          res.setHeader('Content-Type', 'model/gltf-binary')
+          res.setHeader('Content-Type', entry.type)
           res.setHeader('Cache-Control', 'private, no-store')
           res.setHeader('Cross-Origin-Resource-Policy', 'same-origin')
-          createReadStream(pack)
+          createReadStream(entry.path)
             .on('error', () => res.destroy())
             .pipe(res)
         })
       },
       transformIndexHtml() {
-        if (existsSync(pack))
-          return [{ tag: 'meta', attrs: { name: 'local-suit', content: route } }]
+        return localFiles
+          .filter(({ path }) => existsSync(path))
+          .map(({ name, route }) => ({ tag: 'meta', attrs: { name, content: route } }))
       },
     },
   ],

@@ -1,4 +1,4 @@
-# Emerald City
+# Iron Man Open World Simulator
 
 A single-player browser sandbox about powered flight, a changing Seattle and the people who live there. Fly between Seattle Center, Elliott Bay, Interbay and Ballard, switch between an external camera and a helmet view, and see what happens when a fast-moving suit meets a fragile world.
 
@@ -23,7 +23,11 @@ npm run dev
 
 Open the URL printed by Vite. Click **Play** or press **Enter**. Seattle starts loading when you launch. Seven steps cover engine startup, graphics, city geometry, street life, textures and the optional pilot, shader compilation and the first frame. If the browser cannot start WebGPU, the game tries WebGL 2.
 
-Add `?autoplay` to skip the title while keeping the loading screen. A `?start=…` link preserves your destination through Play. Street inspections and section links launch directly.
+The opening flight starts over Seattle Center. With a linked pilot, the camera follows the suit from a hovering close-up into the chase view. Without one, it pulls back from the Space Needle. **Esc** or **Space** skips the sequence. **P → Replay opening flight** returns to Seattle Center and plays it again, preserving building damage.
+
+**P → Settings → Sound volume** changes the mix. Set it to zero to mute. The browser remembers the setting. The suit, wind and water respond to flight, and the closest three moving vehicles within 65 m pan past the camera. Pausing the game or hiding the tab silences the mix.
+
+Add `?intro=0` to go straight from Play to flight, or `?autoplay` to skip the title too. Autoplay can require a keypress or click to start audio. A `?start=…` link preserves your destination through Play. Street inspections and section links launch directly. Automatic openings respect reduced motion and the in-game Camera motion preference.
 
 The default flight starts in a hover at Seattle Center. Click the landscape to lock the pointer. Aim with the mouse or arrow keys and press Escape to release the pointer. With the pointer free, drag the landscape to aim and press Enter to fire.
 
@@ -73,6 +77,8 @@ For a static browser build, run `npm run build` followed by `npm run preview`. S
 
 The visible pilot and helmet hands require a private, compatible GLB. On loopback Vite, a link at `.tools/local-suits/DeltaPilot.glb` loads automatically. [Setup and re-export instructions](docs/vertical-slice.md#use-the-latest-artist-export) cover file selection, reload and animation previews. Without a linked file use **P → Settings → Local character file** to select one. The model stays local.
 
+An optional personal recording of “Welcome home, sir” goes at `.tools/local-suits/welcome-home.mp3`. Keep the line about one second long to match the caption. Reload the page and select **Play**. The loopback server reads this file locally. The static build uses the bundled original greeting. Use `?manual` in development to test without either private file.
+
 In Settings, benchmark each preset on your computer. Ultra adds cloud and water detail plus supersampling. It is an experimental rendering preset. Photorealism remains a goal. The benchmark measures the paused scene, so assess performance during flight and destruction too.
 
 ## Map files
@@ -93,6 +99,8 @@ npm run build
 Optional end-to-end checks use Python Playwright and installed Chromium. In a second terminal, with Vite running, run `python tests/browser.py` and pass the Vite URL as an argument if the port differs from 5173. Set `CHROMIUM_PATH` if Chromium is outside PATH. See the MBTiles guide for Python test dependencies.
 
 Run `python3 tests/startup.py http://127.0.0.1:5173/ --webgpu` to check the title, deferred downloads, loading order, input during compilation, a delayed sky texture and recovery after a graphics failure. Omit `--webgpu` to exercise WebGL 2. The same test runs against the production preview.
+
+Run `python3 tests/opening.py http://127.0.0.1:5173/ --webgpu` to check audio output, the handoff to flight, replay, skipping, mute persistence and reduced motion. Add `--linked` to check the personal greeting on the development server.
 
 Run `python3 tests/core_beam.py http://127.0.0.1:5173/ --webgpu` for the [tower approach](docs/vertical-slice.md#tower-approach) in an isolated profile. Omit `--webgpu` for WebGL 2. Add `--manual` to test without the optional local character.
 

@@ -1,14 +1,20 @@
 # Seattle Center asset inventory
 
-See the [vertical slice guide](../vertical-slice.md) for gameplay and the [performance report](../performance/README.md) for browser measurements. The [manifest](manifest.json) records 42 public source files totaling 39,180,606 bytes at the 2026-12-24 check. Transfer size varies with bundling, compression, caching, font support and optional features.
+See the [vertical slice guide](../vertical-slice.md) for gameplay and the [performance report](../performance/README.md) for browser measurements. The [manifest](manifest.json) records 45 public source files totaling 39,412,688 bytes at the 2026-12-25 check. Transfer size varies with bundling, compression, caching, font support and optional features.
 
 | Source group | Files | Contents |
 | --- | ---: | --- |
 | Title and loading screen | 1 | [Seattle Center and Elliott Bay](emerald-dusk.webp) captured in the game without a pilot |
+| Opening audio | 2 | Original spoken greeting and latch sound created with OpenAI Sound. The engine synthesizes flight and vehicle effects during play. |
+| Shop displays | 1 | Eight interiors rendered in Blender for the street-level atlas |
 | Environment and surface detail | 13 | Poly Haven sunset HDR, turf color, five road maps, three Red Brick 03 maps, siding, concrete and roof tiles |
 | Aerial imagery and vegetation | 6 | Four NAIP orthophotos and two tree crown estimates |
 | Geographic layers | 13 | Streets, paths, buildings, wall records, masonry matches, roof estimates and colors, terrain and water |
 | Fonts and optional map reader | 9 | Space Grotesk 500 and 700 and Barlow Condensed 600 and 800 in WOFF and WOFF2, plus the SQLite WebAssembly module |
+
+## Personal audio
+
+The optional greeting uses the same loopback and same-origin checks as the pilot. Keep personal clips, raw scene recordings, and any gameplay captures that use them outside Git and release assets. The production build contains the two public MP3 files listed in the manifest.
 
 ## Private DeltaPilot character
 

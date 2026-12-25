@@ -919,3 +919,79 @@ dialog:has(#atlas:not([hidden])) {
     display: none;
   }
 }
+
+/* Keep the sight out of the reveal while the real instruments warm up. */
+#hud.opening {
+  visibility: hidden;
+  opacity: 0;
+}
+#cinema {
+  --bar: clamp(42px, 6.2vh, 86px);
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  color: #f5fcff;
+  background: linear-gradient(0deg, #02090ec9, transparent 25%);
+  border-block: var(--bar) solid #02060b;
+  pointer-events: none;
+}
+#skipIntro {
+  position: absolute;
+  bottom: calc(-1 * var(--bar));
+  right: var(--pad);
+  border: 0;
+  height: var(--bar);
+  background: transparent;
+  padding: 0 4px;
+  color: #c2d1d9;
+}
+#skipIntro:hover,
+#skipIntro:focus-visible {
+  color: var(--mint);
+}
+#preflight {
+  position: absolute;
+  bottom: 11%;
+  left: 6%;
+  border-left: 2px solid var(--mint);
+  text-shadow: 0 1px 8px #081826;
+  padding-left: 16px;
+}
+#preflight small {
+  color: var(--mint);
+  letter-spacing: 0.21em;
+}
+#preflight strong {
+  display: block;
+  font-size: clamp(15px, 1.45vw, 26px);
+  letter-spacing: -0.02em;
+  margin-top: 3px;
+}
+#greeting {
+  position: absolute;
+  bottom: calc(-1 * var(--bar));
+  left: var(--pad);
+  right: var(--pad);
+  display: grid;
+  align-items: center;
+  height: var(--bar);
+  font-size: clamp(13px, 1.23vw, 24px);
+  text-align: center;
+}
+@media (max-width: 820px) {
+  #greeting {
+    text-align: left;
+    right: 140px;
+  }
+  #preflight {
+    bottom: 5%;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #hud:not(.opening) {
+    transition: opacity 440ms ease-out;
+  }
+  #preflight:not([hidden]) {
+    animation: intro-rise 450ms ease-out both;
+  }
+}

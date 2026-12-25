@@ -1,4 +1,5 @@
 import { prepare } from './startup'
+import { unlockSound } from './audioSession'
 
 const cover = document.getElementById('arrival')!
 const play = document.querySelector<HTMLButtonElement>('#play')!
@@ -58,6 +59,11 @@ function keys(event: KeyboardEvent) {
 async function start() {
   if (starting) return
   starting = true
+  if (!auto) unlockSound()
+  // Autoplay, QA and direct links can arrive without a user gesture.
+  // Retry on input if an embedded browser has suspended the device.
+  window.addEventListener('pointerdown', unlockSound, { once: true, capture: true })
+  window.addEventListener('keydown', unlockSound, { once: true, capture: true })
   const native = gpu.getAttribute('aria-pressed') === 'true'
   if (!auto && native !== (query.get('renderer') === 'webgpu')) {
     query.set('renderer', native ? 'webgpu' : 'webgl')

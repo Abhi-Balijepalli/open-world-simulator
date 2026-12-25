@@ -1,4 +1,8 @@
 import { prepare } from './startup'
+import { audioBus, pauseSound, unlockSound } from './audioSession'
+import { flightAudio } from './flightAudio'
+import { cinema } from './cinema'
+import { shouldOpen } from './openingFlight'
 import { texturesReady } from './worldTextures'
 import { coreBeam } from './coreBeam'
 import { closeCombat } from './closeCombat'
@@ -151,6 +155,8 @@ const underwater = dive(scene, camera, fog, physics, backend.nativeColumn)
 const p = spawn(),
   keys = new Set<string>(),
   previous = new T.Vector3()
+const intro = cinema(camera, p)
+let sounds: ReturnType<typeof flightAudio> | undefined
 let first = false,
   target = 0,
   tool = 0,
@@ -389,6 +395,8 @@ function home() {
   say('Seattle Center', true)
 }
 function openPage(title: string) {
+  intro.end()
+  pauseSound(true)
   melee.reset()
   reactor.cancel()
   drag = undefined
@@ -522,6 +530,13 @@ for (const [id, data] of [
   )
 }
 el('return').onclick = home
+el('replay').onclick = () => {
+  unlockSound()
+  home()
+  first = false
+  el('hud').hidden = false
+  intro.begin()
+}
 el('reset').onclick = () => {
   resetPedestrians()
   cleanup.reset()
@@ -549,6 +564,14 @@ function pickupEnabled() {
 }
 window.onkeydown = (e) => {
   if (e.repeat || e.target instanceof HTMLInputElement) return
+  if (intro.active) {
+    if (e.ctrlKey || e.altKey || e.metaKey || e.code === 'Tab') return
+    intro.end()
+    if (e.code === 'Space' || e.code === 'Escape' || e.code === 'Enter') {
+      e.preventDefault()
+      return
+    }
+  }
   if (shortcuts[e.code]) {
     if (panel.open) panel.close()
     else openPage(shortcuts[e.code])
@@ -649,6 +672,7 @@ function look(dx: number, dy: number) {
   p.pitch = clamp(p.pitch - dy * gain, -1.51, 1.51)
 }
 canvas.onpointerdown = (e) => {
+  if (intro.active) intro.end()
   if (document.pointerLockElement || panel.open || !e.isPrimary || e.button !== 0) return
   drag = { id: e.pointerId, x: e.clientX, y: e.clientY }
   dragged = false
@@ -743,6 +767,10 @@ function tick(now: number, preparing = false) {
     }
     return
   }
+  if (!preparing) {
+    pauseSound(false)
+    intro.advance(dt)
+  }
   elapsed += dt
   if (keys.has('Enter') || keys.has('Primary')) fire()
   const turn = (key('ArrowRight') - key('ArrowLeft')) * dt * 1.45
@@ -783,7 +811,7 @@ function tick(now: number, preparing = false) {
         strafe,
       )
   let hit = false
-  const steps = Math.ceil(dt * 120)
+  const steps = intro.active ? 0 : Math.ceil(dt * 120)
   for (let i = 0; i < steps; i++) {
     previous.set(p.x, p.y, p.z)
     const walking = p.grounded
@@ -858,6 +886,7 @@ function tick(now: number, preparing = false) {
     controls.orbit || scenic ? 0 : reactor.shoulder,
     focus,
   )
+  intro.frame(!!actor)
   lod(pref.selectedIndex, camera.position, p.speed)
   camera.updateMatrixWorld()
   const motion = {
@@ -894,6 +923,11 @@ function tick(now: number, preparing = false) {
   tickCampus(elapsed)
   tickWaterfront(elapsed)
   tickBallardTraffic(elapsed, camera.position)
+  const bus = audioBus()
+  if (bus && !preparing && bus.context.state === 'running') {
+    sounds ??= flightAudio(bus.context, bus.environment)
+    sounds.update(freshView ? 0 : dt, p, camera, boost, motion.freefall && !motion.braking)
+  }
   canopy(elapsed, camera, pref.selectedIndex)
   lawn(elapsed, camera, pref.selectedIndex)
   charge = Math.min(100, charge + dt * 5)
@@ -972,6 +1006,8 @@ function draw() {
 // the GPU wait out of the physics clock and do not expose a half-ready sim.
 await prepare('assets')
 await Promise.all([texturesReady(), personal.ready])
+if (shouldOpen(launch, !controls.shake || matchMedia('(prefers-reduced-motion: reduce)').matches))
+  intro.begin()
 await prepare('shaders')
 tick(last + 1000 / 120, true)
 scene.updateMatrixWorld()
@@ -997,6 +1033,8 @@ last = performance.now()
 if (import.meta.env.DEV && new URLSearchParams(location.search).has('qa')) {
   Object.assign(window, {
     sim: {
+      intro,
+      audioBus,
       camera,
       scene,
       renderer,

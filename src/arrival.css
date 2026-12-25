@@ -65,10 +65,10 @@ body {
   color: var(--accent);
 }
 #arrival #gameTitle {
-  margin: 0.11em 0 0.36em -0.025em;
+  margin: 0.12em 0 0.12em -0.025em;
   color: inherit;
   font:
-    800 clamp(70px, min(11vw, 20vh), 220px)/0.84 'Barlow Condensed',
+    800 clamp(70px, min(12.3vw, 20vh), 236px)/0.86 'Barlow Condensed',
     'Arial Narrow',
     sans-serif;
   text-transform: uppercase;
@@ -78,7 +78,18 @@ body {
 }
 #gameTitle span {
   display: block;
+  margin: 0.46em 0 0 0.13em;
+  font:
+    700 0.179em/1.2 'Space Grotesk',
+    sans-serif;
+  letter-spacing: 0.167em;
   color: var(--accent);
+}
+#arrival .mapCredit {
+  font-size: clamp(13px, 1.2vw, 19px);
+  color: #e3f2f7;
+  margin: 0 0 clamp(24px, 4.5vh, 54px);
+  text-shadow: 0 2px 8px #031321;
 }
 .launchControls {
   height: clamp(56px, 7.2vh, 74px);
@@ -246,7 +257,7 @@ body {
     background-position: 68% 45%;
   }
   #arrival #gameTitle {
-    font-size: min(20vw, 15vh);
+    font-size: min(23vw, 15vh);
   }
   #arrival .launchLocation {
     display: none;
@@ -261,8 +272,10 @@ body {
     padding-bottom: 55px;
   }
   #arrival #gameTitle {
-    font-size: min(14vw, 18vh);
-    margin-bottom: 0.28em;
+    font-size: min(16vw, 18vh);
+  }
+  #arrival .mapCredit {
+    margin: 0 0 16px;
   }
   #arrival .flightLabel {
     font-size: 10px;

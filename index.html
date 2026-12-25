@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="theme-color" content="#0a1e26" />
     <link rel="stylesheet" href="/src/arrival.css" />
-    <title>Emerald City • Seattle Flight Simulator</title>
+    <title>Iron Man Open World Simulator • Seattle</title>
   </head>
   <body>
     <section id="arrival" aria-labelledby="gameTitle">
@@ -16,9 +16,10 @@
             <path d="M3 36 14 14l5 9M49 36 38 14l-5 9M10 40 26 7l16 33-16-8z" />
             <path fill="currentColor" stroke="none" d="M26 20 30 30 26 28 22 30zM14 44l12-7 12 7-12-2z" />
           </svg>
-          Seattle Flight Simulator
+          Seattle, Washington
         </div>
-        <h1 id="gameTitle">Emerald <span>City</span></h1>
+        <h1 id="gameTitle">Iron Man <span>Open World Simulator</span></h1>
+        <p class="mapCredit">Built from Seattle street and building data</p>
         <div class="launchControls">
           <button id="play" type="button" aria-keyshortcuts="Enter" disabled>
             <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 4.2a1.5 1.5 0 0 1 2.3-1.3l13.1 7.8a1.5 1.5 0 0 1 0 2.6L7.3 21.1A1.5 1.5 0 0 1 5 19.8z"/></svg>
@@ -50,9 +51,17 @@
           Seattle Center
         </div>
       </div>
-      <noscript>Enable JavaScript to play Emerald City.</noscript>
+      <noscript>Enable JavaScript to play Iron Man Open World Simulator.</noscript>
     </section>
-    <canvas id="world" aria-label="Seattle flight simulator"></canvas>
+    <canvas id="world" aria-label="Iron Man Open World Simulator in Seattle"></canvas>
+    <section id="cinema" aria-label="Opening flight" hidden>
+      <div id="preflight">
+        <small>Seattle Center</small>
+        <strong>Suit in good condition</strong>
+      </div>
+      <span id="greeting" role="status"></span>
+      <button id="skipIntro" type="button" aria-keyshortcuts="Escape Space">Skip intro <kbd>Esc</kbd></button>
+    </section>
     <div id="hud" inert>
       <div class="visor"></div>
       <canvas id="flight"></canvas>
@@ -67,7 +76,7 @@
             />
           </svg>
           <div>
-            <h1>EMERALD CITY</h1>
+            <h1>IRON MAN</h1>
             <small><b></b> SEATTLE, WA</small>
           </div>
         </div>
@@ -168,6 +177,7 @@
         <button data-page="Settings">Settings <i data-lucide="settings"></i></button>
         <button data-page="Local maps">Local map files</button>
         <button data-page="Credits">Credits &amp; map sources</button>
+        <button id="replay">Replay opening flight</button>
         <button id="return">Return to Seattle Center <i data-lucide="navigation"></i></button>
         <button id="reset">Restore buildings &amp; restart <i data-lucide="rotate-ccw"></i></button>
       </div>
@@ -252,6 +262,7 @@
         /></label>
         <label>Flight hints<input type="checkbox" id="showHints" checked /></label>
         <label>Camera motion<input type="checkbox" id="cameraMotion" checked /></label>
+        <label>Sound volume<input id="volume" type="range" min="0" max="100" value="80" /></label>
         <p id="device"></p>
         <button id="check">Run 3-second graphics check</button>
       </div>
@@ -276,7 +287,7 @@
         <p id="mapStatus" role="status">Files stay on your device.</p>
       </div>
       <div id="credits">
-        <h3>Emerald City</h3>
+        <h3>Iron Man Open World Simulator</h3>
         <p>Original flight simulation and procedural scenery • Apache 2.0</p>
         <div id="characterCredit" hidden>
           <h3>Local suit</h3>
