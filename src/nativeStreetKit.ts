@@ -1,4 +1,4 @@
-import { DataTexture, type InstancedMesh } from 'three'
+import { DataTexture, type InstancedMesh, type Texture } from 'three'
 import { MeshStandardNodeMaterial, type NodeBuilder } from 'three/webgpu'
 import {
   diffuseColor,
@@ -6,6 +6,8 @@ import {
   float,
   mix,
   normalView,
+  normalWorld,
+  positionWorld,
   output,
   positionViewDirection,
   reflectVector,
@@ -35,7 +37,7 @@ const lens = { green: 5, amber: 4, red: 3 }
 
 // One graph serves every static fixture, pedestrian and vehicle instance.
 // StreetKit packs roughness and the finish channel in the existing UV pair.
-export function nativeStreetKit(time: { value: number }) {
+export function nativeStreetKit(time: { value: number }, pools?: Texture) {
   const material = new StreetMaterial({ vertexColors: true })
   material.userData.streetKit = time
   const rough = uv().x.abs(),
@@ -85,6 +87,16 @@ export function nativeStreetKit(time: { value: number }) {
   const reflected = reflection.mul(select(lacquer, fresnel.mul(0.086).add(strength), 0))
   material.emissiveNode = vertexColor().rgb.mul(brightness).add(reflected)
   const windowTint = output.rgb.mul(vec3(0.57, 0.632, 0.72)).add(vec3(0.006, 0.009, 0.013))
-  material.outputNode = vec4(select(glass.and(chrome.not()), windowTint, output.rgb), output.a)
+  let shaded = select(glass.and(chrome.not()), windowTint, output.rgb)
+  if (pools) {
+    const field = positionWorld.xz.div(2400).add(0.5)
+    const warmth = texture(pools, vec2(field.x, field.y.oneMinus())).r
+    const downlight = normalWorld.y.max(0).mul(0.68).add(0.32)
+    const bounce = vec3(0.066, 0.077, 0.102).mul(normalWorld.y.mul(-0.27).add(0.61))
+    const illumination = vec3(1, 0.58, 0.29).mul(warmth).mul(downlight).mul(0.76).add(bounce)
+    const scatter = diffuseColor.rgb.mul(illumination)
+    shaded = shaded.add(select(mode.abs().lessThan(0.5), scatter, vec3(0)))
+  }
+  material.outputNode = vec4(shaded, output.a)
   return material
 }

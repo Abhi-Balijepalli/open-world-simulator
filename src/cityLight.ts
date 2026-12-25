@@ -149,7 +149,7 @@ export function cityLight(scene: T.Scene) {
     )
       return
     patched.add(mat)
-    if (ground) mat.userData.pools = pools
+    if (ground || mat.userData.streetKit) mat.userData.pools = pools
     if (road) mat.userData.trafficBeam = traffic.poses
     const build = mat.onBeforeCompile
     const key = mat.customProgramCacheKey()
@@ -169,7 +169,7 @@ export function cityLight(scene: T.Scene) {
         })
         decl += 'uniform vec3 pilotPosition,closestLamp,boot[2];uniform vec2 pilotAxis;\n'
       }
-      if (ground) {
+      if (ground || mat.userData.streetKit) {
         Object.assign(s.uniforms, {
           pools: { value: pools },
         })
@@ -178,6 +178,23 @@ export function cityLight(scene: T.Scene) {
           s.uniforms.trafficBeam = { value: traffic.poses }
           decl += headlightDecl
         }
+      }
+      if (mat.userData.streetKit) {
+        // The street kit uses the pavement's lamp field for warm downlight
+        // and a little light bounced off the sidewalk into shaded faces.
+        s.fragmentShader = s.fragmentShader.replace(
+          '#include <opaque_fragment>',
+          `
+          vec3 fixturePosition=cameraPosition+(vec4(-vViewPosition,0.)*viewMatrix).xyz;
+          vec2 fieldUV=fixturePosition.xz/2400.+.5;
+          float warmth=texture2D(pools,vec2(fieldUV.x,1.-fieldUV.y)).r;
+          float upward=inverseTransformDirection(normal,viewMatrix).y;
+          float downlight=.32+.68*max(.0,upward);
+          vec3 fillLight=vec3(.066,.077,.102)*(.61-.27*upward);
+          fillLight+=vec3(1.,.58,.29)*warmth*downlight*.76;
+          if(abs(finish.y)<.5) outgoingLight+=diffuseColor.rgb*fillLight;
+          #include <opaque_fragment>`,
+        )
       }
       if (ground || roof) {
         const spill = ground ? diffuse + (road ? illuminate : '') : ''

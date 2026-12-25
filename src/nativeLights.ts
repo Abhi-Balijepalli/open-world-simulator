@@ -3,6 +3,9 @@ import { MeshBasicNodeMaterial } from 'three/webgpu'
 import {
   attribute,
   cameraProjectionMatrix,
+  cameraNear,
+  cameraFar,
+  viewZToLogarithmicDepth,
   modelViewMatrix,
   positionGeometry,
   varying,
@@ -55,6 +58,9 @@ function halos(scene: T.Scene, source: T.Points) {
     .clamp(data ? 3 : 4, data ? 102 : 144)
   const delta = positionGeometry.xy.mul(px).mul(2).div(viewportSize).mul(clip.w)
   m.vertexNode = clip.add(vec4(delta, 0, 0))
+  // A custom clip position leaves positionView at the origin of the quad.
+  // Depth-test the actual lamp against cars, trees and opaque buildings.
+  m.depthNode = viewZToLogarithmicDepth(varying(shifted.z), cameraNear, cameraFar)
   const radial = uv().sub(0.5).abs().mul(2)
   const r = radial.length()
   if (data) {
