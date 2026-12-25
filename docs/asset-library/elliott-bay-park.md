@@ -33,3 +33,8 @@ Their two directional lanes share a turn at each end. Two sections carry
 a faster jogging cadence. The normal pedestrian renderer handles clothing,
 foot placement, reactions and distance culling. These routes add no vehicles
 to the separate bike trail.
+
+The foot and bike paths use smoothed centerlines and shared edge widths.
+A narrow turf mask allows short grass beside the trails even in shaded areas
+of the aerial image. Each of the 384 planted tufts instances the same mesh
+of arching stems and blooms. The beds draw only near the two coves.

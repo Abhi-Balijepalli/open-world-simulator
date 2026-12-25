@@ -2,7 +2,7 @@ import * as T from 'three'
 import type { Building } from './buildings'
 import { grids } from './elevation'
 import { pavementKind } from './urbanSurface'
-import { elliottPaved } from './elliottBayPark.ts'
+import { elliottPaved, elliottLawn } from './elliottBayPark.ts'
 import { commonsPaved, plantCommons } from './ballardCommons'
 import { terrainHeight } from './world'
 import { blades, lawnSampler, scatter } from './grassPatch'
@@ -92,7 +92,11 @@ export function grassland(scene: T.Scene, buildings: Building[]) {
         (b) => Math.abs(b.x - eye.x) < b.w * 0.5 + 48 && Math.abs(b.z - eye.z) < b.d * 0.5 + 48,
       )
     }
-    const count = scatter(eye, quality, cover, paving, lots, roots, variation)
+    const nearBay = eye.x < -700 && eye.x > -1470 && eye.z > -1570 && eye.z < 0
+    const lawn = nearBay
+      ? (x: number, z: number) => (elliottLawn(x, z) ? 0.89 : cover(x, z))
+      : cover
+    const count = scatter(eye, quality, lawn, paving, lots, roots, variation)
     mesh.visible = count > 0
     geometry.instanceCount = count
     if (!count) return

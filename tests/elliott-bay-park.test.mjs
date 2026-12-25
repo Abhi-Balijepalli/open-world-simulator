@@ -6,6 +6,7 @@ import { paths } from '../src/streets.ts'
 import { walkPose } from '../src/urbanStride.ts'
 import {
   elliottBayPark,
+  elliottLawn,
   elliottPaved,
   elliottTrees,
   elliottWalkers,
@@ -92,6 +93,7 @@ test('two-way pedestrians stay on the walking path clear of benches, driftwood a
     for (let d = 0; d < 2 * lane.span; d += 0.5) {
       const p = walkPose(person, d)
       assert.ok(land(p.x, p.z) && elliottPaved(p.x, p.z))
+      assert.equal(elliottLawn(p.x, p.z), false)
       assert.ok(Math.hypot(p.x - bounds.x, p.z - bounds.z) < bounds.r)
       const y = terrainHeight(p.x, p.z)
       if (last !== undefined) assert.ok(Math.abs(y - last) < 0.11)
@@ -99,4 +101,16 @@ test('two-way pedestrians stay on the walking path clear of benches, driftwood a
       for (const q of near) assert.ok((q.x - p.x) ** 2 + (q.z - p.z) ** 2 > 1)
     }
   }
+})
+
+test('grass stays off the path and flower beds use one close-range draw', () => {
+  const plants = park.getObjectByName('Myrtle Edwards pollinator banks')
+  assert.ok(plants.count >= 300 && (plants.geometry.index.count / 3) * plants.count < 50000)
+  assert.ok(plants.geometry.attributes.color)
+  assert.equal(elliottLawn(-886.4, -413.56), false)
+  assert.ok(elliottLawn(-882, -413.56))
+  park.userData.updateTerrain(new T.Vector3(-886, 6, -414), 2)
+  assert.ok(plants.visible)
+  park.userData.updateTerrain(new T.Vector3(-886, 250, -414), 2)
+  assert.ok(!plants.visible && park.visible)
 })

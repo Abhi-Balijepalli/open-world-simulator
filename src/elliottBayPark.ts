@@ -36,19 +36,54 @@ function at(line: Point[], z: number) {
   return p.x + (q.x - p.x) * clamp((z - p.z) / (q.z - p.z || 1), 0, 1)
 }
 
+// Smooth only the surveys of the paths, never a shoreline vertex. The
+// triangular kernel removes right-angle kinks at joins between source ways.
+function pathAt(line: Point[], z: number) {
+  return (
+    (at(line, z - 5) +
+      2 * at(line, z - 2.5) +
+      3 * at(line, z) +
+      2 * at(line, z + 2.5) +
+      at(line, z + 5)) /
+    9
+  )
+}
+const pathRows = Array.from({ length: end - start + 7 }, (_, i) => {
+  const z = start + i - 3
+  const edge = at(coast, z) + 0.06
+  const cycle = Math.max(edge + 10, pathAt(bike, z))
+  return {
+    cycle,
+    foot: clamp(
+      z < walk[0].z ? edge + Math.min(18, (cycle - edge) * 0.55) : pathAt(walk, z),
+      edge + 5,
+      cycle - 5,
+    ),
+  }
+})
+function route(z: number) {
+  const u = clamp(z - start + 3, 0, pathRows.length - 1.001)
+  const i = Math.floor(u),
+    d = u - i,
+    a = pathRows[i],
+    b = pathRows[i + 1]
+  return { foot: a.foot + (b.foot - a.foot) * d, cycle: a.cycle + (b.cycle - a.cycle) * d }
+}
+
 // Both paths run monotonically south here. Keep the cycle path on the
 // landward side of the walking route, even where older survey links converge.
 function section(z: number) {
   const edge = at(coast, z) + 0.06
-  const cycle = Math.max(edge + 10, at(bike, z))
-  const foot = clamp(
-    z < walk[0].z ? edge + Math.min(18, (cycle - edge) * 0.55) : at(walk, z),
-    edge + 5,
-    cycle - 5,
-  )
+  const { cycle, foot } = route(z)
   const cove = Math.max(0, 1 - ((z + 227) / 76) ** 2, 1 - ((z + 453) / 80) ** 2)
   const gravel = edge + Math.min(foot - edge - 2.4, 2.9 + cove * 13 + Math.sin(z * 0.125) * 0.7)
-  return { z, edge, cycle, foot, gravel, cove }
+  const prev = route(z - 1.5),
+    next = route(z + 1.5)
+  // Adjacent panels use exactly the same end width on a bend.
+  const width = (dx: number) => Math.min(1.4, Math.hypot(1, dx / 3))
+  const halfWalk = 1.46 * width(next.foot - prev.foot)
+  const halfCycle = 1.83 * width(next.cycle - prev.cycle)
+  return { z, edge, cycle, foot, gravel, cove, halfWalk, halfCycle }
 }
 
 export function elliottPaved(x: number, z: number) {
@@ -56,8 +91,21 @@ export function elliottPaved(x: number, z: number) {
   const s = section(z)
   return (
     (x > s.edge - 0.4 && x < s.gravel + 0.3) ||
-    Math.abs(x - s.foot) < 2.1 ||
-    Math.abs(x - s.cycle) < 2.6
+    Math.abs(x - s.foot) < s.halfWalk + 0.18 ||
+    Math.abs(x - s.cycle) < s.halfCycle + 0.2
+  )
+}
+
+// Aerial tree shadow sometimes hides the lawn in the land-cover image.
+// Give the near blade renderer a cover value on actual strips of park turf.
+export function elliottLawn(x: number, z: number) {
+  if (x < -1430 || x > -727 || z < start || z > end) return false
+  const s = section(z)
+  return (
+    x > s.gravel + 0.24 &&
+    x < s.cycle + 5.9 &&
+    Math.abs(x - s.foot) > s.halfWalk + 0.16 &&
+    Math.abs(x - s.cycle) > s.halfCycle + 0.16
   )
 }
 
@@ -67,7 +115,7 @@ function stations() {
   const rows = new Set<number>([start, end])
   for (const line of [walk, bike, coast])
     for (const { z } of line) if (z > start && z < end) rows.add(z)
-  for (let z = start; z < end; z += 4) rows.add(z)
+  for (let z = start; z < end; z += 2) rows.add(z)
   return [...rows].sort((a, b) => a - b)
 }
 
@@ -194,7 +242,16 @@ function surface() {
     g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
     g.setIndex(faces)
     g.computeVertexNormals()
-    const m = new T.Mesh(g, new T.MeshLambertMaterial({ map: map ?? null, vertexColors: true }))
+    const m = new T.Mesh(
+      g,
+      new T.MeshLambertMaterial({
+        map: map ?? null,
+        vertexColors: true,
+        emissive: map ? 0x77766b : 0,
+        emissiveMap: map ?? null,
+        emissiveIntensity: 0.58,
+      }),
+    )
     m.name = name
     m.userData.terrain = true
     m.receiveShadow = true
@@ -203,6 +260,62 @@ function surface() {
   return { panel, mesh }
 }
 
+// One shared tuft of arching shore grass with four clustered flowers.
+// Per-plant height, rotation and tint vary without allocating more meshes.
+function beachPlants() {
+  const rand = random(982),
+    points: number[] = [],
+    colors: number[] = [],
+    faces: number[] = []
+  const vertex = (x: number, y: number, z: number, color: number) => {
+    points.push(x, y, z)
+    const c = new T.Color(color)
+    colors.push(c.r, c.g, c.b)
+    return points.length / 3 - 1
+  }
+  for (let i = 0; i < 32; i++) {
+    const a = i * 2.4 + rand() * 0.44,
+      c = Math.cos(a),
+      s = Math.sin(a),
+      r = 0.18 + rand() * 0.78
+    const blade = (out: number, side: number, y: number, color: number) =>
+      vertex(c * out - s * side, y, c * side + s * out, color)
+    const h = 1.08 - 0.43 * r + 0.15 * rand()
+    const w = 0.035 + rand() * 0.047
+    const k = blade(r * 0.14, 0, -0.11, 0x394125)
+    const tint = rand() > 0.55 ? 0x798e44 : 0x62783b
+    blade(r * 0.42, -w, h * 0.59, tint)
+    blade(r * 0.42, w, h * 0.56, tint)
+    blade(r, 0, h * (1 - 0.4 * r), 0xc2bf6c)
+    faces.push(k, k + 1, k + 2, k + 1, k + 3, k + 2)
+  }
+  for (let i = 0; i < 4; i++) {
+    const a = i * 2.4 + rand(),
+      x = 0.33 * Math.cos(a),
+      z = 0.33 * Math.sin(a),
+      y = 0.82 + rand() * 0.41
+    const stem = vertex(x * 0.3, 0.1, z * 0.3, 0x525e2e)
+    vertex(x - 0.022, y, z, 0x99a74d)
+    vertex(x + 0.022, y, z + 0.013, 0x99a74d)
+    faces.push(stem, stem + 1, stem + 2)
+    const center = vertex(x, y, z, 0xf8b334)
+    for (let j = 0; j < 7; j++) {
+      const t = (j * Math.PI * 2) / 7
+      const petal = (angle: number, d: number, h: number) =>
+        vertex(x + d * Math.cos(angle), y + h, z + d * Math.sin(angle), i % 2 ? 0xffb250 : 0xff90c5)
+      const tip = petal(t, 0.147, 0.045)
+      petal(t + 0.41, 0.096, 0.041)
+      petal(t - 0.41, 0.096, 0.041)
+      faces.push(center, tip, tip + 1, center, tip + 2, tip)
+    }
+  }
+  const g = new T.BufferGeometry()
+  g.setAttribute('position', new T.Float32BufferAttribute(points, 3))
+  g.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+  g.setIndex(faces)
+  g.computeVertexNormals()
+  return g
+}
 function instances(geometry: T.BufferGeometry, name: string) {
   const matrix: T.Matrix4[] = [],
     colors: T.Color[] = []
@@ -222,7 +335,15 @@ function instances(geometry: T.BufferGeometry, name: string) {
     colors.push(new T.Color(color))
   }
   function mesh() {
-    const m = new T.InstancedMesh(geometry, new T.MeshLambertMaterial(), matrix.length)
+    const leaves = !!geometry.attributes.color
+    const m = new T.InstancedMesh(
+      geometry,
+      new T.MeshLambertMaterial({
+        vertexColors: leaves,
+        side: leaves ? T.DoubleSide : T.FrontSide,
+      }),
+      matrix.length,
+    )
     matrix.forEach((v, i) => {
       m.setMatrixAt(i, v)
       m.setColorAt(i, colors[i])
@@ -248,18 +369,15 @@ export function elliottBayPark(scene: T.Scene) {
     new T.CylinderGeometry(0.78, 1, 1, 7).rotateX(Math.PI / 2),
     'Weathered beach logs',
   )
-  const flowers = instances(new T.IcosahedronGeometry(1, 0), 'Myrtle Edwards pollinator banks')
+  const flowers = instances(beachPlants(), 'Myrtle Edwards pollinator banks')
   const rnd = random(95501)
   const stone = [0x766d5e, 0x68665e, 0x87837b, 0x5d5b54, 0x958875, 0x71665e]
-  // Include each bend in the shoreline. Four metre spans give the
-  // walk its soft curves and set the dashed cycle path centre marking.
+  // Include each shoreline bend. Adjacent two-metre strips share their
+  // widths at the joins. The cycle lane alternates four-metre dashes.
   let a = section(start)
   for (const z of stations()) {
     if (z - a.z < 0.04) continue
     const b = section(z)
-    const slope = (p: number, q: number) => Math.min(1.4, Math.hypot(1, (q - p) / (z - a.z)))
-    const w = 1.46 * slope(a.foot, b.foot),
-      c = 1.83 * slope(a.cycle, b.cycle)
     let x = a.edge,
       y = b.edge
     function strip(next: number, last: number, color: number, lawn = false, light = 1) {
@@ -269,17 +387,17 @@ export function elliottBayPark(scene: T.Scene) {
       y = last
     }
     const grass = maps?.grass ? 0xe9ffb4 : 0x799649
-    const light = 1.06
+    const light = 1.34
     strip(a.gravel, b.gravel, a.cove > 0.08 ? 0xe4c49a : 0xb3a797)
-    strip(a.foot - w, b.foot - w, grass, true, light)
-    strip(a.foot + w, b.foot + w, 0xdddbcd)
-    strip(a.cycle - c, b.cycle - c, grass, true, light * 1.14)
+    strip(a.foot - a.halfWalk, b.foot - b.halfWalk, grass, true, light)
+    strip(a.foot + a.halfWalk, b.foot + b.halfWalk, 0xf5eee2, false, 1.42)
+    strip(a.cycle - a.halfCycle, b.cycle - b.halfCycle, grass, true, light * 1.14)
     const paint = Math.floor((a.z + start) / 4) % 2 === 0
     if (paint) {
       strip(a.cycle - 0.061, b.cycle - 0.061, 0x787c7b)
       strip(a.cycle + 0.061, b.cycle + 0.061, 0xffd367, false, 2.4)
     }
-    strip(a.cycle + c, b.cycle + c, 0x787c7b)
+    strip(a.cycle + a.halfCycle, b.cycle + b.halfCycle, 0xa5a6a3)
     strip(a.cycle + 6, b.cycle + 6, grass, true, light)
     a = b
   }
@@ -407,19 +525,8 @@ export function elliottBayPark(scene: T.Scene) {
             height,
             height * 0.96,
             rnd() * 3,
-            [0x829246, 0x596f45, 0x718942, 0xb09553][i % 4],
+            [0xffface, 0xf5f6e9, 0xceedcb, 0xffdeca][i % 4],
           )
-          if (i % 2 === 0)
-            flowers.put(
-              px,
-              py + height * 0.81,
-              pz,
-              0.1,
-              0.08,
-              0.11,
-              rnd() * 3,
-              i === 2 ? 0xe8c751 : 0xc94a89,
-            )
         }
       }
     }
@@ -433,7 +540,8 @@ export function elliottBayPark(scene: T.Scene) {
     const z = clamp(eye.z, start, end)
     const d = Math.hypot(eye.x - at(coast, z), eye.z - z, eye.y - 5)
     root.visible = d < [780, 1200, 1620, 2600][quality]
-    seats.visible = driftwood.visible = beds.visible = d < [300, 460, 650, 900][quality]
+    seats.visible = driftwood.visible = d < [300, 460, 650, 900][quality]
+    beds.visible = d < [75, 100, 145, 200][quality] && eye.z > -725 && eye.z < 30
   }
   scene.add(root)
 }
