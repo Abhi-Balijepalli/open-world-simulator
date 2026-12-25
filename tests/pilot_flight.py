@@ -129,8 +129,10 @@ def exercise(page):
     ev("sim.p.y = 17950")
     with held(page, "Shift"), held(page, "Space"):
         wait("sim.p.y === 18000 && sim.p.vy === 0 && nozzles(.85,false)")
+    assert ev("!sim.scene.getObjectByName('Street signs').visible")
     key("r")
     wait("sim.p.y === 185 && sim.p.speed === 0 && sim.suit.state === 'Hover'")
+    wait("sim.scene.getObjectByName('Street signs').visible")
     print("Waterline, submerged controls, surfacing and 18 km ceiling passed", flush=True)
 
 

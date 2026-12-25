@@ -214,17 +214,17 @@ function signs(scene: T.Scene, roads: Road[], extra: string[]) {
     uv: number[] = [],
     indices: number[] = []
   const v = new T.Vector3()
-  scene.add(
-    new T.Mesh(
-      g,
-      new T.MeshStandardMaterial({
-        map: tex,
-        emissiveMap: tex,
-        emissive: 0x7c7c7c,
-        roughness: 0.63,
-      }),
-    ),
+  const labels = new T.Mesh(
+    g,
+    new T.MeshStandardMaterial({
+      map: tex,
+      emissiveMap: tex,
+      emissive: 0x7c7c7c,
+      roughness: 0.63,
+    }),
   )
+  labels.name = 'Street signs'
+  scene.add(labels)
   const previous = new T.Vector3(Infinity, 0, 0)
   let detail = -1
   function add(name: string, p: Frame, sign: number, angle: number, y: number, lift = 0.15) {
@@ -267,8 +267,10 @@ function signs(scene: T.Scene, roads: Road[], extra: string[]) {
         if (centers[i].distanceToSquared(previous) > radius * radius) continue
         for (let k = 0; k < 12; k++) index.array[count++] = indices[i * 12 + k]
       }
+      // Offshore or above the street detail radius, avoid empty indexed draws.
+      labels.visible = count > 0
       g.setDrawRange(0, count)
-      index.needsUpdate = true
+      if (count) index.needsUpdate = true
     },
   }
 }
