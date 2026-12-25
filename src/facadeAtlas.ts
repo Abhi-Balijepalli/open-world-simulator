@@ -1,4 +1,5 @@
 import { bayCounts, floorPitch } from './wallLayout.ts'
+import { cladding, claddingDensity, sidingCourses } from './cladding.ts'
 import { random } from './world.ts'
 
 // The brick photograph spans five stretchers and fourteen courses. Tint
@@ -35,6 +36,8 @@ export function facadeAtlas(
   mask: CanvasRenderingContext2D,
 ) {
   const rand = random(913 + style * 41)
+  // Preserve the existing locations of vents, glass coatings and drains.
+  const patina = random(9643 + style * 23)
   function fill(color: string | CanvasGradient, x: number, y: number, w: number, h: number) {
     c.fillStyle = color
     c.fillRect(x, y, w, h)
@@ -193,14 +196,38 @@ export function facadeAtlas(
     }
     fill(ramp(y + 0.205, 0.112, '#1013138b', '#1e1c1900'), x - 0.02, y + 0.205, w + 0.04, 0.112)
   }
+  const sheet = document.createElement('canvas')
+  const patch =
+    style === 3 ? { width: bondWidth, height: bondHeight, data: runningBond() } : cladding(style)
+  sheet.width = patch.width
+  sheet.height = patch.height
+  sheet.getContext('2d')!.putImageData(new ImageData(patch.data, patch.width, patch.height), 0, 0)
+  function material(x: number, y: number, w: number, h: number) {
+    const width = w * claddingDensity
+    const height = h * claddingDensity
+    const sx = Math.floor((sheet.width - width) * patina())
+    const unit = housing ? height / sidingCourses : 1
+    const sy = unit * Math.floor(((sheet.height - height) * patina()) / unit)
+    c.drawImage(sheet, sx, sy, width, height, x, y, w, h)
+  }
   fill(glass ? '#3c505c' : office ? '#c7c3ba' : '#d4cfc5', 0, 0, 16, 16)
   if (style === 3) {
-    const bricks = document.createElement('canvas')
-    bricks.width = bondWidth
-    bricks.height = bondHeight
-    const surface = bricks.getContext('2d')!
-    surface.putImageData(new ImageData(runningBond(), bondWidth, bondHeight), 0, 0)
-    c.drawImage(bricks, 0, 0, 16, 16)
+    // The mineral map already resolves the mortar. Preserve distinct
+    // firing colours on adjacent bricks instead of blending across it.
+    const smooth = c.imageSmoothingEnabled
+    c.imageSmoothingEnabled = false
+    c.drawImage(sheet, 0, 0, 16, 16)
+    c.imageSmoothingEnabled = smooth
+    // Narrow movement joints and flashing at the shelf angles.
+    for (const edge of [0, 8]) {
+      fill('#211c185d', edge, 0, 0.021, 16)
+      fill('#ffffff37', edge + 0.022, 0, 0.012, 16)
+      fill('#30262370', 0, edge + 0.005, 16, 0.019)
+      fill('#ffffff46', 0, edge + 0.024, 16, 0.011)
+    }
+  } else if (!glass) {
+    for (let y = 0; y < 16; y += floor)
+      for (let i = 0; i < bays; i++) material(i * span, y, span, floor)
   }
   for (let row = 0; row < 16 / floor; row++) {
     const y = row * floor
@@ -220,6 +247,23 @@ export function facadeAtlas(
         if (glass) {
           const enamel = rand() < 0.6 ? '#455f6c' : '#3c535d'
           fill(ramp(y + 3.245, 0.729, '#162630', enamel, '#314854'), x, y + 3.245, span, 0.729)
+          // Opaque insulated spandrels between slabs. The recessed gasket
+          // catches light on the folded return nearest the mullion.
+          for (const [top, h] of [
+            [y + 0.009, 0.369],
+            [y + 3.255, 0.715],
+          ]) {
+            material(x, top, span, h)
+            fill(across(x + 0.061, 0.125, '#071013a9', '#19242900'), x + 0.061, top, 0.125, h)
+            fill('#d3efff54', x + 0.092, top + 0.015, 0.011, h - 0.03)
+            fill('#09151c9a', x + span - 0.04, top, 0.027, h)
+            fill('#d7efff4c', x + span - 0.055, top, 0.012, h)
+            fill('#0a121986', x + 0.063, top, span - 0.078, 0.012)
+            fill('#d1ebf645', x + 0.063, top + h - 0.014, span - 0.112, 0.013)
+          }
+          // Pressure equalisation slots under the glazing sill.
+          for (const u of [0.19, 0.81])
+            fill('#081219bd', x + span * u - 0.044, y + 3.268, 0.088, 0.018)
           fill('#121b2180', x, y + 3.72, span, 0.024)
           fill('#abbdc462', x, y + 3.744, span, 0.012)
           if (rand() < 0.22) vent(x + 0.21, y + 3.39, 1.18)
@@ -230,7 +274,16 @@ export function facadeAtlas(
           fill('#fff9e78b', x + 0.09, y, 0.017, floor)
           fill('#231e1c4c', x, y + 3.74, span, 0.026)
           fill('#ffffec70', x, y + 3.782, span, 0.019)
+          // Sealant at a precast panel return, narrow bevel and the
+          // shallow anchor pockets below each insulated window unit.
+          fill('#2928267d', x + span - 0.047, y, 0.022, floor)
+          fill('#fffbed86', x + span - 0.061, y, 0.013, floor)
+          fill(ramp(y + 0.223, 0.068, '#26211d59', '#39393700'), x, y + 0.223, span, 0.068)
+          fill('#fffdf690', x, y + 0.211, span, 0.012)
+          fill('#28221d81', x, y + 0.223, span, 0.012)
           for (const u of [0.104, 0.9]) {
+            fill('#29251f4b', x + span * u - 0.018, y + 3.518, 0.07, 0.067)
+            fill('#fffcec60', x + span * u - 0.018, y + 3.576, 0.07, 0.012)
             fill('#5f574997', x + span * u, y + 3.536, 0.034, 0.034)
             fill('#fff7e98b', x + span * u, y + 3.57, 0.034, 0.011)
           }
@@ -242,12 +295,21 @@ export function facadeAtlas(
         if (glass) metal(x + inset, y + 2.65, span - 2 * inset, 0.039)
         else metal(x + inset, y + 1.09, span - 2 * inset, 0.056)
       } else if (housing) {
-        const pitch = floor / 17
-        for (let k = 0; k < 17; k++) {
+        const pitch = floor / sidingCourses
+        let joint = patina()
+        for (let k = 0; k < sidingCourses; k++) {
           const top = y + k * pitch
           fill(ramp(top, pitch, '#14181d69', '#1a14080c', '#fffdf632'), x, top, span, pitch)
           fill('#201f1d82', x, top, span, 0.014)
           if (rand() < 0.65) fill(rand() < 0.4 ? '#ffffff13' : '#2e200e12', x, top, span, pitch)
+          // A fine exposed lip, staggered butt joints and their painted
+          // cut edges on 188 mm courses. Keep adjacent seams separated.
+          fill('#fffdf962', x, top + pitch - 0.016, span, 0.013)
+          joint = (joint + 0.31 + patina() * 0.38) % 1
+          const edge = x + 0.24 + joint * (span - 0.48)
+          fill('#372e217e', edge, top, 0.013, pitch)
+          fill('#ffffef85', edge + 0.013, top + 0.011, 0.012, pitch - 0.012)
+          fill('#4437332b', edge - 0.035, top + 0.018, 0.035, pitch - 0.032)
         }
         fill(across(x, 0.19, '#231b166b', '#31291b00'), x, y, 0.19, floor)
         metal(x, y, 0.058, floor, true)
