@@ -1,3 +1,4 @@
+import { surfaceSplash } from './splash'
 import { plumes } from './plumes'
 import { debris } from './debris'
 import * as T from 'three'
@@ -47,6 +48,7 @@ export function particles(scene: T.Scene) {
     capacity,
   )
   const mist = plumes(scene, capacity)
+  const water = surfaceSplash(scene)
   const colors = {
     panel: 0xaba49c,
     steel: 0x686969,
@@ -97,7 +99,8 @@ export function particles(scene: T.Scene) {
     wave = duration = life
   }
 
-  let remainder = 0,
+  let skim = 0,
+    remainder = 0,
     wake = 0,
     supersonic = false
   function propulsion(dt: number, p: Player, hasEngines: boolean) {
@@ -110,14 +113,16 @@ export function particles(scene: T.Scene) {
     wake += dt
     if (wake < 0.04) return
     wake %= 0.04
-    if (p.grounded) return
-    if (p.y < 0) {
-      if (p.speed > 1) emit('bubble', p.x, p.y - 0.72, p.z, 6, 3)
-    } else if (hasEngines) {
+    // The underwater wake follows individual nozzle positions in diveWake.
+    if (p.grounded || p.y < 0) return
+    if (hasEngines) {
       // Street particles already resolve the individual nozzle contacts.
       return
     } else if (!land(p.x, p.z)) {
-      if (p.y < 3) emit('spray', p.x, 0.1, p.z, 4, 3 - p.y * 0.5)
+      if (p.y < 3 && p.speed > 1 && skim <= 0) {
+        water.splash(p, 1)
+        skim = 0.58
+      }
     } else {
       const floor = terrainHeight(p.x, p.z)
       if (p.y - floor < 3.1 && Math.abs(p.vy) > 1) emit('dust', p.x, floor + 0.4, p.z, 1, 3)
@@ -130,7 +135,9 @@ export function particles(scene: T.Scene) {
     player?: Player,
     hasEngines = false,
   ) {
+    skim -= dt
     if (player) propulsion(dt, player, hasEngines)
+    water.tick(dt, camera)
     if (ring.visible) {
       wave = Math.max(0, wave - dt)
       ring.scale.setScalar(maxRadius * (1 - (wave / duration) ** 2))
@@ -188,10 +195,8 @@ export function particles(scene: T.Scene) {
     mist.draw(camera)
   }
   function splash(p: Player, speed = p.speed) {
-    const force = clamp(Math.abs(speed) * 0.22, 5, 44)
-    emit('spray', p.x, 0.1, p.z, Math.round(force * 9), force)
-    emit('bubble', p.x, -2, p.z, 90, force * 0.22)
-    pressure(p.x, 0.08, p.z, force * 0.66, 1.45, up)
+    water.splash(p, speed)
+    skim = 0.58
   }
   return {
     ...debris(emit),
@@ -202,7 +207,8 @@ export function particles(scene: T.Scene) {
       for (const q of pool) q.age = q.life
       for (const m of meshes) m.visible = false
       mist.mesh.visible = ring.visible = supersonic = false
-      remainder = wake = 0
+      water.clear()
+      skim = remainder = wake = 0
     },
   }
 }
