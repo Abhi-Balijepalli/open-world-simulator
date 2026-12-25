@@ -40,6 +40,6 @@ export function nativeBlades(time: { value: number }) {
   const bent = vec3(n.x.mul(tuft.x).sub(n.z.mul(tuft.y)), n.y, n.x.mul(tuft.y).add(n.z.mul(tuft.x)))
   material.normalNode = varying(transformNormalToView(bent)).normalize()
   material.colorNode = color
-  Object.assign(material, { emissiveNode: color.mul(vec3(0.098, 0.117, 0.131)) })
+  Object.assign(material, { emissiveNode: color.mul(vec3(0.166, 0.166, 0.221)) })
   return material
 }

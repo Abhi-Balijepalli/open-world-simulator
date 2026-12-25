@@ -49,7 +49,7 @@ export function grassland(scene: T.Scene, buildings: Building[]) {
       )
       .replace(
         '#include <opaque_fragment>',
-        'outgoingLight+=diffuseColor.rgb*vec3(.098,.117,.131);\n#include <opaque_fragment>',
+        'outgoingLight+=diffuseColor.rgb*vec3(.166,.166,.221);\n#include <opaque_fragment>',
       )
   }
   const mesh = new T.Mesh(geometry, material)

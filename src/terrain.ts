@@ -143,7 +143,7 @@ function streetDetail(mat: T.MeshLambertMaterial, g: Region) {
         // Cool light reflected from neighbouring surfaces and warm, localized
         // evening illumination. Leave the near campus lighting pass intact.
         outgoingLight+=diffuseColor.rgb*vec3(.035,.048,.065)*(.35+.65*road);
-        outgoingLight+=diffuseColor.rgb*vec3(.069,.084,.098)*closeUp*coverage*(1.-road);
+        outgoingLight+=diffuseColor.rgb*vec3(.146,.156,.210)*closeUp*coverage*(1.-road);
         outgoingLight+=vec3(1.,.54,.22)*(1.-field.a)*(.023+diffuseColor.rgb*.66);
         // Faint grazing sky sheen over the dry road, attenuated near walls.
         float angle=1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.);

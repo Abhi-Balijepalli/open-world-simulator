@@ -234,7 +234,7 @@ export function nativeTerrain(mat: T.MeshLambertMaterial): T.Material {
   // Three reads emissiveNode in NodeMaterial.setupLighting. The Lambert
   // declarations in this release omit that optional node.
   const bounce = result.rgb
-    .mul(vec3(0.069, 0.084, 0.098))
+    .mul(vec3(0.146, 0.156, 0.21))
     .mul(closeUp)
     .mul(plants)
     .mul(result.a.oneMinus())
