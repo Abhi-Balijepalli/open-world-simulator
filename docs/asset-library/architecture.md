@@ -41,6 +41,13 @@ from the sun direction, surface normals, camera and city geometry.
 
 ## Verification
 
+The [neighborhood damage test](../../tests/neighborhood_damage.py) fires at The Pioneer Collective, Slate Apartments, SIFF Cinema Uptown, Pier 59, the Ocean Pavilion and the Pier 86 grain elevator. It checks the site and roof first, follows each building through collapse, then verifies full repair. It runs in a separate browser profile on the development server.
+
+```sh
+python3 tests/neighborhood_damage.py http://127.0.0.1:5173/ --renderer webgpu
+python3 tests/neighborhood_damage.py http://127.0.0.1:5173/ --renderer webgl
+```
+
 The [realism test](../../tests/realism.py) records the renderer, 25 views and timed frames. It probes local warm and cool light 94 cm outside the glass and fires a real simulation projectile at a Ballard shop. In the 24 December WebGPU run, the selected panel measured 175 before impact, 0 after impact and 175 after repair. These texture channel values range from 0 to 494. The test does not measure illuminance in lux.
 
 The following measurements are short browser frame samples from Chromium 145 on the Apple M5 Pro. They use Realistic quality at 1440 × 900 without the private character and exclude initial load and frame capture.
