@@ -243,10 +243,12 @@ export function streetParticles(scene: T.Scene, device?: GPUDevice) {
     previousYSpeed: number,
     wasGrounded: boolean,
     engines?: readonly Engine[],
+    scenic = false,
   ) {
-    wash(dt, camera, p, wasGrounded, engines)
+    if (!scenic) wash(dt, camera, p, wasGrounded, engines)
     const speed = Math.hypot(p.vx, p.vz)
     if (
+      !scenic &&
       (p.grounded || !engines) &&
       p.y > 0 &&
       p.y < 180 &&
@@ -290,5 +292,10 @@ export function streetParticles(scene: T.Scene, device?: GPUDevice) {
     if (remaining <= 0) state.fill(0)
     Object.assign(counts, draw(camera))
   }
-  return { emit, update, stats: () => ({ ...counts, backend: gpu ? 'webgpu' : 'cpu', capacity }) }
+  return {
+    emit,
+    update,
+    clearWater: wash.clear,
+    stats: () => ({ ...counts, backend: gpu ? 'webgpu' : 'cpu', capacity }),
+  }
 }

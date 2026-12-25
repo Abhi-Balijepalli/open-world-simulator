@@ -121,7 +121,7 @@ const weapons = pilotWeapons(scene, camera, physics, say)
 
 const reactor = coreBeam(scene, camera, physics, say)
 const nativeFrame = backend.nativeScene?.(scene)
-const underwater = dive(scene, camera, fog, backend.nativeColumn)
+const underwater = dive(scene, camera, fog, physics, backend.nativeColumn)
 const p = spawn(),
   keys = new Set<string>(),
   previous = new T.Vector3()
@@ -233,9 +233,16 @@ function say(message: string, location = false) {
 // Scenic flight keeps the same navigation, speeds and collision rules.
 // Change the projection to zoom without moving through an obstacle.
 let priorHud = false
+let freshView = false
+function clearWake() {
+  physics.clearWater()
+  particles.clearWater()
+  freshView = true
+}
 function sceneryCamera(on: boolean) {
   if (scenic === on) return
   if (on) {
+    clearWake()
     priorHud = el('hud').hidden
     lift.reset()
     weapons.reset()
@@ -331,6 +338,9 @@ function deploy() {
   weapons.deploy(personal.active())
 }
 function resetPilot() {
+  clearWake()
+  lastChart = -1
+  drag = undefined
   personal.reset()
   lift.reset()
   weapons.reset()
@@ -398,7 +408,6 @@ el('visit').onclick = () => {
   if (p.grounded) p.y = pavementHeight(p.x, p.z) + sole
   target = view.target
   panel.close()
-  lastChart = -1
   say(view.name, true)
 }
 const input = el('streetSearch') as HTMLInputElement
@@ -446,7 +455,6 @@ function flyHere(visit: ReturnType<typeof visits.section>) {
   input.value = visit.name
   followStreet(visit.name, p)
   panel.close()
-  lastChart = -1
   say(visit.name, true)
 }
 el('streetVisit').onclick = () => {
@@ -524,6 +532,7 @@ window.onkeydown = (e) => {
     controls.orbit = controls.orbit ? 0 : Math.PI
   }
   if (e.code === 'KeyX' && !scenic) {
+    if (p.y < 0) return say('Core beam disabled underwater')
     exitPreview()
     controls.orbit = 0
     if (charge < fullCost) say('Core beam requires ' + fullCost + '% energy')
@@ -679,47 +688,64 @@ function tick(now: number) {
   p.pitch = clamp(p.pitch + (key('ArrowUp') - key('ArrowDown')) * dt, -1.51, 1.51)
   const vertical = key('Space') - Number(keys.has('KeyQ') || keys.has('ControlLeft'))
   if (vertical || key('KeyB') || key('KeyG')) lift.reset()
-  const boost = !lift.active && !!(key('ShiftLeft') || key('ShiftRight'))
+  // A touchdown can finish between two substeps. Keep the same input
+  // snapshot until the next display frame, even with boost held.
+  const assisted = lift.active
+  const boost = !assisted && !!(key('ShiftLeft') || key('ShiftRight'))
   const wasWet = p.y < 0,
     oldY = p.y
   const wasGrounded = p.grounded
   const previousYSpeed = p.vy
-  const entry = Math.abs(p.vy)
-  const forward = key('KeyW') - key('KeyS')
-  const strafe = key('KeyD') - key('KeyA')
+  const forward = assisted ? 0 : key('KeyW') - key('KeyS')
+  const strafe = assisted ? 0 : key('KeyD') - key('KeyA')
   const braking = !!key('KeyB')
   let hit = false
   const steps = Math.ceil(dt * 120)
   for (let i = 0; i < steps; i++) {
     previous.set(p.x, p.y, p.z)
-    const assisted = lift.active
+    const priorVy = p.vy
     move(
       p,
-      assisted ? 0 : forward,
-      assisted ? 0 : strafe,
+      forward,
+      strafe,
       assisted ? lift.vertical(p, dt / steps) : vertical,
       boost,
       dt / steps,
       braking || lift.braking,
       !!key('KeyG'),
       pavementHeight,
+      assisted,
     )
     const result = physics.collide(p, previous)
+    // The suit may have moved many metres beyond its point of entry by
+    // the end of a long frame. Interpolate inside the crossing substep.
+    if (!scenic && previous.y < 0 !== p.y < 0) {
+      const u = previous.y / (previous.y - p.y)
+      const x = previous.x + (p.x - previous.x) * u
+      const z = previous.z + (p.z - previous.z) * u
+      physics.splash({ ...p, x, y: 0, z }, Math.max(Math.abs(priorVy), Math.abs(p.vy)))
+    }
     if (result) {
       hit = true
       say(result)
     }
   }
   const wet = p.y < 0
-  if (wet !== wasWet) physics.splash(p, Math.max(entry, Math.abs(p.vy)))
   const warning = physics.saveWarning()
   if (warning) say(warning)
   if (wet !== wasWet) {
     lastChart = -1
     say(wet ? 'Submerged • Seal engaged' : 'Surface reached', true)
+  } else if (wet && vertical > 0 && p.vy <= 0 && !braking) {
+    const ceiling = physics.blockedAscent(p)
+    if (ceiling) {
+      const message = ceiling + ' overhead • Move sideways'
+      if (el('notice').textContent !== message) say(message, true)
+      noticeUntil = elapsed + 0.4
+    }
   }
   const actor = personal.active()
-  physics.tick(dt, camera, !!actor)
+  physics.tick(dt, camera, scenic || !!actor)
   if (wet && reactor.state.charging) {
     reactor.cancel()
     say('Core beam disabled underwater')
@@ -763,7 +789,7 @@ function tick(now: number) {
   lighting(elapsed, camera, pref.selectedIndex, climate.selectedIndex, wet)
   weather(elapsed, camera, pref.selectedIndex === 3)
   streetscape(elapsed, camera, pref.selectedIndex)
-  particles.update(dt, camera, p, previousYSpeed, wasGrounded, actor?.drive.engines)
+  particles.update(dt, camera, p, previousYSpeed, wasGrounded, actor?.drive.engines, scenic)
   monitor.sample(p, trafficContacts)
   tickCampus(elapsed)
   tickWaterfront(elapsed)
@@ -810,7 +836,8 @@ function tick(now: number) {
     scenic || !actor,
   )
   nativeFrame?.()
-  underwater(elapsed, dt, p, actor, pref.selectedIndex, scenic)
+  underwater(elapsed, freshView ? 0 : dt, p, actor, pref.selectedIndex, scenic)
+  freshView = false
   renderer.info.reset()
   if (actor && !scenic)
     pilotSky?.(

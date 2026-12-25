@@ -26,6 +26,10 @@ Choose **Elliott Bay dive** on the map or open `?renderer=webgpu&start=elliott-b
 
 Hold **Q** until the dive light reaches the rippled sand. Jets on a linked pilot stir loose sediment close to the floor. Look up from the bottom to test automatic camera clearance. Hold **Space** to break the surface. To practise entry from above, start at **Bay hover**.
 
+Use **V** for helmet view, select **3** and press **Enter** to measure the distance from the camera to the seabed, shoreline, surface or a bridge support. If a support blocks ascent at Ballard Bridge, release **Space**, face the open channel and move clear with **W** before rising. The light dims near concrete. A steep look near the waterline can switch the camera to **Auto helmet** until there is room behind the suit again.
+
+Use **F** or **Shift+F** above water for an assisted landing at the surface. **Q** still dives through it. **Y** switches to scenic flight and clears the suit's wake. **R** recalls the pilot to Seattle Center and restores the normal camera.
+
 The seabed is an approximation based on distance to the mapped shoreline. Its triangles also determine the collision height. Depths and fish locations are procedural. Rocks, shells and plants are decorative. The water surface remains at zero elevation for contact. Refraction, light patterns, wakes and spray are visual effects.
 
 Run `python3 tests/dive.py http://127.0.0.1:5173/ --webgpu` against the local Vite server. Omit `--webgpu` for WebGL 2, add `--pilot` to exercise the linked character, or add `--captures` to save local screenshots. The timing covers a 2.4-second underwater strafe at 1440 × 900 after loading.

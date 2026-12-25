@@ -17,6 +17,104 @@ from local_suit import held
 from realism import chromium
 
 
+def boundaries(page, pilot, capture):
+    ev, wait, key = page.evaluate, page.wait_for_function, page.keyboard.press
+
+    def place(x, y, z, pitch, yaw):
+        # Seed a precise contact case. Navigation, scanning and escape
+        # still exercise the real controls, collision solver and camera.
+        ev(
+            """pose => Object.assign(sim.p, pose, {
+              grounded:false, vx:0, vy:0, vz:0, ax:0, ay:0, az:0, speed:0
+            })""",
+            dict(x=x, y=y, z=z, pitch=pitch, yaw=yaw),
+        )
+        wait("inWater() && Math.abs(sim.camera.position.x-sim.p.x) < .001")
+
+    key("y")
+    key("]")
+    x, z = ev("[sim.p.x,sim.p.z]")
+    with held(page, "w"):
+        # Wait for movement in the new view. The pilot still has strafe
+        # velocity when Y is pressed between display frames.
+        wait(f"Math.hypot(sim.p.x-({x}), sim.p.z-({z})) > 1")
+        assert ev("!sim.camera.visible && sim.camera.zoom > 1 && sim.p.speed > 5")
+        assert ev(
+            """!mesh('Submerged propwash').visible && !mesh('Jet wash on water').visible
+            && !mesh('Disturbed sediment').visible && !mesh('Surface splash').visible"""
+        )
+    key("m")
+    page.select_option("#viewpoint", label="Elliott Bay dive")
+    page.click("#visit")
+    wait("sim.p.y === -7 && sim.p.speed === 0 && inWater()")
+    assert ev("!mesh('Submerged propwash').visible && !sim.camera.visible")
+    key("y")
+    wait("sim.camera.visible && sim.camera.zoom === 1")
+    if pilot:
+        wait("mesh('Submerged propwash').visible && sim.suit.model.visible")
+        key("i")
+        wait("sim.controls.orbit !== 0")
+    orbit = ev("sim.controls.orbit")
+    key("x")
+    assert ev("sim.controls.orbit") == orbit
+    assert ev(
+        """!sim.reactor.state.locked &&
+        document.querySelector('#notice').textContent.includes('disabled underwater')"""
+    )
+    if pilot:
+        key("i")
+    for quality in (0, 3, 2):
+        page.click("#settings")
+        page.select_option("#quality", index=quality)
+        page.click("#resume")
+        wait("inWater() && sim.camera.visible")
+    print("Scenic flight, travel, inspection and graphics changes passed", flush=True)
+
+    key("v")
+    wait("document.querySelector('#view span').textContent === 'Helmet view'")
+    key("3")
+    place(-1200, -7, 160, -1.5, -1.35)
+    wait("sim.camera.rotation.x < -1.49")
+    key("Enter")
+    wait("document.querySelector('#notice').textContent.startsWith('Seabed')")
+    assert ev("Math.abs(sim.physics.aim(sim.camera).y + 21.97) < .05")
+    capture("scan-floor")
+    # Before water interception this angle picked up the distant Space Needle.
+    place(-1200, -7, 160, 0.095, -1.703)
+    wait("sim.camera.rotation.x > .09")
+    page.wait_for_timeout(400)
+    key("Enter")
+    wait("document.querySelector('#notice').textContent.startsWith('Water surface')")
+    assert ev("Math.abs(sim.physics.aim(sim.camera).y) < 1e-5")
+
+    # Southern bascule footing at local (0, 38) relative to the channel.
+    place(413.985, -7, -4764.099, 1.35, -1.35)
+    wait("sim.camera.rotation.x > 1.3")
+    assert ev("sim.camera.layers.test(mesh('Submerged foundations').layers)")
+    assert ev("sim.physics.use(sim.camera,2) === 'Ballard Bridge • 5.4 m'")
+    capture("pier")
+    with held(page, "Space"):
+        wait("document.querySelector('#notice').textContent.includes('overhead')")
+        assert ev(
+            """inWater() && !sim.p.grounded && sim.p.vy === 0 &&
+            Math.abs(sim.p.y+2.07) < .001 && mesh('Dive light').position.y < -1.05 &&
+            sim.physics.use(sim.camera,2) === 'Ballard Bridge • 0.4 m'"""
+        )
+        capture("overhead")
+    # Leave from contact without resetting position, then surface in the channel.
+    ev("sim.p.yaw = -5*Math.PI/6; sim.p.pitch = 0")
+    with held(page, "w"):
+        wait("sim.p.z < -4782")
+        assert ev("inWater() && !sim.p.grounded")
+    with held(page, "Space"):
+        wait("sim.p.y > 1 && !water.visible")
+    assert ev("sim.camera.layers.mask === 1 && !sim.p.grounded")
+    capture("clear-channel")
+    print(
+        "Scanner, Ballard Bridge footing, escape and clear channel passed", flush=True
+    )
+
+
 def exercise(page, pilot, output):
     ev, wait, key = page.evaluate, page.wait_for_function, page.keyboard.press
 
@@ -110,6 +208,7 @@ def exercise(page, pilot, output):
         f"p95 {times[math.ceil(len(times)*.95)-1]:.1f} ms · {len(times)} frames",
         flush=True,
     )
+    boundaries(page, pilot, capture)
     key("r")
     wait("sim.p.y === 185 && sim.camera.layers.mask === 1 && !water.visible")
     wait("!document.querySelector('#poi').hidden")

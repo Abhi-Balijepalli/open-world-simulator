@@ -2,6 +2,7 @@ import { landmarkCollision } from './landmarkCollision'
 import { reflectionLayer } from './reflections'
 import * as T from 'three'
 import { inside, land, clamp, terrainHeight, type Player } from './world'
+import { waterContact } from './waterContact'
 import { intersection, type Building } from './buildings'
 import { pavementHeight } from './urbanSurface'
 import { nearby } from './streets'
@@ -246,7 +247,7 @@ export function damage(scene: T.Scene, buildings: Building[], sun: T.Directional
   function atSurface(d: number) {
     ray.at(d, contact)
     const { x, y, z } = contact
-    return land(x, z) ? y <= pavementHeight(x, z) : ray.origin.y >= 0 && y <= 0
+    return land(x, z) ? y <= pavementHeight(x, z) : y <= 0
   }
   function groundDistance(limit: number) {
     if (atSurface(0)) return 0
@@ -272,7 +273,10 @@ export function damage(scene: T.Scene, buildings: Building[], sun: T.Directional
   function trace(index: number, wall: number, surfaces: boolean) {
     const landmark = landmarks.scan(ray, wall + 1e-7)
     const nearest = landmark?.distance ?? wall
-    if (surfaces) {
+    if (surfaces && ray.origin.y < 0) {
+      const boundary = waterContact(ray.origin, ray.direction, nearest)
+      if (boundary) return { ...boundary, index: -1, name: '' }
+    } else if (surfaces) {
       const distance = groundDistance(nearest)
       if (distance < Infinity) return { distance, index: -1, name: '' }
     }
@@ -306,6 +310,16 @@ export function damage(scene: T.Scene, buildings: Building[], sun: T.Directional
   return {
     range,
     splash: fx.splash,
+    clearWater: fx.clearWater,
+    foundations: landmarks.submerged,
+    lightRange(origin: T.Vector3, aim: T.Vector3, limit: number) {
+      ray.set(origin, aim)
+      const wall = landmarks.scan(ray, limit)?.distance ?? limit
+      return waterContact(origin, aim, wall, 0, false)?.distance ?? wall
+    },
+    blockedAscent(p: Player) {
+      return landmarks.sweep(p, end.set(p.x, p.y + 0.16, p.z)).name
+    },
     saveWarning: journal.warning,
     aim(camera: T.Camera) {
       const target = sight(camera, true)
@@ -352,7 +366,8 @@ export function damage(scene: T.Scene, buildings: Building[], sun: T.Directional
       if (!target) return miss
       if (target.name) return target.name + ' • Protected'
       if (target.index < 0) {
-        if (!land(endpoint.x, endpoint.z)) fx.emit('spray', endpoint.x, 0.08, endpoint.z, 65, 19)
+        if (Math.abs(endpoint.y) < 0.001 && !land(endpoint.x, endpoint.z))
+          fx.emit('spray', endpoint.x, 0.08, endpoint.z, 65, 19)
         return miss
       }
       const charge = clamp(strength, 0, 1)
@@ -379,9 +394,9 @@ export function damage(scene: T.Scene, buildings: Building[], sun: T.Directional
       const { x, y, z } = ray.at(target.distance, contact)
       if (target.index >= 0 && buildings[target.index].hp) {
         impact(target.index, { x, y, z, joules: 450000 })
-      } else if (!target.name && target.index < 0 && !land(x, z)) {
+      } else if (!target.name && target.index < 0 && !land(x, z) && Math.abs(y) < 0.001) {
         fx.emit('spray', x, 0.08, z, 48, 14)
-      } else {
+      } else if (y >= 0) {
         fx.emit('spark', x, y, z, 19, 21)
         fx.emit(target.name ? 'smoke' : 'dust', x, y, z, 8, 6)
       }
@@ -390,6 +405,11 @@ export function damage(scene: T.Scene, buildings: Building[], sun: T.Directional
     use(camera: T.Camera, tool: number, endpoint?: T.Vector3) {
       const target = sight(camera, true)
       if (endpoint) ray.at(target?.distance ?? 220, endpoint)
+      if (tool === 2 && ray.origin.y < 0) {
+        if (!target) return 'Open water'
+        const surface = 'surface' in target ? target.surface : target.name || 'Structure'
+        return surface + ' • ' + target.distance.toFixed(1) + ' m'
+      }
       if (!target) return 'No structure in range'
       const { distance, index, name } = target
       if (name)

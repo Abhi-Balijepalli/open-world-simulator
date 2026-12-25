@@ -246,7 +246,7 @@ function waterWash(scene: T.Scene) {
           pos.setXYZ(
             j,
             px + right.x * dx + up.x * dy + vx * exposure,
-            py + right.y * dx + up.y * dy + vy * exposure,
+            Math.max(0, py + right.y * dx + up.y * dy + vy * exposure),
             pz + right.z * dx + up.z * dy + vz * exposure,
           )
           color.setXYZW(j, 0.68, 0.84, 0.91, Math.min(1, alpha * 1.3) * (1 - age / tAir))
@@ -259,7 +259,12 @@ function waterWash(scene: T.Scene) {
     geometry.setDrawRange(0, j * 1.5)
     pos.needsUpdate = color.needsUpdate = uv.needsUpdate = true
   }
-  return { splash, draw }
+  function clear() {
+    for (const w of waves) w.age = lifetime
+    geometry.setDrawRange(0, 0)
+    mesh.visible = false
+  }
+  return { splash, draw, clear }
 }
 
 export function jetWash(scene: T.Scene, floor: Floor, emit: (contact: Contact) => void) {
@@ -267,13 +272,13 @@ export function jetWash(scene: T.Scene, floor: Floor, emit: (contact: Contact) =
   const wait = [0, 0],
     rand = random(211)
   let lift = 0
-  return (
+  function tick(
     dt: number,
     camera: T.Camera,
     p: Pick<Player, 'y' | 'grounded'>,
     wasGrounded: boolean,
     engines?: readonly Engine[],
-  ) => {
+  ) {
     lift = wasGrounded && !p.grounded ? 0.17 : Math.max(0, lift - dt)
     for (let i = 0; i < 2; i++) {
       const e = engines?.[i]
@@ -299,4 +304,11 @@ export function jetWash(scene: T.Scene, floor: Floor, emit: (contact: Contact) =
     }
     water.draw(dt, camera)
   }
+  return Object.assign(tick, {
+    clear() {
+      water.clear()
+      wait.fill(0)
+      lift = 0
+    },
+  })
 }

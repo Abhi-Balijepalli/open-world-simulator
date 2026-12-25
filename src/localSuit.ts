@@ -220,6 +220,7 @@ function character(camera: T.PerspectiveCamera, asset: GLTF) {
     },
     hide() {
       rig.visible = hands.group.visible = false
+      wake.reset()
     },
     dispose() {
       mixer.dispose()

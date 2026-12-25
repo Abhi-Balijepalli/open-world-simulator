@@ -80,6 +80,10 @@ test('Elliott Bay receives bounded, expanding foam and spray that vanish after e
   const r0 = positions.getX(0)
   tick(0.11, camera, p, false, [e])
   assert.ok(mesh.visible && positions.getX(0) > r0)
+  tick.clear()
+  assert.ok(!mesh.visible && g.drawRange.count === 0)
+  tick(0.02, camera, p, false, [e])
+  assert.ok(mesh.visible && g.drawRange.count > 0)
   assert.equal(mesh.material.depthWrite, false)
   assert.ok(Math.max(...positions.array.filter((_, i) => i % 3 === 1)) > 0.1)
   e.position.y = -0.87
@@ -91,6 +95,30 @@ test('Elliott Bay receives bounded, expanding foam and spray that vanish after e
   }
   for (let i = 0; i < 120; i++) tick(1 / 60, camera, { ...p, y: -0.01 }, false, [e, e])
   assert.equal(mesh.visible, false)
+})
+
+test('boot spray stays above the surface even with motion blur at takeoff and reentry', () => {
+  const scene = new T.Scene()
+  const camera = new T.PerspectiveCamera()
+  camera.position.set(-1330, 2, 842)
+  const tick = jetWash(
+    scene,
+    () => 0,
+    () => assert.fail('unexpected road dust'),
+  )
+  const mesh = scene.getObjectByName('Jet wash on water')
+  const { position } = mesh.geometry.attributes
+  const boot = foot(-1330, 0.15, 840, 2)
+  for (const rate of [24, 60, 120, 165, 240]) {
+    tick.clear()
+    for (let i = 0; i < rate; i++) {
+      camera.rotation.z = 0.5 * Math.sin((i / rate) * 6)
+      tick(1 / rate, camera, { y: 1.2, grounded: false }, false, [boot, boot])
+      assert.ok(mesh.visible)
+      const count = (mesh.geometry.drawRange.count * 2) / 3
+      for (let j = 0; j < count; j++) assert.ok(position.getY(j) >= 0)
+    }
+  }
 })
 
 test('street particles use real jet contacts or the legacy speed fallback, never both', async (t) => {

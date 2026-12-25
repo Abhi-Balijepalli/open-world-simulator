@@ -10,6 +10,7 @@ import { bedHeight } from './bathymetry'
 import { seabed } from './seabed'
 import { shoal } from './shoal'
 import type { localSuit } from './localSuit'
+import type { damage } from './damage'
 
 type Pilot = ReturnType<ReturnType<typeof localSuit>['active']>
 const layer = 3
@@ -88,7 +89,13 @@ function suspension(parent: T.Group) {
   }
 }
 
-export function dive(scene: T.Scene, camera: T.PerspectiveCamera, fog: T.FogExp2, native?: Column) {
+export function dive(
+  scene: T.Scene,
+  camera: T.PerspectiveCamera,
+  fog: T.FogExp2,
+  physics: Pick<ReturnType<typeof damage>, 'foundations' | 'lightRange'>,
+  native?: Column,
+) {
   const group = new T.Group()
   group.name = 'Below the Sound'
   group.visible = false
@@ -112,7 +119,7 @@ export function dive(scene: T.Scene, camera: T.PerspectiveCamera, fog: T.FogExp2
   const lamp = new T.SpotLight(0xd6f8ff, 72, 22, 0.58, 0.91)
   lamp.name = 'Dive light'
   group.add(vault, fill, light, lamp, lamp.target)
-  const bottom = seabed(group),
+  const bottom = seabed(group, physics.foundations()),
     fish = shoal(group),
     wake = diveWake(group),
     motes = suspension(group)
@@ -166,18 +173,25 @@ export function dive(scene: T.Scene, camera: T.PerspectiveCamera, fog: T.FogExp2
     light.intensity = 0.19 + (quality ? 1.96 : 2.77) * transmission
     project(t, eye, transmission, quality)
     camera.getWorldDirection(aim)
-    lamp.position.set(p.x, p.y + 0.5, p.z).addScaledVector(aim, 0.55)
+    // Extend the beam past the gloves in open water, retracting the
+    // emitter into the pilot envelope under low ceilings and near walls.
+    lamp.position.set(p.x, Math.min(-0.07, p.y + 0.38), p.z)
+    const reach = 3.5
+    const range = physics.lightRange(lamp.position, aim, reach)
+    const extension = T.MathUtils.smoothstep(range, 0.8, 2.5) * 0.55
+    lamp.position.addScaledVector(aim, extension)
+    lamp.position.y = Math.min(-0.07, lamp.position.y)
     lamp.target.position.copy(lamp.position).addScaledVector(aim, 8)
     lamp.target.position.y -= 1.05
     // Reduce glare when the range to the illuminated sand closes.
     const clearance = p.y - bedHeight(p.x, p.z)
     const gain = 0.39 + 0.61 * T.MathUtils.smoothstep(clearance, 1, 4.5)
-    lamp.intensity = (72 + 105 * (1 - strength)) * gain
+    lamp.intensity = (72 + 105 * (1 - strength)) * gain * Math.max(0.012, (range / reach) ** 2)
     bottom(t, camera, quality)
     fish(t, camera, p, quality)
     const engines = scenic ? undefined : actor?.drive.engines
-    wake(dt, camera, p, engines, quality)
-    stir(dt, camera, p, engines)
+    wake(scenic ? 0 : dt, camera, p, engines, quality)
+    stir(scenic ? 0 : dt, camera, p, engines)
     motes(t, camera, quality, 0.43 + 0.62 * strength)
   }
 }
