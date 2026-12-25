@@ -12,7 +12,7 @@ Original code and procedural assets are licensed under Apache-2.0. Dependencies 
 
 ## Run locally
 
-Use Node.js 24, npm and a hardware-accelerated WebGL 2 browser.
+Use Node.js 24, npm and a hardware-accelerated desktop browser. The default renderer is WebGL 2. Choose **P → Settings → Switch to WebGPU** or add `?renderer=webgpu` to the game URL for native WebGPU.
 
 ```sh
 git clone https://github.com/Abhi-Balijepalli/open-world.git
@@ -22,6 +22,10 @@ npm run dev
 ```
 
 Open the URL printed by Vite. Start in a hover at Seattle Center. Click the landscape to lock the pointer. Aim with the mouse or arrow keys and press Escape to release the pointer.
+
+Press **K** for live frame times, ground clearance, shoe and wheel contact, and particle rebounds. Add `?renderer=webgpu&inspect` to start the [street inspection](docs/realism.md) on Broad Street. Press **Y** to return to the cockpit or chase camera.
+
+For a static browser build, run `npm run build` followed by `npm run preview`. Serve the contents of `dist/` at the web root over HTTPS or a loopback address. The static build keeps the pilot file local.
 
 | Control | Action |
 | --- | --- |
