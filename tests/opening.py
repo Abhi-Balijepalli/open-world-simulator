@@ -56,6 +56,21 @@ def play(page, args):
           }
         }"""
     )
+    if args.delay_intro:
+        # A slow CDN response should still play under the loading film. Hold
+        # the sky too, so even a fast machine is preparing the renderer.
+        page.add_init_script(
+            """if (performance.getEntriesByType('navigation')[0]?.type !== 'reload') {
+              const fetchFile = window.fetch.bind(window)
+              window.fetch = async (...args) => {
+                const path = String(args[0]?.url ?? args[0])
+                const delay = path.endsWith('/intro.mp3') ? 1850 : path.endsWith('.hdr') ? 2200 : 0
+                const request = fetchFile(...args)
+                if (delay) await new Promise(resolve => setTimeout(resolve, delay))
+                return request
+              }
+            }"""
+        )
     engine = "webgpu" if args.webgpu else "webgl"
     url = args.url.rstrip("/") + "/?renderer=" + engine + ("" if args.linked else "&manual")
     media = []
@@ -195,6 +210,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("url", nargs="?", default="http://127.0.0.1:5173/")
     parser.add_argument("--linked", action="store_true")
+    parser.add_argument("--delay-intro", action="store_true")
     parser.add_argument("--webgpu", action="store_true")
     args = parser.parse_args()
     with sync_playwright() as pw:

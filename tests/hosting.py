@@ -113,14 +113,56 @@ def check(page, site, folder):
     print("DeltaPilot, views, credits and restore passed")
 
 
+def recovery(page, site):
+    """Hold the voice line past the loading film and lose two file requests."""
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    for pattern in ("**/*.mp4", "**/*.glb"):
+        page.route(pattern, lambda r: r.fulfill(status=404, body="Unavailable"), times=1)
+    page.add_init_script(
+        """{
+          const send = window.fetch.bind(window)
+          window.fetch = async (...args) => {
+            if (String(args[0]).endsWith('/intro.mp3'))
+              await new Promise(resolve => window.resumeIntro = resolve)
+            return send(...args)
+          }
+        }"""
+    )
+    page.goto(site)
+    page.click("#watchTrailer")
+    expect(page.locator("#trailer p")).to_be_visible()
+    page.click("#closeTrailer")
+    page.click("#play")
+    expect(page.locator("#arrival")).to_have_count(0, timeout=90000)
+    expect(page.locator("#characterStatus")).to_contain_text("Could not load")
+    expect(page.locator("#greeting")).to_contain_text("Welcome home", timeout=12000)
+    with page.expect_response("**/intro.mp3") as response:
+        page.evaluate("window.resumeIntro()")
+    assert response.value.ok and response.value.body()
+    page.wait_for_timeout(400)
+    expect(page.locator("#openingDialogue")).to_be_hidden()
+    page.keyboard.press("Space")
+    page.click("#settings")
+    page.click("details summary")
+    page.click("#reloadSuit")
+    expect(page.locator("#characterStatus")).to_contain_text("19 motions", timeout=30000)
+    assert not errors, errors[:3]
+    print("Trailer error, pilot retry, stalled audio and greeting fallback passed")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("url", nargs="?", default="http://127.0.0.1:5055/")
     parser.add_argument("--output", type=Path)
+    parser.add_argument("--recovery", action="store_true")
     args = parser.parse_args()
     with sync_playwright() as pw:
         browser = chromium(pw, False)
         try:
-            check(browser.new_page(reduced_motion="reduce"), args.url, args.output)
+            if args.recovery:
+                recovery(browser.new_page(reduced_motion="no-preference"), args.url)
+            else:
+                check(browser.new_page(reduced_motion="reduce"), args.url, args.output)
         finally:
             browser.close()

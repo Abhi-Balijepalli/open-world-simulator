@@ -119,7 +119,6 @@ async function start() {
   if (starting) return
   starting = true
   watch.hidden = true
-  preloadPilot()
   if (!auto) unlockSound()
   // Autoplay, QA and direct links can arrive without a user gesture.
   // Retry on input if an embedded browser has suspended the device.
@@ -135,6 +134,7 @@ async function start() {
   document.getElementById('activeApi')!.hidden = false
   document.getElementById('launchProgress')!.hidden = false
   showApproach()
+  preloadPilot()
   try {
     await prepare('engine', native ? 'WebGPU' : 'WebGL 2')
     await import('./main')

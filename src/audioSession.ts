@@ -34,9 +34,9 @@ let bus: Bus | undefined
 let silent = true
 let samples: Promise<{ latch?: AudioBuffer; voice?: AudioBuffer; local: boolean }> | undefined
 
-async function decode(context: AudioContext, url: string) {
+async function decode(context: AudioContext, url: string, priority: RequestPriority = 'auto') {
   try {
-    const response = await fetch(url)
+    const response = await fetch(url, { priority })
     if (response.ok) return await context.decodeAudioData(await response.arrayBuffer())
   } catch {
     // Play remains available when an optional file is missing or undecodable.
@@ -115,16 +115,22 @@ export function startOpeningClip() {
   const second = localMedia('score')
   let score = second ? context.createBufferSource() : undefined
   const gain = context.createGain()
-  const requested = context.currentTime
+  let deadline: number | undefined
   let started = 0
   let liveAt: number | undefined
   const run = {
     late() {
-      return !source.buffer && context.currentTime - requested > 1.3
+      // The camera first asks for a cue once the world is ready. Give a
+      // pending voice line a bounded grace period from that point, even if
+      // the model and renderer took several seconds to load.
+      if (source.buffer) return false
+      deadline ??= context.currentTime + 1.3
+      return context.state !== 'running' || context.currentTime > deadline
     },
     time(next: number) {
-      if (!score || context.state !== 'running') return next
+      if (context.state !== 'running') return next
       if (!source.buffer) return 0
+      if (!score) return next
       if (liveAt === undefined) {
         const cut = started + source.buffer.duration - splice
         if (!score.buffer) {
@@ -162,9 +168,9 @@ export function startOpeningClip() {
   }
   scene = run
   pauseSound(false)
-  recording ??= decode(context, url)
+  recording ??= decode(context, url, 'high')
   if (second) {
-    music ??= decode(context, second)
+    music ??= decode(context, second, 'high')
     void music.then((backing) => {
       if (scene !== run || !score) return
       if (backing) score.buffer = backing
@@ -176,7 +182,7 @@ export function startOpeningClip() {
   }
   void recording.then((audio) => {
     if (scene !== run) return
-    if (!audio || run.late()) {
+    if (!audio || (deadline !== undefined && context.currentTime > deadline)) {
       scene = undefined
       if (!audio) recording = undefined
       return
@@ -201,8 +207,7 @@ export function openingTime(next: number) {
   return scene?.time(next) ?? next
 }
 
-// Decide once when the live flight starts. If the file never arrived while
-// loading, cancel it before cueing the fallback. A completed clip still counts.
+// A skip or timeout cancels a pending decode before the fallback can start.
 export function useOpeningClip() {
   if (scene?.late()) stopOpeningClip()
   return !!scene
