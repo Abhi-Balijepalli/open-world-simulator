@@ -136,3 +136,10 @@ export function streetKind(data: ReturnType<typeof streetProfiles>, x: number, z
   }
   return walk ? 'concrete' : 'ground'
 }
+
+// The renderer and contact queries share one CPU array. Looking up a road
+// in a test or a worker should never initialize a browser texture loader.
+let shared: ReturnType<typeof streetProfiles> | undefined
+export function sharedStreetProfiles() {
+  return (shared ??= streetProfiles())
+}
