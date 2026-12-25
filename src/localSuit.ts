@@ -165,7 +165,7 @@ function character(camera: T.PerspectiveCamera, asset: GLTF) {
   }
 }
 
-export function localSuit(camera: T.PerspectiveCamera, scene: T.Scene) {
+export function localSuit(camera: T.PerspectiveCamera, scene: T.Scene, native = false) {
   const file = document.querySelector<HTMLInputElement>('#characterFile')!
   const status = document.querySelector<HTMLElement>('#characterStatus')!
   const credit = document.querySelector<HTMLElement>('#characterCredit')!
@@ -181,7 +181,9 @@ export function localSuit(camera: T.PerspectiveCamera, scene: T.Scene) {
     try {
       asset = await parseSuit(await bytes)
       const previousClip = suit?.previewing ? motions.value : ''
+      const convert = native ? (await import('./nativePilot')).nativePilot : undefined
       const next = character(camera, asset)
+      convert?.(next.model, next.hands)
       suit?.dispose()
       scene.add(next.model)
       suit = next

@@ -1,29 +1,35 @@
 import * as T from 'three'
 
+export const pilotContact = {
+  pilotPosition: new T.Vector3(0, -10000, 0),
+  pilotAxis: new T.Vector2(),
+  boot: [new T.Vector3(), new T.Vector3()],
+}
+
 // The city has hundreds of static light poles. Send only the two closest
 // luminaires to the pilot's materials, including camera-space gauntlets.
 // Positions stay in world space during banking and camera changes.
-const bulbs = [new T.Vector3(0, -1000, 0), new T.Vector3(0, -1000, 0)]
+export const pilotLamps = [new T.Vector3(0, -1000, 0), new T.Vector3(0, -1000, 0)]
 export function nearestLights(lamps: T.Vector3[], pilot: T.Vector3) {
   let first = 25 ** 2,
     second = first
-  bulbs[0].set(0, -1000, 0)
-  bulbs[1].set(0, -1000, 0)
+  pilotLamps[0].set(0, -1000, 0)
+  pilotLamps[1].set(0, -1000, 0)
   for (const lamp of lamps) {
     if (lamp.y < pilot.y - 1.1) continue
     const d = lamp.distanceToSquared(pilot)
     if (d >= second) continue
     if (d < first) {
-      bulbs[1].copy(bulbs[0])
+      pilotLamps[1].copy(pilotLamps[0])
       second = first
-      bulbs[0].copy(lamp)
+      pilotLamps[0].copy(lamp)
       first = d
     } else {
-      bulbs[1].copy(lamp)
+      pilotLamps[1].copy(lamp)
       second = d
     }
   }
-  return bulbs[0]
+  return pilotLamps[0]
 }
 
 // Evaluate Three's own direct-light BRDF for the local warm reflectors.
@@ -100,7 +106,7 @@ export function lightPilot(...objects: T.Object3D[]) {
         mat.customProgramCacheKey = () => key + '-pilot-local-sky'
         mat.onBeforeCompile = (program, renderer) => {
           build.call(mat, program, renderer)
-          program.uniforms.pilotLamp = { value: bulbs }
+          program.uniforms.pilotLamp = { value: pilotLamps }
           program.uniforms.pilotSun = pilotSun
           program.uniforms.localSky = localSky
           program.uniforms.hasLocalSky = probeEnabled

@@ -1,3 +1,4 @@
+import { contactShadow } from './nativePilot'
 import type * as T from 'three'
 import { MeshLambertNodeMaterial } from 'three/webgpu'
 import {
@@ -215,5 +216,6 @@ export function nativeTerrain(mat: T.MeshLambertMaterial): T.Material {
   // Three reads emissiveNode in NodeMaterial.setupLighting. The Lambert
   // declarations in this release omit that optional node.
   Object.assign(material, { emissiveNode: ambient.add(warm) })
+  material.outputNode = contactShadow()
   return material
 }

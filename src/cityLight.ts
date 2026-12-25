@@ -1,4 +1,4 @@
-import { nearestLights } from './pilotLighting'
+import { nearestLights, pilotContact } from './pilotLighting'
 import { headlights, headlightDecl, illuminate } from './headlights'
 import * as T from 'three'
 import { skyUniforms } from './climate'
@@ -115,10 +115,8 @@ function glow(scene: T.Scene, positions: T.Vector3[]) {
 }
 
 export function cityLight(scene: T.Scene) {
-  const pilotPosition = new T.Vector3(),
-    pilotAxis = new T.Vector2(),
-    closestLamp = new T.Vector3(),
-    boot = [new T.Vector3(), new T.Vector3()]
+  const { pilotPosition, pilotAxis, boot } = pilotContact
+  const closestLamp = new T.Vector3()
   const traffic = headlights(scene)
   const m = scene.getObjectByName('Streetlights')
   const poses: T.Matrix4[] = m?.userData.lampPoses ?? []

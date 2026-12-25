@@ -1,0 +1,162 @@
+import * as T from 'three'
+import { MeshBasicNodeMaterial, MeshPhysicalNodeMaterial } from 'three/webgpu'
+import {
+  cameraProjectionMatrix,
+  float,
+  uint,
+  materialColor,
+  mix,
+  modelViewMatrix,
+  normalWorld,
+  output,
+  positionLocal,
+  positionWorld,
+  reflectVector,
+  uniform,
+  uv,
+  vec3,
+  vec4,
+  wgslFn,
+} from 'three/tsl'
+import { skyUniforms } from './climate'
+import { pilotLamps, pilotContact } from './pilotLighting'
+
+// WebGPU does not run WebGL's onBeforeCompile hook. Keep the artist's
+// embedded PBR maps, clearcoat and emissive inlays. Add the same easterly
+// sky fill, low western light and two nearest real lamp positions.
+function finish(source: T.MeshStandardMaterial) {
+  const m = new MeshPhysicalNodeMaterial()
+  Object.assign(m, source)
+  const solar = uniform(skyUniforms.solar.value)
+  const mist = uniform(0).onRenderUpdate(() => skyUniforms.storm.value)
+  const open = vec3(solar.x.negate(), 0.68, solar.z.negate()).normalize()
+  const r = reflectVector
+  const sky = r.y.smoothstep(-0.14, 0.42)
+  const dusk = mix(vec3(0.066, 0.073, 0.089), vec3(0.28, 0.39, 0.56), sky)
+  const western = r.dot(solar).max(0).pow(10).mul(mist.oneMinus())
+  const eastern = r.dot(open).max(0).pow(5)
+  const facing = normalWorld.dot(open).smoothstep(-0.53, 0.91)
+  const pigment = materialColor.rgb
+  const red = pigment.r
+    .smoothstep(0.048, 0.16)
+    .mul(pigment.g.max(pigment.b).div(pigment.r.max(0.001)).smoothstep(0.13, 0.36).oneMinus())
+  const paint = mix(
+    pigment,
+    vec3(pigment.r.mul(1.18), pigment.g.mul(0.88).add(pigment.r.mul(0.019)), pigment.b.mul(0.62)),
+    red,
+  )
+  m.colorNode = paint
+  let light = dusk
+    .add(vec3(0.18, 0.201, 0.235).mul(facing))
+    .add(vec3(0.54, 0.73, 1).mul(eastern))
+    .add(vec3(1.55, 0.63, 0.23).mul(western))
+  for (const position of pilotLamps) {
+    const delta = uniform(position).sub(positionWorld)
+    const d2 = delta.dot(delta)
+    const dir = delta.div(d2.add(0.03).sqrt())
+    const beam = dir.y.smoothstep(0.27, 0.76).mul(d2.smoothstep(225, 576).oneMinus())
+    const watts = beam.mul(238).div(d2.add(2.6))
+    const highlight = dir.dot(r).max(0).pow(45)
+    const strength = normalWorld.dot(dir).max(0).mul(0.11).add(highlight.mul(0.65))
+    light = light.add(vec3(1, 0.555, 0.236).mul(watts.mul(strength)))
+  }
+  const reflected = light.mul(paint.mul(0.77).add(0.035))
+  m.outputNode = vec4(output.rgb.add(reflected), output.a)
+  return m
+}
+
+// Camera-facing plane around the moving nozzle's long axis. A projection
+// along that axis would disappear when the pilot turns side-on.
+function plume(source: T.ShaderMaterial) {
+  const m = new MeshBasicNodeMaterial({
+    transparent: true,
+    blending: T.AdditiveBlending,
+    side: T.DoubleSide,
+    depthWrite: false,
+    toneMapped: false,
+  })
+  const power = uniform(0).onRenderUpdate(() => source.uniforms.power.value)
+  const time = uniform(0).onRenderUpdate(() => source.uniforms.time.value)
+  const center = modelViewMatrix.element(uint(3)).xyz
+  const axis = modelViewMatrix.element(uint(1)).xyz
+  const across = axis.normalize().cross(center.negate().normalize())
+  const acrossUnit = across.div(across.length().max(0.0001))
+  const x = positionLocal.x.mul(modelViewMatrix.element(uint(0)).xyz.length())
+  m.vertexNode = cameraProjectionMatrix.mul(
+    vec4(center.add(acrossUnit.mul(x)).add(axis.mul(positionLocal.y)), 1),
+  )
+  const v = uv().y.oneMinus()
+  const u = uv()
+    .x.mul(2)
+    .sub(1)
+    .add(v.mul(23).sub(time.mul(31)).sin().mul(0.019).mul(v))
+  const square = u.mul(u).negate()
+  const shock = v.mul(30).sub(time.mul(16)).sin().mul(0.24).add(0.76)
+  const halo = square.mul(4).exp().mul(uv().y.pow(3))
+  const jet = square.mul(v.add(1).mul(29)).exp().mul(uv().y)
+  const core = square.mul(94).exp().mul(uv().y.pow(2)).mul(shock)
+  m.colorNode = vec3(0.04, 0.35, 0.9)
+    .mul(halo)
+    .add(vec3(0.23, 0.76, 1).mul(jet))
+    .add(vec3(1.7, 1.7, 1.6).mul(core))
+  m.opacityNode = power.mul(halo.mul(5).add(jet.mul(7)).min(float(1)))
+  return m
+}
+export function nativePilot(...roots: T.Object3D[]) {
+  const cache = new Map<T.Material, T.Material>()
+  const convert = (source: T.Material) => {
+    const old = cache.get(source)
+    if (old) return old
+    const result =
+      source instanceof T.MeshStandardMaterial
+        ? finish(source)
+        : source instanceof T.ShaderMaterial && source.uniforms.power
+          ? plume(source)
+          : source
+    cache.set(source, result)
+    return result
+  }
+  for (const root of roots)
+    root.traverse((o) => {
+      if (!(o instanceof T.Mesh)) return
+      // Leave the wrist meter's live material bindings intact.
+      if (!(o instanceof T.SkinnedMesh) && !o.userData.fx) return
+      o.material = Array.isArray(o.material) ? o.material.map(convert) : convert(o.material)
+    })
+}
+
+// Same support and lamp as cityLight. Evaluate on the sloped receiver so
+// a decal cannot float above a ramp or bridge a curb.
+const contact = wgslFn(`
+fn footOcclusion(p:vec3f, pilot:vec3f, axis:vec2f, left:vec3f, right:vec3f, lamp:vec3f)->f32{
+  let d=p-pilot;
+  let r2=dot(d.xz,d.xz);
+  if(r2>=25. || d.y>=-.78 || d.y < -4.15){return 1.;}
+  let lift=max(0.,-d.y-1.03);
+  let soles=max(seatedSole(d-left,axis),seatedSole(d-right,axis));
+  let ambient=exp(-r2/(.21+lift*.49))*.57+soles*.60;
+  let direction=pilot.xz-lamp.xz;
+  let offset=clamp(dot(d.xz,direction)/(dot(direction,direction)+.01),0.,.31);
+  let projected=d.xz-direction*offset;
+  let shade=exp(-dot(projected,projected)/(.082+offset*.41))*(1.-smoothstep(.09,.35,offset));
+  let beam=(1.-smoothstep(8.,17.,length(direction)))*step(0.,lamp.y-pilot.y);
+  return 1.-min(.93,max(ambient,beam*shade*.66))*(1.-smoothstep(.02,2.95,lift));
+}
+fn seatedSole(d:vec3f, axis:vec2f)->f32 {
+  let x=dot(d.xz,axis)*8.4;
+  let y=dot(d.xz,vec2f(-axis.y,axis.x))*4.9;
+  return exp(-x*x-y*y)*(1.-smoothstep(.035,.24,-d.y));
+}
+`)
+export function contactShadow() {
+  const { pilotPosition, pilotAxis, boot } = pilotContact
+  const shade = contact({
+    p: positionWorld,
+    pilot: uniform(pilotPosition),
+    axis: uniform(pilotAxis),
+    left: uniform(boot[0]),
+    right: uniform(boot[1]),
+    lamp: uniform(pilotLamps[0]),
+  })
+  return vec4(output.rgb.mul(shade), output.a)
+}

@@ -1,3 +1,4 @@
+import { contactShadow } from './nativePilot'
 import type * as T from 'three'
 import { MeshStandardNodeMaterial } from 'three/webgpu'
 import {
@@ -266,5 +267,6 @@ export function nativePavement(mat: T.MeshStandardMaterial) {
     material.emissiveNode = glow.add(headlights).mul(contact)
   }
   material.userData = mat.userData
+  material.outputNode = contactShadow()
   return material
 }

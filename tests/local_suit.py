@@ -1,6 +1,6 @@
 """Opt-in animation and character QA for a private Delta GLB on local Vite.
 
-    python3 tests/local_suit.py [http://127.0.0.1:5173/] [--file /path/to/pack.glb] [--manual]
+    python3 tests/local_suit.py [http://127.0.0.1:5173/] [--file /path/to/pack.glb] [--manual] [--webgpu]
 
 Defaults to .tools/local-suits/DeltaPilot.glb. When the server links a
 pack, the test checks automatic activation and live reload. Pass --manual to
@@ -292,7 +292,12 @@ def exercise(page: Page, path: Path, manual: bool):
     else:
         assert page.evaluate("!sim.personal.active() && !sim.suit")
         assert credit.evaluate("element => element.hidden")
-    assert page.evaluate("!sim.renderer.getContext().isContextLost()")
+    if page.evaluate("!!sim.renderer.isWebGLRenderer"):
+        assert page.evaluate("!sim.renderer.getContext().isContextLost()")
+    else:
+        assert page.evaluate(
+            "!!sim.renderer.backend?.isWebGPUBackend && !!sim.renderer.backend.device"
+        )
     print("Credits, invalid file, replacement and refresh passed • linked GLB", auto)
 
 
@@ -301,6 +306,7 @@ def main():
     parser.add_argument("url", nargs="?", default="http://127.0.0.1:5173/")
     parser.add_argument("--file", type=Path, default=DEFAULT)
     parser.add_argument("--manual", action="store_true", help="Test picker-only startup")
+    parser.add_argument("--webgpu", action="store_true", help="Require the native WebGPU path")
     args = parser.parse_args()
     url = urlsplit(args.url)
     if url.hostname not in ("127.0.0.1", "localhost", "::1") or url.scheme != "http":
@@ -329,7 +335,14 @@ def main():
             expect.set_options(timeout=30_000)
             manual = args.manual or "1" in parse_qs(url.query).get("manual", [])
             query = "qa&manual=1" if manual else "qa"
+            if args.webgpu:
+                query += "&renderer=webgpu"
             page.goto(url._replace(query=query, fragment="").geturl())
+            if args.webgpu:
+                page.wait_for_function("window.sim?.renderer")
+                assert page.evaluate("!!sim.renderer.backend?.isWebGPUBackend"), (
+                    "WebGPU unavailable"
+                )
             exercise(page, args.file, manual)
         finally:
             browser.close()
