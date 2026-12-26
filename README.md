@@ -1,10 +1,10 @@
 # Emerald City — Seattle Flight Simulator
 
-**[Play free in your browser](https://emerald-city-flight-a79d46.web.app/)** · **[Watch the trailer (0:36, 1080p)](https://raw.githubusercontent.com/Abhi-Balijepalli/open-world/refs/heads/feat/photorealistic-seattle-center/public/emerald-city.mp4)** · [Controls](#controls) · [Run locally](#run-locally) · [License](#license)
+**[Play free in your browser](https://emerald-city-flight-a79d46.web.app/)** · **[Watch the trailer (0:36, 1080p)](public/emerald-city.mp4)** · [Controls](#controls) · [Run locally](#run-locally) · [License](#license)
 
 **41,453 buildings. 6,417 street segments. 2,733 business listings. One Iron Man–inspired suit.** Skim Elliott Bay, climb past the Space Needle at sunset, then land on a rooftop in Ballard.
 
-<a href="https://raw.githubusercontent.com/Abhi-Balijepalli/open-world/refs/heads/feat/photorealistic-seattle-center/public/emerald-city.mp4">
+<a href="public/emerald-city.mp4">
   <picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="public/emerald-city-seattle.jpg">
     <img src="docs/asset-library/seattle-flight.webp" width="100%" alt="Watch the city trailer. Fly over Elliott Bay, circle the Space Needle and skim the shop windows of downtown Seattle.">
