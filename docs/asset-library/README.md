@@ -22,9 +22,9 @@ The optional personal flight, intro audio, synchronized second clip and greeting
 
 ## README trailer preview
 
-The [silent preview](seattle-flight.webp) shows six excerpts from the [flight trailer](../../public/emerald-city.mp4). It plays once and ends over Seattle Center. Readers who prefer reduced motion see the [static Seattle cover](../../public/emerald-city-seattle.jpg). The preview is 736 × 414 at 10 frames per second.
+The [silent preview](seattle-flight.webp) shows six flight excerpts and the closing title from the [flight trailer](../../public/emerald-city.mp4). It plays once and ends over Seattle Center. Readers who prefer reduced motion see the [static Seattle cover](../../public/emerald-city-seattle.jpg). The preview is 736 × 414 at 10 frames per second.
 
-The full trailer runs for 36 seconds at 1080p60. All 15 shots follow DeltaPilot in the game. The soundtrack mixes flight effects with an edit of the supplied AC/DC recording “Shoot to Thrill”. The title screen loads the file only after **Watch trailer** is selected. See [capture and hosting details](../firebase-hosting.md#hosted-pack) and [model and recording credits](../../tools/hosting/NOTICE.txt).
+The full trailer runs for 36 seconds at 1080p60. Fourteen shots follow DeltaPilot in the game. The closing shot frames the Space Needle against Elliott Bay. The soundtrack mixes flight effects with an edit of the supplied AC/DC recording “Shoot to Thrill”. The title screen loads the file only after **Watch trailer** is selected. See [capture and hosting details](../firebase-hosting.md#hosted-pack) and [model and recording credits](../../tools/hosting/NOTICE.txt).
 
 ## DeltaPilot character
 

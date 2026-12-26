@@ -35,7 +35,7 @@ export const pack = [
   asset(
     'trailer',
     'emerald-city.mp4',
-    '30627d2a5e3f0dc6362295b9531e80b392c4e21f86c8762cff29e12e75f0e8b7',
+    '276c0b74cfbd73d9126a30079969f8a4579297a7f984f8196fa3295f90d1d278',
   ),
 ]
 export const meta = pack
