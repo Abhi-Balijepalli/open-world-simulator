@@ -17,8 +17,21 @@ const localFiles = [
   path: fileURLToPath(new URL('./.tools/local-suits/' + file, import.meta.url)),
 }))
 export default defineConfig({
-  // Share a single Three core across dynamically loaded renderer entry points.
-  optimizeDeps: { include: ['three', 'three/webgpu', 'three/tsl'] },
+  // Vite discovers the MBTiles worker only after the first file selection.
+  // Prebundle its dependencies so that import doesn't reload all open games
+  // and discard the selected File. The browser still loads the worker on demand.
+  optimizeDeps: {
+    include: [
+      'three',
+      'three/webgpu',
+      'three/tsl',
+      'wa-sqlite',
+      'wa-sqlite/src/VFS.js',
+      'wa-sqlite/dist/wa-sqlite.mjs',
+      '@mapbox/vector-tile',
+      'pbf',
+    ],
+  },
   server: {
     fs: { deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/.tools/local-suits/**'] },
   },
