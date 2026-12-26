@@ -2,7 +2,7 @@
 
 **[Play free in your browser](https://emerald-city-flight-a79d46.web.app/)** · **[Watch the trailer (0:27, 1080p)](https://emerald-city-flight-a79d46.web.app/media/682b0806cdf05a63/seattle-flight-ultra.mp4)** · [Controls](#controls) · [Run locally](#run-locally) · [License](#license)
 
-**41,272 buildings. 6,298 street segments. One Iron Man–inspired suit.** Skim Elliott Bay, climb past the Space Needle at sunset, then land on a rooftop in Ballard.
+**41,453 buildings. 6,417 street segments. 2,733 business listings. One Iron Man–inspired suit.** Skim Elliott Bay, climb past the Space Needle at sunset, then land on a rooftop in Ballard.
 
 <a href="https://emerald-city-flight-a79d46.web.app/media/682b0806cdf05a63/seattle-flight-ultra.mp4">
   <picture>
@@ -25,6 +25,21 @@ Pick a starting point below or use **M → Start from** in the game.
 | [Tower approach](https://emerald-city-flight-a79d46.web.app/?start=tower-approach) | Hold **X** to charge the chest beam. Release early to cut a recess in the wall, or fully charge it to bring down the tower. |
 | [Elliott Bay dive](https://emerald-city-flight-a79d46.web.app/?start=elliott-bay-dive) | Start seven meters underwater. Swim through the herring, then hold **Space** to surface. |
 | [Interbay to Ballard](https://emerald-city-flight-a79d46.web.app/?start=interbay-to-ballard) | Follow the bridge across Salmon Bay. Drop to street level for storefronts, moving traffic and pedestrians. |
+
+## Explore this branch
+
+**[See the before and after screenshots](docs/asset-library/city-tour.md)** or run the [local build](#run-locally) to fly through the new districts. The hosted game and trailer above show the published release.
+
+Open **M** to browse the north-up city map. Click a landmark label to inspect raised building outlines and nearby businesses. Search a name, choose a branch by street and distance, then select **Track** for a waypoint or **Fly here** for a nearby clear street or a featured viewpoint. Try **KAVU**, **Pike Place Chowder** or **Seattle Aquarium**. Select **Overview** to return to the city.
+
+| Start from | What to look for |
+| --- | --- |
+| [Market clock](docs/asset-library/pike-place.md) or Post Alley | Red neon, the fish market, awnings, produce stalls and brick paving |
+| [Aquarium entrance or Pier 59](docs/asset-library/aquarium.md) | The Ocean Pavilion, waterfront signs and the pedestrian plaza |
+| [Hotel Ballard](docs/asset-library/ballard-historic.md), Majestic Bay or Leary Avenue | Historic shop fronts, the cinema marquee and apartment façades |
+| [Lumen Field or T-Mobile Park](docs/asset-library/stadium-district.md) | Descend through the roof opening, land on the field and boost back out |
+
+Press **T** to cycle between Puget Sound sunset, Marine mist and Aurora dusk. The last setting adds moving ribbons of light and low coastal fog. The selection persists on this device. **Y** hides the instruments for a clear view.
 
 ## How we built Seattle
 
@@ -98,7 +113,7 @@ For the [Queen Anne skyline](docs/asset-library/queen-anne.md), choose **M → S
 
 For a northbound flight, open **M → Start from → Interbay to Ballard → Go there** or append `?renderer=webgpu&start=interbay-to-ballard` to the local URL. Hold **W** to cross Salmon Bay, add **Shift** for boost and press **B** to brake. **M** also offers the bridge, locks and a ground-level lawn at Seattle Center. The dashed perimeter marks the fog bank. When the turn cue appears, reverse with **S** or turn the camera and fly back. [Route and coverage](docs/north-geography.md).
 
-Use **M → Street name → Fly here** to arrive above the nearest open section of a named street. **Track street** keeps your position. The [street survey](docs/realism.md#survey-the-city) can also open individual sections by number.
+Use **M → Street name → Fly here** to arrive above the nearest open section of a named street. **Track** keeps your position. The [street survey](docs/realism.md#survey-the-city) can also open individual sections by number.
 
 Press **K** for live frame times, ground clearance, shoe and wheel contact, particle rebounds and nearby street activity. Add `?renderer=webgpu&inspect` to start the [street inspection](docs/realism.md) on Broad Street. Press **Y** to return to the cockpit or chase camera.
 
@@ -121,7 +136,7 @@ Press **K** for live frame times, ground clearance, shoe and wheel contact, part
 | J | Deploy shoulder jets |
 | I / N / Shift + N | Inspect the suit / next clip / previous clip |
 | U / Y / wheel | Hide HUD / scenic flight / scenic zoom |
-| T / K | Toggle marine mist / show live measurements |
+| T / K | Cycle weather / show live measurements |
 | M | Visit a viewpoint, fly to a street or track a landmark |
 | H / P | Controls / pause menu |
 | R | Return to Seattle Center without repairing buildings |
@@ -144,9 +159,9 @@ Optional personal media goes in `.tools/local-suits/` beside the pilot. Reload t
 
 ## Map files
 
-The bundled map contains 41,358 source outlines. After filtering, the game creates [41,272 buildings](docs/asset-library/architecture.md#building-finishes). The street index spans 757 distinct names. Walkable path data is concentrated downtown. The coastline continues through Salmon Bay to Lake Union. See [map sources and licenses](data/SOURCES.md) before redistributing map data.
+The bundled map contains 41,558 source outlines. After filtering, the game creates [41,453 buildings](docs/asset-library/architecture.md#building-finishes). The street index spans 784 distinct names. The [business directory](data/SOURCES.md#building-context-and-storefronts) is a map snapshot. Sign locations, cladding, balconies, lighting and pavement wear are partly inferred. Walkable path data is concentrated downtown. The coastline continues through Salmon Bay to Lake Union. See [map sources and licenses](data/SOURCES.md) before redistributing map data.
 
-Press **P → Local map files**. To try another building layer, choose a ZIP containing a matching SHP, DBF and PRJ or a single polygon GeoJSON. Apply to restart with the local central outlines. The northern extension stays active. The replacement persists in IndexedDB for that browser origin. Use the same panel to restore the bundled layer. An archive with an unsupported projection, format or size may require preprocessing. Keep raw datasets outside the repository.
+Press **P → Local map files**. To try another building layer, choose a ZIP containing a matching SHP, DBF and PRJ or a single polygon GeoJSON. Apply to restart with the local central outlines. The northern and SoDo extensions stay active. The replacement persists in IndexedDB for that browser origin. Use the same panel to restore the bundled layer. An archive with an unsupported projection, format or size may require preprocessing. Keep raw datasets outside the repository.
 
 The MBTiles selector compares historical vector street names with the 287 current names in the same central extent. The game keeps the newer geometry. See [historical map tools](docs/MBTILES.md) for command-line inspection and comparison.
 

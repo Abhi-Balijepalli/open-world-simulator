@@ -1,6 +1,6 @@
 # Seattle Center asset inventory
 
-See the [vertical slice guide](../vertical-slice.md) for gameplay and the [performance report](../performance/README.md) for browser measurements. The [manifest](manifest.json) records 47 public source files totaling 42,195,320 bytes at the 2026-12-25 check. Transfer size varies with bundling, compression, caching, font support and optional features.
+See the [vertical slice guide](../vertical-slice.md) for gameplay and the [performance report](../performance/README.md) for browser measurements. The [manifest](manifest.json) records 51 public source files totaling 42,595,049 bytes at the 2026-12-25 check. Transfer size varies with bundling, compression, caching, font support and optional features.
 
 | Source group | Files | Contents |
 | --- | ---: | --- |
@@ -9,7 +9,7 @@ See the [vertical slice guide](../vertical-slice.md) for gameplay and the [perfo
 | Shop displays | 1 | Eight interiors rendered in Blender for the street-level atlas |
 | Environment and surface detail | 13 | Poly Haven sunset HDR, turf color, five road maps, three Red Brick 03 maps, siding, concrete and roof tiles |
 | Aerial imagery and vegetation | 6 | Four NAIP orthophotos and two tree crown estimates |
-| Geographic layers | 13 | Streets, paths, buildings, wall records, masonry matches, roof estimates and colors, terrain and water |
+| Geographic layers | 17 | Streets, paths, buildings, uses, public business names, wall records, masonry matches, roof estimates and colors, terrain and water |
 | Fonts and optional map reader | 9 | Space Grotesk 500 and 700 and Barlow Condensed 600 and 800 in WOFF and WOFF2, plus the SQLite WebAssembly module |
 
 ## Opening media
@@ -50,6 +50,7 @@ The project's original modeling code uses [Apache 2.0](../../LICENSE). The geogr
 | --- | --- |
 | Needle and Seattle Center | [Campus models](campus.md), [Memorial Stadium construction](stadium.md), [Needle survey extraction](../../tools/geography/needle.py) and [static collision coverage](landmark-collision.md). The crown, frame, pavilion and visitor terrace have changed since the original campus counts. |
 | Shopfronts, wall finishes and glass | [Street architecture, lighting and measured views](architecture.md) |
+| Historic districts | [Pike Place and Post Alley](pike-place.md), [Ballard Avenue and Market Street](ballard-historic.md), and [Lumen Field and T-Mobile Park](stadium-district.md). |
 | Downtown and nearby blocks | [Ten downtown towers](skyline.md), [Belltown profiles](belltown.md), [KOMO Plaza](plaza.md) and [roof fixtures](roofscape.md). Architectural photos informed the original geometry. Upper profiles and equipment placement include estimates. [Raised equipment tests](../../tests/roof-contact.test.mjs) cover newer collision support. |
 | Waterfront | [Pier 57, Pier 58 and Great Wheel](waterfront.md). The 42 cabins move independently of the static support collision mesh. |
 | Streets and people | [Pavement and street furniture](streets.md), [outlying roads](distant-streets.md), [updated sedan and utility models](commuter-cars.md) and [pedestrian variation](pedestrians.md). Street widths, lane markings, signals and walking routes include assumptions. |
