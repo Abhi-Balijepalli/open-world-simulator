@@ -25,13 +25,14 @@ import { anneLandmark } from './anneLandmark.ts'
 import { roofColor } from './roofColors.ts'
 import type { Tint } from './roofBrick.ts'
 import { passageWalls, streetEnvelope, type Passage } from './passages'
-import { bayCounts, floorPitch, WallPlanes, wallWidth } from './wallLayout'
+import { bayCounts, floorPitch, WallPlanes, wallRun, wallWidth } from './wallLayout'
 import { districtIndices, districtNormals, type LotEnd } from './districtGeometry'
 import { displayWindows } from './frontageLight'
 import type { RoofFixture } from './roofscape'
 import { districtLighting } from './skylineLight'
 import { wheelStation } from './waterfront'
 import { plazaDetails, plazaDistrict } from './plaza'
+import { interbayDetails } from './interbaySports.ts'
 import { belltownHeight, belltownDetails, belltownStyle } from './belltown'
 import { towerStyle, towerHeight, towerDetails } from './towers'
 import { details } from './envelope'
@@ -129,6 +130,8 @@ type BuildingLot = {
 
 class Batch {
   private lots: LotEnd[] = []
+  private wallRuns: number[] = []
+  private edgeRun: (number | undefined)[] = []
   positions: number[] = []
   uv: number[] = []
   colors: number[] = []
@@ -185,6 +188,7 @@ class Batch {
       else if (site.name === 'Slate Apartments') slateApartments(this, ring, base, h, bottom)
       else anneLandmark(this, ring, base, h, bottom)
     } else if (
+      !interbayDetails(this, ring, x, z, base, h, bottom) &&
       !plazaDetails(this, ring, x, z, base, h, bottom) &&
       !belltownDetails(this, ring, x, z, base, h, bottom) &&
       !towerDetails(this, ring, x, z, base, h, opening?.underside ?? bottom)
@@ -208,7 +212,9 @@ class Batch {
       const sill = opening?.underside ?? bottom
       const vTop = floorCount(opening ? top - sill : h, floor, context?.levels) * floor
       const vBase = opening ? 0 : ((bottom - base) * vTop) / h
+      const firstRun = this.wallRuns.length
       for (let i = 0; i < points.length; i++) {
+        this.edgeRun[i] = undefined
         const a = points[i],
           b = points[(i + 1) % points.length]
         const w = a.distanceTo(b)
@@ -240,11 +246,18 @@ class Batch {
               vTop,
             )
         } else {
+          // Reference the existing four corners. A UV start contains the
+          // actual alternating jamb phase, even for locally imported lots.
+          // Skip bridges, coincident surfaces and tiny solid returns.
+          if (!opening && !inset && w >= 0.65 * (16 / bayCounts[style])) {
+            this.edgeRun[i] = this.wallRuns.length
+            this.wallRuns.push((this.positions.length / 3) * wallRun.stride + style)
+          }
           this.wall(ax, az, bx, bz, sill, top, w, style, wall, offset, vBase, vTop)
         }
       }
-      if (!opening)
-        details(
+      if (!opening) {
+        const projection = details(
           this,
           ring,
           x,
@@ -261,7 +274,24 @@ class Batch {
           splitWall,
           context,
           tenants,
+          (edge) => {
+            const run = this.edgeRun[edge]
+            if (run !== undefined) this.wallRuns[run] |= wallRun.shops
+          },
         )
+        // Leave the entry level and existing projecting apartments clear.
+        const residential = context?.use === 'apartments' || (style === 1 && h >= 11)
+        for (let i = firstRun; i < this.wallRuns.length; i++) {
+          if (residential) this.wallRuns[i] |= wallRun.residential
+          if (projection) {
+            const j = Math.floor(this.wallRuns[i] / wallRun.stride) * 3
+            const mx = (this.positions[j] + this.positions[j + 3]) / 2
+            const mz = (this.positions[j + 2] + this.positions[j + 5]) / 2
+            if (Math.hypot(mx - projection.x, mz - projection.z) < 0.01)
+              this.wallRuns[i] |= wallRun.projecting
+          }
+        }
+      }
     }
     if (opening) {
       const points = ring.map((p) => new T.Vector2(p.x, p.z))
@@ -331,6 +361,8 @@ class Batch {
     this.faces = []
     this.uv = []
     const m = new T.Mesh(g, materials)
+    m.userData.wallRuns = new Uint32Array(this.wallRuns)
+    this.wallRuns = []
     m.castShadow = m.receiveShadow = true
     m.userData.district = true
     g.computeBoundingSphere()

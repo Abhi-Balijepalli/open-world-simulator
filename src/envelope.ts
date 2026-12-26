@@ -48,6 +48,7 @@ export function details(
   splitWall?: SplitWall,
   context?: Context,
   tenants?: Business[],
+  onEntrance?: (edge: number) => void,
 ) {
   const range = x * x + z * z
   const pitched =
@@ -180,6 +181,9 @@ export function details(
         houseDoor ||= shops
       }
     }
+    // Only the active edge has a shop or entrance. Keep the ground floor
+    // trim on side returns even when another wall shares its district lot.
+    if (shops) onEntrance?.(clock || i === ring.length - 1 ? i : ring.length - 2 - i)
     if (!detailedRoof) continue
     if (infill && w >= 11) {
       // Prefer an active street over a long blank side return.
@@ -220,4 +224,5 @@ export function details(
   ux = directionX
   uz = directionZ
   roofscape(g, ring, x, z, top, h, style, seed, ux, uz, roofStart, solid, fixtures, roofTint)
+  return elevation
 }

@@ -39,8 +39,8 @@ test('the display light follows the glass, excluding signage and the previous sh
     indices.push(i, i + 1, i + 2, i, i + 2, i + 3)
   }
   assert.deepEqual(displayWindows(indices, 6, points, uv), [
-    { x: 2, z: 9.5, dx: 0, dz: 3, tile: 6, house: false },
-    { x: 2, z: 13.5, dx: 0, dz: 3, tile: 6, house: true },
+    { x: 2, y: 0, z: 9.5, dx: 0, dz: 3, tile: 6, house: false, door: false },
+    { x: 2, y: 0, z: 13.5, dx: 0, dz: 3, tile: 6, house: true, door: false },
   ])
   assert.equal(displayWindows(indices, indices.length, points, uv), undefined)
   assert.ok(frontageSpan / 2 >= 115)

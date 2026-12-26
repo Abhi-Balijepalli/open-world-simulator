@@ -2,6 +2,7 @@ import * as T from 'three'
 import { landmarkFootprint } from './campus-sites.ts'
 import { cos30, eastScale, southScale, type Region } from './elevation.ts'
 import { clamp, inside, land, random, terrainHeight } from './world.ts'
+import { dryPatch } from './groundFinish.ts'
 import type { Building } from './buildings'
 
 // Same excess green measure used by the ground shader. Input bytes are sRGB.
@@ -77,9 +78,9 @@ export function blades() {
     const angle = 2.4 * i + rand() * 0.46,
       dx = Math.cos(angle),
       dz = Math.sin(angle)
-    const width = 0.0028 + rand() * 0.0024,
-      h = 0.058 + rand() * 0.055
-    const rake = 0.008 + rand() * 0.046,
+    const width = 0.0033 + rand() * 0.0027,
+      h = 0.052 + rand() * 0.061
+    const rake = 0.013 + rand() * 0.061,
       radius = Math.sqrt(rand()) * 0.047,
       rootAngle = angle + (rand() - 0.5) * 2.7
     const tint = rand(),
@@ -98,12 +99,14 @@ export function blades() {
         h * rise,
         Math.sin(rootAngle) * radius + dz * span + dx * width * across,
       )
-      normals.push(dx * (0.08 + rise * 0.38), 1, dz * (0.08 + rise * 0.38))
-      const brightness = (0.42 + 1.23 * rise) * (0.81 + 0.48 * tint)
+      // A shallow fold down the center keeps one edge brighter in side light.
+      const tilt = 0.12 + rise * 0.59
+      normals.push(dx * tilt - dz * across * 0.23, 1, dz * tilt + dx * across * 0.23)
+      const brightness = (0.24 + 1.9 * rise) * (0.7 + 0.66 * tint) * (1 + across * 0.18)
       colors.push(
-        (straw ? 0.36 : 0.158) * brightness,
-        (straw ? 0.3 : 0.303) * brightness,
-        (straw ? 0.104 : 0.074) * brightness,
+        (straw ? 0.392 : 0.172) * brightness,
+        0.313 * brightness,
+        (straw ? 0.116 : 0.082) * brightness,
       )
     }
     for (const j of [0, 1, 2, 2, 1, 3, 2, 3, 4]) faces.push(start + j)
@@ -137,6 +140,19 @@ export function scatter(
   const near = buildings.filter(
     (b) => Math.abs(b.x - eye.x) < b.w * 0.5 + radius && Math.abs(b.z - eye.z) < b.d * 0.5 + radius,
   )
+  // Match the oriented paving rectangles painted by frontageLight. These
+  // shop approaches can extend past the mapped sidewalk onto green imagery.
+  // Keep them bare during repairs so a broken window never sprouts grass.
+  const aprons = []
+  for (const b of buildings) {
+    if (!b.windows) continue
+    for (const w of b.windows) {
+      const span = Math.hypot(w.dx, w.dz)
+      if (w.house || span < 0.07 || Math.hypot(w.x - eye.x, w.z - eye.z) > radius + 7 + span / 2)
+        continue
+      aprons.push({ x: w.x, z: w.z, ux: w.dx / span, uz: w.dz / span, half: span / 2 + 0.94 })
+    }
+  }
   let count = 0
   for (let a = Math.floor(eye.x - radius); a <= eye.x + radius; a++)
     for (let b = Math.floor(eye.z - radius); b <= eye.z + radius; b++) {
@@ -166,17 +182,25 @@ export function scatter(
         const y = terrainHeight(x, z)
         if (d + (eye.y - y) ** 2 > (reach + 0.81) ** 2 || pavement(x, z) !== 'ground') continue
         if (near.some((m) => inside(m.ring, { x, z }))) continue
-        // Irregular patches of dry straw and shorter, sparser grass.
-        const patch =
-          Math.sin(x * 2.13 + Math.sin(z * 3.02)) * Math.sin(z * 1.67 + Math.sin(x * 2.2))
-        const tuft = (0.48 + 0.64 * height + 0.22 * green) * (1 - 0.26 * patch)
+        if (
+          aprons.some((p) => {
+            const u = (x - p.x) * p.ux + (z - p.z) * p.uz
+            const v = (z - p.z) * p.ux - (x - p.x) * p.uz
+            return Math.abs(u) < p.half && v >= -0.84 && v <= 6.36
+          })
+        )
+          continue
+        // Irregular patches of dry straw and shorter blades.
+        const dry = dryPatch(x, z)
+        const patch = Math.sin(x * 2.13 + z * 2.8) * Math.sin(z * 1.67 - x * 2.2)
+        const tuft = (0.52 + 0.73 * height + 0.2 * green) * (1.09 - 0.32 * dry - 0.21 * patch)
         roots.setXYZW(count, x, y - depth, z, tuft)
         variation.setXYZW(
           count,
           Math.cos(turn),
           Math.sin(turn),
           reach * (0.82 + 0.18 * height),
-          clamp(tint + 0.27 * patch, 0, 1),
+          clamp(tint * 0.52 + dry * 0.85 + 0.21 * patch - 0.18, 0, 1),
         )
         if (++count === roots.count) return count
       }

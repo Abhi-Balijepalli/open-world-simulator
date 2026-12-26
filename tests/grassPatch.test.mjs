@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Vector3 } from 'three'
 import { blades, greenery, scatter } from '../src/grassPatch.ts'
+import { dryPatch } from '../src/groundFinish.ts'
 import { inside, terrainHeight } from '../src/world.ts'
 
 const eyeAt = (x, z) => new Vector3(x, terrainHeight(x, z) + 1.64, z)
@@ -90,4 +91,43 @@ test('grass density scales with preset on northern terrain, no roots in the bay 
   assert.equal(count(eyeAt(0, 0), 3), 0)
   eye.y += 38
   assert.equal(count(eye, 3), 0)
+})
+
+test('drier lawn patches produce shorter, warmer blades at the same world coordinates', () => {
+  const { roots, variation } = blades()
+  const count = scatter(eyeAt(-638.7, -3203.54), 2, full, soil, [], roots, variation)
+  const dry = { n: 0, tint: 0, height: 0 }
+  const lush = { n: 0, tint: 0, height: 0 }
+  for (let i = 0; i < count; i++) {
+    const value = dryPatch(roots.getX(i), roots.getZ(i))
+    assert.ok(value >= 0 && value <= 1)
+    const sample = value < 0.28 ? lush : value > 0.72 ? dry : null
+    if (!sample) continue
+    sample.n++
+    sample.tint += variation.getW(i)
+    sample.height += roots.getW(i)
+  }
+  assert.ok(dry.n > 100 && lush.n > 100)
+  assert.ok(dry.height / dry.n < lush.height / lush.n)
+  assert.ok(dry.tint / dry.n > lush.tint / lush.n)
+})
+
+test('retail aprons exclude roots even when the underlying aerial imagery is green', () => {
+  const eye = eyeAt(-72.7, 68.9)
+  const { roots, variation } = blades()
+  const pane = { x: eye.x, z: eye.z, dx: 1.6, dz: 1.2, house: false }
+  const shop = { x: eye.x, z: eye.z, w: 8, d: 4, ring: [], windows: [pane], hp: 3 }
+  const count = scatter(eye, 2, full, soil, [shop], roots, variation)
+  assert.ok(count > 100)
+  for (let i = 0; i < count; i++) {
+    const x = roots.getX(i) - eye.x,
+      z = roots.getZ(i) - eye.z
+    const u = 0.8 * x + 0.6 * z,
+      v = 0.8 * z - 0.6 * x
+    assert.ok(Math.abs(u) >= 1.94 || v < -0.84 || v > 6.36)
+  }
+  shop.hp = 2
+  assert.equal(scatter(eye, 2, full, soil, [shop], roots, variation), count)
+  pane.house = true
+  assert.ok(scatter(eye, 2, full, soil, [shop], roots, variation) > count)
 })

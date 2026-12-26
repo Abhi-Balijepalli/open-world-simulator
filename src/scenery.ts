@@ -1,4 +1,8 @@
 import { sceneCulling } from './sceneCulling'
+import { facadeRelief } from './facadeRelief.ts'
+import { streetPlinth } from './streetPlinth.ts'
+import { storefrontGardens } from './storefrontGardens.ts'
+import { pavementHeight } from './urbanSurface'
 import { ballardCommons } from './ballardCommons'
 import { ballardBellTower } from './ballardHistoricBell.ts'
 import { stadiumDetail, stadiumDistrict } from './stadiumDistrict.ts'
@@ -8,7 +12,7 @@ import { elliottBayPark } from './elliottBayPark.ts'
 import { interbay } from './interbay'
 import { drawCampus } from './campus'
 import { queenAnne } from './queenAnne'
-import { skyline } from './buildings'
+import { skyline, type Building } from './buildings'
 import { landscape } from './terrain'
 import * as T from 'three'
 import { waterfront } from './waterfront'
@@ -84,21 +88,25 @@ export function city(scene: T.Scene, local?: import('./local').Outlines) {
 
 // Batches retain stable face indices through a strike or repair. Suppress
 // small facade details outside their visual range while keeping tower crowns.
-export function detailLevel(scene: T.Scene) {
+export function detailLevel(scene: T.Scene, camera: T.PerspectiveCamera, buildings: Building[]) {
   const venues = stadiumDetail(scene)
   const bridge = scene.getObjectByName('Ballard Bridge')
   const locks = scene.getObjectByName('Ballard Locks')
   const railings = bridge?.children.find((o) => o.userData.bridgeTrim)
-  const districts = sceneCulling(
-    scene,
-    scene.children.filter((o): o is T.Mesh => o.userData.district),
-  )
+  const blocks = scene.children.filter((o): o is T.Mesh => o.userData.district)
+  const districts = sceneCulling(scene, blocks)
+  const relief = facadeRelief(scene, blocks, camera)
+  const plinth = streetPlinth(scene, blocks, camera, pavementHeight)
+  const gardens = storefrontGardens(scene, buildings, pavementHeight)
   const terrain = scene.children.filter((o) => o.userData.updateTerrain)
   const last = new T.Vector3(Infinity, Infinity, Infinity)
   let prev = -1,
     fast = false
   return (quality: number, eye: T.Vector3, speed = 0) => {
     const flying = speed > (fast ? 85 : 140)
+    relief(eye, quality, flying)
+    plinth(eye, quality, flying)
+    gardens(eye, quality, flying)
     if (quality === prev && fast === flying && eye.distanceToSquared(last) < 24 ** 2) return
     prev = quality
     fast = flying

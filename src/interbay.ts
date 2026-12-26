@@ -51,6 +51,10 @@ const targets = [
   [791, 1590, 18, 18],
   [711, 1627, 32, 14],
 ]
+const diamonds = [
+  [520, 815, Math.PI / 2],
+  [401, 1080, -1.99],
+]
 function sportsTurf() {
   const atlas = document.createElement('canvas')
   atlas.width = width * 1.5
@@ -153,21 +157,31 @@ function sportsTurf() {
   bunkers.forEach((g) => patch(g, 'sand'))
 
   mow('M370 820 L520 814 L504 1021 L461 1060 L455 1168 L371 1168 Z', '#678947', 0.32)
-  for (const [x, y, angle] of [
-    [520, 815, Math.PI / 2],
-    [401, 1080, -1.99],
-  ]) {
+  for (const [x, y, angle] of diamonds) {
     c.save()
     c.translate(x, y)
     c.rotate(angle)
-    c.fillStyle = '#d3b38a'
+    c.fillStyle = '#d2a374'
     c.beginPath()
     c.moveTo(-4, -4)
     c.arc(0, 0, 76, -0.06, 1.63)
     c.fill()
-    c.strokeStyle = '#ffead2'
-    c.lineWidth = 1
+    c.fillStyle = '#af774e'
+    for (const [a, b] of [
+      [0, 0],
+      [18, 18],
+      [37, 37],
+      [37, 0],
+      [0, 37],
+    ]) {
+      c.beginPath()
+      c.arc(a, b, 4.1, 0, 2 * Math.PI)
+      c.fill()
+    }
+    c.strokeStyle = '#ffeed7'
+    c.lineWidth = 0.56
     c.strokeRect(0, 0, 37, 37)
+    c.stroke(new Path2D('M0 115V0H115 M-3 -2H1V-5H-3Z M-3 2H1V5H-3Z'))
     c.restore()
   }
   // Soccer boundary, penalty and goal areas, penalty arcs and centre circle.
@@ -187,6 +201,20 @@ function sportsTurf() {
     c.beginPath()
     c.arc(x + 22 * s, 1138, 18.3, a - 0.926, a + 0.926)
     c.stroke()
+    c.fillStyle = '#fbf5d7'
+    c.fillRect(x + 22 * s - 1, 1137, 2, 2)
+    for (const z of [1073, 1203]) {
+      c.beginPath()
+      c.arc(
+        x,
+        z,
+        2.15,
+        a + ((z === 1073 ? s : 0) * Math.PI) / 2,
+        a - ((z === 1203 ? s : 0) * Math.PI) / 2,
+        s === 1,
+      )
+      c.stroke()
+    }
   }
 
   const grain = document.createElement('canvas')
@@ -207,11 +235,33 @@ function sportsTurf() {
   return map
 }
 
-// All fittings share one instanced draw. Poles carry the range suspension
-// cable while leaving the mesh itself open at this viewing scale.
+// One instanced draw for the fixtures and one for the fine mesh. The net
+// strands filter down to a soft tint at distance instead of aliasing.
 function fittings() {
   const transforms: T.Matrix4[] = [],
     colors: T.Color[] = []
+  const positions: number[] = [],
+    uv: number[] = [],
+    tint: number[] = [],
+    index: number[] = []
+  function net(
+    a: T.Vector3,
+    b: T.Vector3,
+    c: T.Vector3,
+    d: T.Vector3,
+    color: number,
+    size: number,
+  ) {
+    const i = positions.length / 3
+    const shade = new T.Color(color)
+    for (const p of [a, b, c, d]) {
+      p.toArray(positions, positions.length)
+      shade.toArray(tint, tint.length)
+    }
+    const w = a.distanceTo(b) / size
+    uv.push(0, 0, w, 0, w, b.distanceTo(c) / size, 0, a.distanceTo(d) / size)
+    index.push(i, i + 1, i + 2, i, i + 2, i + 3)
+  }
   function beam(a: T.Vector3, b: T.Vector3, w: number, hex: number, depth = w, gain = 1) {
     const d = b.clone().sub(a)
     const scale = new T.Vector3(w, d.length(), depth)
@@ -223,7 +273,7 @@ function fittings() {
       const up = new T.Vector3().crossVectors(d, normal)
       q.setFromRotationMatrix(new T.Matrix4().makeBasis(up, d, normal))
     }
-    transforms.push(new T.Matrix4().compose(a.lerp(b, 0.5), q, scale))
+    transforms.push(new T.Matrix4().compose(a.clone().lerp(b, 0.5), q, scale))
     colors.push(new T.Color(hex).multiplyScalar(gain))
   }
   for (const [u, v] of [...greens, ...targets]) {
@@ -234,14 +284,19 @@ function fittings() {
     [609, 1290, -36, 367],
     [849, 1283, -23, 375],
   ]) {
-    let last: T.Vector3 | undefined
+    let last: T.Vector3 | undefined, foot: T.Vector3 | undefined
     for (let i = 0; i <= 12; i++) {
       const x = u + (i * du) / 12,
         y = v + (i * dv) / 12
       const top = point(x, y, 27 - 9 * Math.pow(i / 12, 4))
-      beam(point(x, y), top, 0.24, 0x8b9290)
-      if (last) beam(last, top, 0.078, 0x373d40)
+      const base = point(x, y)
+      beam(base, top, 0.24, 0x8b9290)
+      if (last && foot) {
+        beam(last, top, 0.078, 0x373d40)
+        net(foot, base, top, last, 0x364a43, 0.18)
+      }
       last = top
+      foot = base
     }
   }
   for (const v of [1066, 1209])
@@ -254,20 +309,110 @@ function fittings() {
       }
     }
   for (const x of [510, 729]) {
-    for (const z of [1130.68, 1145.32]) beam(point(x, z), point(x, z, 2.44), 0.14, 0xffffff)
-    beam(point(x, 1130.68, 2.44), point(x, 1145.32, 2.44), 0.14, 0xffffff)
+    const sign = x < 600 ? -1 : 1
+    const [a, b] = [1130.68, 1145.32].map((z) => {
+      const foot = point(x, z),
+        bar = point(x, z, 2.44)
+      const back = point(x + 4 * sign, z),
+        stay = point(x + 2.6 * sign, z, 2.44)
+      beam(foot, bar, 0.14, 0xffffff)
+      beam(foot, back, 0.08, 0xffffff)
+      beam(bar, stay, 0.08, 0xffffff)
+      beam(back, stay, 0.08, 0xffffff)
+      net(foot, back, stay, bar, 0xffffff, 0.145)
+      return { bar, stay, back }
+    })
+    beam(a.bar, b.bar, 0.14, 0xffffff)
+    beam(a.stay, b.stay, 0.07, 0xffffff)
+    net(a.bar, b.bar, b.stay, a.stay, 0xffffff, 0.145)
+    net(a.back, b.back, b.stay, a.stay, 0xffffff, 0.145)
+    for (const z of [1073, 1203]) {
+      beam(point(x, z), point(x, z, 1.56), 0.048, 0xffed9f)
+      beam(point(x, z, 1.42), point(x + sign, z + 0.3, 1.39), 0.35, 0xff8947, 0.03)
+    }
+  }
+  for (const [x, y, angle] of diamonds) {
+    const at = (u: number, v: number, h: number) =>
+      point(
+        x + Math.cos(angle) * u - Math.sin(angle) * v,
+        y + Math.sin(angle) * u + Math.cos(angle) * v,
+        h,
+      )
+    for (const [l, r] of [
+      [0, 0],
+      [37, 0],
+      [0, 37],
+      [37, 37],
+      [18, 18],
+    ])
+      beam(at(l - 0.48, r, 0.08), at(l + 0.48, r, 0.08), 0.12, 0xfff1da, 0.46)
+    let prev: T.Vector3 | undefined, cap: T.Vector3 | undefined
+    for (const [u, v, h] of [
+      [56, -9, 2.4],
+      [29, -9, 2.4],
+      [12, -9, 5],
+      [0, -9, 5],
+      [-9, 0, 5],
+      [-9, 12, 5],
+      [-9, 29, 2.4],
+      [-9, 56, 2.4],
+    ]) {
+      const low = at(u, v, 0),
+        high = at(u, v, h)
+      beam(low, high, 0.11, 0x546664)
+      if (prev && cap) {
+        beam(cap, high, 0.09, 0x546664)
+        net(prev, low, high, cap, 0x788986, 0.12)
+      }
+      prev = low
+      cap = high
+    }
+    for (const side of [false, true]) {
+      const dugout = (u: number, v: number, h: number) => (side ? at(u, v, h) : at(v, u, h))
+      for (const u of [23, 39])
+        for (const v of [-16, -11]) beam(dugout(u, v, 0), dugout(u, v, 2.45), 0.14, 0x475959)
+      beam(dugout(22, -13.5, 2.5), dugout(40, -13.5, 2.5), 0.2, 0x396260, 3.3)
+      beam(dugout(24, -14, 0.42), dugout(38, -14, 0.42), 0.19, 0xb4b9b4, 0.58)
+    }
   }
   const mesh = new T.InstancedMesh(
     new T.BoxGeometry(),
     new T.MeshLambertMaterial(),
     transforms.length,
   )
-  mesh.name = 'Range cables, flags, goals and light standards'
+  mesh.name = 'Interbay field fittings and range cables'
   transforms.forEach((m, i) => {
     mesh.setMatrixAt(i, m)
     mesh.setColorAt(i, colors[i])
   })
-  return mesh
+  const netting = new T.BufferGeometry()
+  netting.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
+  netting.setAttribute('color', new T.Float32BufferAttribute(tint, 3))
+  netting.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+  netting.setIndex(index)
+  netting.computeVertexNormals()
+  const grid = document.createElement('canvas')
+  grid.width = grid.height = 16
+  const ctx = grid.getContext('2d')!
+  ctx.fillStyle = 'white'
+  ctx.fillRect(0, 0, 1, 16)
+  ctx.fillRect(0, 0, 16, 1)
+  const map = new T.CanvasTexture(grid)
+  map.wrapS = map.wrapT = T.RepeatWrapping
+  const nets = new T.Mesh(
+    netting,
+    new T.MeshBasicMaterial({
+      map,
+      vertexColors: true,
+      side: T.DoubleSide,
+      transparent: true,
+      depthWrite: false,
+    }),
+  )
+  nets.material.forceSinglePass = true
+  nets.renderOrder = 1
+  nets.name = 'Range, backstop and goal nets'
+  return [mesh, nets]
 }
 
 export function interbay(scene: T.Scene) {
@@ -305,7 +450,7 @@ export function interbay(scene: T.Scene) {
   )
   turf.name = 'Interbay sports turf'
   turf.userData.terrain = true
-  root.add(turf, fittings())
+  root.add(turf, ...fittings())
   const center = point(u0 + width / 2, v0 + height / 2)
   root.userData.updateTerrain = (eye: T.Vector3, quality: number) => {
     root.visible = terrainStride('north', eye.distanceTo(center), quality) === 1

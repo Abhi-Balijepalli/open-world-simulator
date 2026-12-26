@@ -1,3 +1,4 @@
+import { siteFinishWGSL } from './groundFinish.ts'
 import { eveningWGSL } from './eveningGlass'
 import { roomFurniture } from './roomFurniture'
 import { apertures, roomWGSL, planSize, windowPlan } from './windowRooms'
@@ -18,8 +19,12 @@ import {
   positionView,
   viewZToLogarithmicDepth,
   cameraPosition,
+  cameraViewMatrix,
   mix,
   normalMap,
+  normalGeometry,
+  positionLocal,
+  normalViewGeometry,
   normalWorldGeometry,
   positionWorld,
   texture,
@@ -269,8 +274,7 @@ function frontage(source: T.Material): T.Material {
     return storefront(source)
   if (!(source instanceof T.MeshStandardMaterial) || !source.userData.facade || !source.map)
     return source
-  const { glass, width, style, mineral, brick, grainScale, grainOffset, contrast, bias } =
-    source.userData.facade
+  const { glass, width, style, mineral, brick, grainScale, grainOffset } = source.userData.facade
   const material = new MeshStandardNodeMaterial({
     vertexColors: style === 0,
     map: source.map,
@@ -318,21 +322,30 @@ function frontage(source: T.Material): T.Material {
   const tint = mix(vec3(1, 0.535, 0.215), vec3(0.61, 0.806, 1), room.z)
   const finish = brick ? texture(brick.finish, uv()) : undefined
   let albedo = texture(source.map, wallUV).rgb.mul(mix(1, room.x, mask))
+  let matte: ShaderNodeObject<Node> = float(0.58)
   if (finish) {
     const surface = texture(mineral, uv()).rgb.mul(finish.r.mul(0.52).add(1.04))
     albedo = albedo.mul(mix(vec3(1), surface, wall))
+    matte = mix(0.69, finish.g, wall)
+    const detail = texture(brick.normal, uv()).rgb
+    material.normalNode = normalMap(mix(vec3(0.5, 0.5, 1), detail, wall.mul(0.74)))
   } else if (mineral) {
-    const st = uv().mul(vec2(grainScale.x, grainScale.y)).add(vec2(0, grainOffset))
-    const grain = texture(mineral, st).rgb.dot(vec3(0.18, 0.72, 0.1))
-    albedo = albedo.mul(mix(1, grain.mul(contrast).add(bias).min(1.35), wall))
+    const phase = vec2(lot.x.mul(0.381966).fract(), grainOffset)
+    const relief = texture(mineral, uv().mul(vec2(grainScale.x, grainScale.y)).add(phase))
+    albedo = albedo.mul(mix(1, relief.b.mul(1.5), wall))
+    matte = mix(0.58, relief.a, wall)
+    // Upright bays have a known tangent along the wall. The cross products
+    // also fade relief on horizontal returns without a tangent buffer.
+    const slope = relief.rg.mul(255).sub(128).mul(wall.div(127))
+    const face = normalViewGeometry
+    const along = cameraViewMatrix[1].xyz.cross(face)
+    material.normalNode = face
+      .add(along.mul(slope.x))
+      .add(face.cross(along).mul(slope.y))
+      .normalize()
   }
   // Keep paint and mortar off the panes and metal window frames.
   const color = style === 0 ? albedo : albedo.mul(mix(vec3(0.86), tone, wall))
-  if (brick) {
-    const detail = texture(brick.normal, uv()).rgb
-    material.normalNode = normalMap(mix(vec3(0.5, 0.5, 1), detail, wall.mul(0.74)))
-  }
-  const matte = finish ? mix(0.69, finish.g, wall) : mix(0.58, 0.86, wall)
   material.roughnessNode = mix(
     matte,
     room.w.mul(0.225).add(0.139),
@@ -344,11 +357,39 @@ function frontage(source: T.Material): T.Material {
   return material
 }
 
+// The campus batches bake positions and normals in site metres. Mirror the
+// WebGL material here because native rendering skips onBeforeCompile.
+function campusConcrete(source: T.MeshStandardMaterial) {
+  const sample = wgslFn(/* wgsl */ `
+fn siteConcrete(p:vec3f, n:vec3f, scan:texture_2d<f32>, smp:sampler)->f32 {
+  let wall = vec2f(select(p.x,p.z,abs(n.x)>abs(n.z)),p.y);
+  let st = select(wall,p.xz,abs(n.y)>.78);
+  let grain = textureSample(scan,smp,st*.31).r-.5;
+  let stain = textureSample(scan,smp,st*.0035).r-.5;
+  let streak = textureSample(scan,smp,st*vec2f(.043,.0019)).r-.5;
+  return siteFinish(st,p.y,n.y,grain,stain,streak);
+}
+${siteFinishWGSL}`)
+  const mat = new MeshStandardNodeMaterial({
+    vertexColors: true,
+    metalness: source.metalness,
+    roughness: source.roughness,
+  })
+  const scan = texture(source.userData.campusAggregate)
+  mat.colorNode = vec3(sample({ p: positionLocal, n: normalGeometry, scan, smp: sampler(scan) }))
+  return mat
+}
+
 // Batches share one material array. Convert each wall, roof and storefront
 // shader once. Keep the remaining district materials and their indices.
 export function nativeFacades(scene: T.Scene) {
   const cache = new Map<T.Material[], T.Material[]>()
+  let site: T.Material | undefined
   scene.traverse((obj) => {
+    if (obj instanceof T.Mesh && obj.material?.userData?.campusAggregate) {
+      obj.material = site ??= campusConcrete(obj.material)
+      return
+    }
     if (!(obj instanceof T.Mesh) || !obj.userData.district || !Array.isArray(obj.material)) return
     const materials = obj.material
     if (!cache.has(materials)) cache.set(materials, materials.map(frontage))

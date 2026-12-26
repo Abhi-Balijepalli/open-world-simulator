@@ -5,6 +5,8 @@ import { bayCounts, floorPitch } from './wallLayout'
 import { skyUniforms } from './climate'
 import * as T from 'three'
 import { facadeAtlas } from './facadeAtlas'
+import { sidingCourses } from './cladding.ts'
+import { boards, claddingRelief } from './claddingRelief.ts'
 import { random } from './world.ts'
 
 function claddingMap(url: string, color = true) {
@@ -28,6 +30,30 @@ function brickSurface() {
     false,
   )
   return { color, normal, finish }
+}
+
+// A neutral pixel keeps mapped paint intact if a photo is unavailable.
+// Decode once during loading. Both renderers use the same four channels.
+function reliefMap(url: string, siding: boolean) {
+  const map = new T.DataTexture(new Uint8Array([128, 128, 170, 208]), 1, 1)
+  map.wrapS = map.wrapT = T.RepeatWrapping
+  map.magFilter = T.LinearFilter
+  map.minFilter = T.LinearMipmapLinearFilter
+  map.generateMipmaps = true
+  map.anisotropy = 8
+  map.needsUpdate = true
+  new T.ImageLoader(worldTextures.manager).load(url, (image) => {
+    const { width, height } = image
+    const sheet = document.createElement('canvas')
+    sheet.width = width
+    sheet.height = height
+    const c = sheet.getContext('2d')!
+    c.drawImage(image, 0, 0)
+    const pixels = c.getImageData(0, 0, width, height)
+    map.image = { data: claddingRelief(pixels.data, width, height, siding), width, height }
+    map.needsUpdate = true
+  })
+  return map
 }
 
 // Both the procedural painters and the building UVs work in meters.
@@ -63,21 +89,23 @@ function tile(width: number) {
     const mineral =
       brick?.color ??
       (style === 1
-        ? claddingMap(
+        ? reliefMap(
             new URL('../assets/architecture/weathered_plank_siding_diff_1k.jpg', import.meta.url)
               .href,
+            true,
           )
         : style === 2
-          ? claddingMap(
+          ? reliefMap(
               new URL('../assets/architecture/concrete_wall_001_diff_1k.jpg', import.meta.url).href,
+              false,
             )
           : undefined)
     // Fourteen boards per photograph, seventeen courses per storey.
     const grainScale =
-      style === 1 ? new T.Vector2(1 / 2.4, 17 / (14 * floorPitch(1))) : new T.Vector2(1 / 2, 1 / 4)
-    const grainOffset = style === 1 ? 0.5 / 14 : 0.097
-    const contrast = style === 1 ? 7.6 : 2.3
-    const bias = style === 1 ? 0.61 : 0.37
+      style === 1
+        ? new T.Vector2(1 / 2.4, sidingCourses / (boards * floorPitch(1)))
+        : new T.Vector2(1 / 2, 1 / 4)
+    const grainOffset = style === 1 ? 0.5 / boards : 0.097
     if (brick) {
       mat.normalMap = brick.normal
       mat.normalScale.setScalar(0.74)
@@ -90,8 +118,6 @@ function tile(width: number) {
       brick,
       grainScale,
       grainOffset,
-      contrast,
-      bias,
     }
     // A shared mask keeps tint, specularity and the recessed rooms on
     // the glass, leaving concrete and brick reveals diffuse.
@@ -150,10 +176,10 @@ function tile(width: number) {
             : !mineral
               ? 'roughnessFactor=.58;'
               : `
-          vec2 grainUV=metres*vec2(${grainScale.x},${grainScale.y})+vec2(0.,${grainOffset});
-          float grain=dot(texture2D(mineralMap,grainUV).rgb,vec3(.18,.72,.10));
-          diffuseColor.rgb*=mix(1.,min(1.35,${bias}+grain*${contrast}),wall);
-          roughnessFactor=mix(.58,.86,wall);
+          vec2 grainUV=metres*vec2(${grainScale.x},${grainScale.y})+vec2(fract(roomLot.x*.381966),${grainOffset});
+          vec4 relief=texture2D(mineralMap,grainUV);
+          diffuseColor.rgb*=mix(1.,relief.b*1.5,wall);
+          roughnessFactor=mix(.58,relief.a,wall);
         `
         }
         vec2 span=vec2(${(width / bayCounts[style]).toFixed(5)},${floorPitch(style).toFixed(1)});
@@ -170,7 +196,13 @@ function tile(width: number) {
           )
           .replace(
             '#include <normal_fragment_maps>',
-            '#include <normal_fragment_maps>\nnormal=normalize(mix(nonPerturbedNormal,normal,wall));',
+            mineral && !brick
+              ? `
+              vec2 slope=(relief.rg*255.-128.)*(wall/127.);
+              vec3 along=cross(viewMatrix[1].xyz,normal);
+              normal=normalize(normal+along*slope.x+cross(normal,along)*slope.y);
+            `
+              : '#include <normal_fragment_maps>\nnormal=normalize(mix(nonPerturbedNormal,normal,wall));',
           )
           .replace(
             '#include <metalnessmap_fragment>',

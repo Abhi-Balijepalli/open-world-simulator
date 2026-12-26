@@ -44,7 +44,7 @@ export function grassland(scene: T.Scene, buildings: Building[]) {
         vec2 lean=mat2(tuft.x,tuft.y,-tuft.y,tuft.x)*position.xz;
         lean+=vec2(1.,.51)*bend*position.y*position.y*11.;
         transformed=root.xyz+vec3(lean.x,position.y*fade,lean.y)*root.w;
-        vColor.rgb*=mix(vec3(.71,.86,.84),vec3(1.48,1.15,.79),tuft.w);
+        vColor.rgb*=mix(vec3(.52,.81,.83),vec3(1.93,1.12,.92),tuft.w);
         `,
         )
     shader.fragmentShader = shader.fragmentShader

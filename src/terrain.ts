@@ -1,6 +1,7 @@
 import { ridgeGLSL } from './ridgeLight.ts'
 import { worldTextures } from './worldTextures.ts'
 import { streetInk, streetUniforms } from './streetInk'
+import { turfGLSL } from './groundFinish.ts'
 import { paintStreets } from './distantStreets'
 import { terrainIndices, terrainStride } from './terrainLod'
 import grassURL from '../assets/materials/leafy_grass_diff_1k.jpg'
@@ -73,6 +74,7 @@ function streetDetail(mat: T.MeshLambertMaterial, g: Region) {
     uniform float quality;
     varying vec3 worldP;
     ${streetInk}
+    ${turfGLSL}
     ` +
       shader.fragmentShader
         .replace(
@@ -112,10 +114,11 @@ function streetDetail(mat: T.MeshLambertMaterial, g: Region) {
         base=mix(base,soil,closeUp*.72)*mix(grain,.49+blade.g*4.5,coverage);
         // Broken stems reveal warm thatch below the greener ends. Rotate
         // the second scan to break up rows on the long Seattle Center lawns.
-        float dry=clamp(.38+(macro-.23)*2.8+(small-.23)*1.1+blade.r*.23,0.,1.);
-        float fibre=clamp(.07+blade.g*2.72+fold*1.34,.33,1.86);
-        vec3 turf=mix(vec3(.086,.174,.057),vec3(.223,.234,.085),dry)*fibre;
-        base=mix(base,turf,closeUp*coverage*.91);
+        if(closeUp*coverage>.001){
+          float fleck=textureGrad(surfaceWear,st/23.,dx/23.,dz/23.).g;
+          vec3 turf=turfColor(st,blade,fold,macro,small,fleck);
+          base=mix(base,turf,closeUp*coverage*.94);
+        }
         // Favor bare yards over planted areas and light concrete aprons.
         float gravel=(1.-smoothstep(.035,.29,coverage))*(1.-smoothstep(.17,.28,landColor.g));
         vec3 chips=vec3(1.48,1.26,1.05)*abrasion.w+vec3(.83*abrasion.x);

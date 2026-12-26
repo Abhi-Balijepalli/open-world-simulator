@@ -7,15 +7,22 @@ Emerald City generates ten towers from the [district geometry code](../../src/to
 | Columbia Center | 5 | 13,702 | 1,368,176 |
 | Rainier Square | 21 | 3,470 | 347,000 |
 | 1201 Third Avenue | 4 | 5,118 | 509,776 |
-| Smith Tower | 2 | 1,583 | 157,728 |
+| Smith Tower | 2 | 10,859 | 719,512 |
 | Two Union Square | 6 | 6,066 | 605,016 |
 | Seattle Municipal Tower | 1 | 5,074 | 507,224 |
-| F5 Tower | 1 | 356 | 35,600 |
+| F5 Tower | 1 | 6,680 | 483,200 |
 | Russell Investments Center | 5 | 7,107 | 710,128 |
 | Rainier Tower | 3 | 1,186 | 118,424 |
 | Hyatt Regency Seattle | 2 | 1,688 | 168,624 |
 
-Geometry budgets count 44 bytes per vertex with normals, color and UVs, plus four bytes per index. The shared district materials reuse 768² facade and roof textures, a 512² window mask and solid trim. Lighting uses the city's window shader and small fixed-color strips. One detail level is batched per source part, retaining its district culling and damage range. Polygon extrusions approximate the collision surfaces. Sloping crowns and projecting trim have no separate collision model. Damage remains per source part, so the joints between nested components can look discontinuous after a collapse.
+Geometry budgets count 44 bytes per vertex with normals, color and UVs, plus four bytes per index. The shared district materials reuse 1536² facade and 768² roof textures, a 1024² window mask and solid trim. Lighting uses the city's window shader and small fixed-color strips. One detail level is batched per source part, retaining its district culling and damage range. Polygon extrusions approximate the collision surfaces. Sloping crowns and projecting trim have no separate collision model. Damage remains per source part, so the joints between nested components can look discontinuous after a collapse.
+
+## Exterior geometry
+
+[Smith Tower and F5 Tower](../../src/towerRelief.ts) use folded profiles with shared edge vertices. Fly alongside the walls to see the sills, mullions and angled returns catch light independently. Both towers use the same district draws and textures as before. The extra 15,600 triangles add about 0.96 MiB to the geometry budget above. The [facade tests](../../tests/tower-relief.test.mjs) check the glazing folds, window groups, triangle areas and damage ranges.
+
+- Smith Tower’s two granite levels, twenty-two upper office floors and eleven shaft floors follow the [Pioneer Square historic district inventory](https://www.seattle.gov/Documents/Departments/Neighborhoods/HistoricPreservation/HistoricDistricts/PioneerSquare/PioneerSquare-National-Register-Nomination.pdf#page=235). Each opening groups three bronze-framed windows. The [city’s exterior photographs](https://www.seattle.gov/documents/Departments/Neighborhoods/HistoricPreservation/HistoricDistricts/PioneerSquare/2025/PSB030525breifingSmithTowerPP.pdf#page=5) informed the fluted piers, projecting cornices and pairs of medallions on selected courses. The observation terrace and three tiers of dormers belong to the upper shaft.
+- F5 Tower’s [expressed diagonal structure](https://www.zgf.com/work/632-daniels-real-estate-the-mark-f5-tower) separates alternating planes of glass. The glazing grid folds at each diagonal, and the horizontal flashings terminate at the sloping roof. The [curtain wall contractor](https://www.harmoninc.com/project/f5-tower-the-mark/) describes the projecting lower fins and steel cladding. The [project’s office floor spacing](https://www.themarkseattle.com/) informs the 4.115 m grid. The individual junctions, setbacks, bay counts and trim profiles are visual estimates.
 
 ## Height checks
 
@@ -39,6 +46,8 @@ Use the in-game QA camera with the HUD and player hidden. Heights below are rela
 | View | Grid x | Grid z | Height | Yaw | Pitch |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Municipal, F5, Columbia and Smith | 380 | 2014 | 210 | 0.041 | -0.102 |
+| F5 diagonal joint | 290 | 2110 | 54.42 | -0.78 | 0.19 |
+| Smith observation terrace | 80 | 2452 | 105.50 | -1.96 | -0.017 |
 | Downtown from the northeast | 458 | 1304 | 190 | -0.002 | -0.059 |
 | Two Union roof | 491 | 1550 | 288 | -0.75 | -0.64 |
 | Russell from the waterfront | -231 | 1510 | 176 | -1.05 | -0.117 |

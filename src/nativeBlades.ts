@@ -27,7 +27,7 @@ export function nativeBlades(time: { value: number }) {
   const material = new MeshLambertNodeMaterial({ side: DoubleSide })
   const tuft = attribute('tuft', 'vec4')
   const color = attribute('color', 'vec3').mul(
-    mix(vec3(0.71, 0.86, 0.84), vec3(1.48, 1.15, 0.79), tuft.w),
+    mix(vec3(0.52, 0.81, 0.83), vec3(1.93, 1.12, 0.92), tuft.w),
   )
   material.positionNode = wind({
     pos: positionGeometry,

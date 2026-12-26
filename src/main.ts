@@ -138,7 +138,7 @@ const lighting = daylight(renderer, scene, sun, fill, fog)
 const weather = environment(scene)
 const armory = weaponAudio(camera, audioBus)
 const buildings = city(scene, localLayer?.buildings),
-  lod = detailLevel(scene),
+  lod = detailLevel(scene, camera, buildings),
   physics = damage(scene, buildings, sun, armory.cue)
 const pilotSky = renderer instanceof T.WebGLRenderer ? pilotProbe(renderer, scene) : undefined
 await prepare('streets')

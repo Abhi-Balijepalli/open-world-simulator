@@ -3,13 +3,17 @@ import { shopForBay } from './businesses.ts'
 import { nearby } from './streets.ts'
 import { ballardBays, type ShopWall } from './shopBays.ts'
 import {
+  aggregate,
   glassTile,
   glyph,
   icon,
+  kickPlate,
+  lantern,
   legend,
   linen,
   stripes,
   trim,
+  vent,
   type Swatch,
 } from './storefrontAtlas.ts'
 import { random, terrainHeight } from './world.ts'
@@ -327,7 +331,7 @@ export function storefronts(
     // The optical shop, gallery and tower lobbies retain a reception desk.
     const display = sign === 7 || sign >= 12 ? 7 : stockroom[Math.floor(rand() * 2)]
     const door = arcade ? 1.21 : masonry || vik ? 0.91 : 1
-    const doorDepth = arcade ? 0.41 : covered ? 0.29 : pyle ? 0.065 : masonry ? 0.135 : 0.2
+    const doorDepth = arcade ? 0.28 : covered ? 0.19 : pyle ? 0.065 : masonry ? 0.076 : 0.094
     const depth = arcade ? 0.53 : covered ? 0.42 : pyle ? 0.6 : masonry ? 0.425 : 0.37
     const ledge = depth + 0.1
     const awning = !covered && !pyle && clearance >= 1.7 && top > 3.32 && (vik || rand() < 0.68)
@@ -416,6 +420,13 @@ export function storefronts(
     }
     const transom = ceiling - 0.47
     lip(left, right, transom, 0.074, doorDepth, doorDepth + 0.083, metal)
+    // The vestibule ceiling returns to the door plane. Keep every raised
+    // edge clear of the panes and under the sill of the next storey.
+    frame(left, right, ceiling - 0.078, ceiling, doorDepth - 0.012, ledge, iron)
+    frame(shift - 0.032, shift + 0.032, 0.045, transom, doorDepth - 0.01, doorDepth + 0.043, metal)
+    lip(left, right, 0.073, 0.035, doorDepth, ledge + 0.09, steel)
+    const lamp = !lot && (covered || masonry || (seed + unit) % 3 !== 0)
+    const baseTone = vik ? bronze : sillStone
     let pane = 0
     for (const side of [-1, 1]) {
       const joint = shift + side * (door + 0.046)
@@ -442,9 +453,47 @@ export function storefronts(
           sillStone,
         )
       }
-      if (covered || awning || masonry) {
-        const pull = shift + side * door * 0.156
-        frame(pull - 0.016, pull + 0.016, 0.98, 1.46, doorDepth - 0.005, doorDepth + 0.075, steel)
+      const pull = shift + side * door * 0.156
+      frame(pull - 0.018, pull + 0.018, 0.98, 1.46, doorDepth - 0.005, doorDepth + 0.084, steel)
+      const leaf = shift + side * door * 0.5
+      sheet(
+        kickPlate,
+        leaf - door * 0.425,
+        leaf + door * 0.425,
+        0.09,
+        0.294,
+        doorDepth + 0.014,
+        metal,
+      )
+      if (lamp) {
+        // Ribbed glass set into a bronze wall light. Reuse the illuminated
+        // sign atlas, so a pair of lights adds no shadow maps or draw calls.
+        const lightY = transom - 0.55
+        frame(
+          joint - 0.093,
+          joint + 0.093,
+          lightY - 0.212,
+          lightY + 0.212,
+          ledge - 0.024,
+          ledge + 0.131,
+          iron,
+        )
+        sheet(lantern, joint - 0.068, joint + 0.068, lightY - 0.169, lightY + 0.169, ledge + 0.136)
+        lip(joint - 0.118, joint + 0.118, lightY + 0.228, 0.056, ledge, ledge + 0.171, bronze)
+        for (const s of [-1, 1]) {
+          const u = joint + s * 0.098
+          sheet(
+            lantern,
+            u,
+            u,
+            lightY - 0.168,
+            lightY + 0.168,
+            ledge + 0.076 + s * 0.048,
+            white,
+            1,
+            ledge + 0.076 - s * 0.048,
+          )
+        }
       }
       // Subdivide glazing independently of the door. Avoid stretching one
       // display across a whole block or repeating every shop identically.
@@ -456,12 +505,18 @@ export function storefronts(
         vik ? 0.56 : pyle ? 0.265 : masonry ? 0.43 : 0.29,
         (side < 0 ? curb : far) - ground + 0.14,
       )
-      frame(l, r, bottom, sill, 0.01, depth + 0.031, vik ? bronze : sillStone)
-      lip(l, r, sill + 0.043, 0.09, depth, ledge + 0.018, masonry ? limestone : metal)
+      frame(l, r, bottom, sill, 0.01, depth + 0.031, baseTone)
+      sheet(aggregate, l, r, sill - 0.5, sill, depth + 0.035, baseTone, 0.82)
+      if (!lot && r - l > 1.7 && sill - rise > 0.25 && side < 0 && sign % 2 === 0) {
+        frame(l + 0.19, l + 0.75, sill - 0.247, sill - 0.084, depth + 0.029, depth + 0.049, iron)
+        sheet(vent, l + 0.204, l + 0.736, sill - 0.231, sill - 0.095, depth + 0.056, steel)
+      }
+      const glass = depth - 0.027
+      lip(l, r, sill + 0.043, 0.09, glass - 0.01, ledge + 0.018, masonry ? limestone : metal)
       // Match the transom in the shop glass swatch. Leave the inside of
       // a pane clear for the view-dependent interior sample.
       const barY = ceiling - (ceiling - sill) * 0.132
-      lip(l, r, barY + 0.019, 0.067, depth, depth + 0.056, metal)
+      lip(l, r, barY + 0.019, 0.067, glass - 0.01, depth + 0.056, metal)
       if (masonry || vik) {
         const divisions = Math.round((r - l) / (lot ? 0.44 : 0.61))
         for (let b = 1; b < divisions; b++) {
@@ -475,8 +530,8 @@ export function storefronts(
         // windows on its left, so the right pane count is not its offset.
         const tile = displayTile(stockroom[pane % stockroom.length], seed + 3 * pane + unit)
         pane++
-        sheet(tile, u, u + step, sill, ceiling, depth, white, awning ? 0.44 : 0.73)
-        if (k) frame(u - 0.032, u + 0.032, sill, ceiling, depth - 0.008, depth + 0.078, metal)
+        sheet(tile, u, u + step, sill, ceiling, glass, white, awning ? 0.44 : 0.73)
+        if (k) frame(u - 0.032, u + 0.032, sill, ceiling, glass - 0.008, depth + 0.078, metal)
         // Framed enamel kick panels terminate at the same uprights as
         // the windows. Leave the historic concrete and sandstone exposed.
         if (masonry && !lot && sign % 3 !== 0)

@@ -1,6 +1,10 @@
 // All four facade painters cover a 16 m repeat. Fit complete rows to the
 // surveyed eave and keep the UV origin on a jamb rather than through glass.
 export const bayCounts = [10, 4, 8, 6]
+
+// One word per eligible wall. The upper bits index its four vertices
+// in the original district, the lowest two identify the atlas.
+export const wallRun = { stride: 32, shops: 4, residential: 8, projecting: 16 }
 export function floorPitch(style: number) {
   return style === 1 ? 3.2 : 4
 }

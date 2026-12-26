@@ -1,5 +1,7 @@
 import * as T from 'three'
+import { siteFinishGLSL } from './groundFinish.ts'
 import { Fabric, V, tau, glass, graphite, metal } from './campus-kit.ts'
+import { cos30, eastScale, grids, southScale } from './elevation.ts'
 import { random, terrainHeight } from './world.ts'
 
 // The campus meshes share finishes and have no UVs. Project a small periodic
@@ -22,6 +24,7 @@ function aggregateMap() {
 const tex = aggregateMap()
 function masonry() {
   const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0.045 })
+  m.userData.campusAggregate = tex
   m.onBeforeCompile = (shader) => {
     shader.uniforms.aggregate = { value: tex }
     const fields = 'varying vec3 siteP; varying vec3 siteN;\n'
@@ -38,6 +41,7 @@ function masonry() {
     shader.fragmentShader =
       fields +
       'uniform sampler2D aggregate;\n' +
+      siteFinishGLSL +
       shader.fragmentShader.replace(
         '#include <color_fragment>',
         `
@@ -47,19 +51,7 @@ function masonry() {
  float grain=texture2D(aggregate,uv*.31).r-.5;
  float stain=texture2D(aggregate,uv*.0035).r-.5;
  float streak=texture2D(aggregate,uv*vec2(.043,.0019)).r-.5;
- float roof=smoothstep(.71,.94,siteN.y);
- float repeatU=uv.x*.57;
- float aa=max(fwidth(repeatU),.0001);
- float seam=1.-smoothstep(.007,.007+aa,abs(fract(repeatU+.5)-.5));
- float joint=roof*seam*min(1.,.038/aa);
- // Perpendicular cuts in cast plaza paving.
- float crossU=uv.y*.64;
- float crossAA=max(fwidth(crossU),.0001);
- float cut=1.-smoothstep(.006,.006+crossAA,abs(fract(crossU+.5)-.5));
- joint+=roof*cut*min(1.,.034/crossAA)*(1.-step(4.5,siteP.y));
- float footing=(1.-roof*.76)*(1.-smoothstep(-.35,2.9,siteP.y));
- float dirt=grain*.15+stain*.16+streak*.115;
- diffuseColor.rgb*=1.+dirt-.25*joint-.36*footing;
+ diffuseColor.rgb*=siteFinish(uv,siteP.y,siteN.y,grain,stain,streak);
  `,
       )
   }
@@ -214,22 +206,75 @@ export function atriumRoof(g: Fabric) {
   for (const y of [1.19, 3.21, 6.45]) g.box(0x879897, 0, y, 84.33, 105.87, 0.11, 0.21)
 }
 
+// A uniform paving grid cuts through sharp changes of slope at the Science
+// Center. Use the 3DEP cell edges and split even partial cells on the same
+// diagonal as the terrain. The campus axes already follow east and south.
+export function forecourtSlab(p: T.Vector3, x: number, z: number, w: number, d: number) {
+  const grid = grids[0]
+  const dx = grid.step * eastScale,
+    dz = grid.step * southScale
+  const ox = grid.x * eastScale - (p.x * cos30 + p.z * 0.5)
+  const oz = grid.z * southScale - (p.z * cos30 - p.x * 0.5)
+  const left = (x - w / 2 - ox) / dx,
+    right = (x + w / 2 - ox) / dx
+  const near = (z - d / 2 - oz) / dz,
+    far = (z + d / 2 - oz) / dz
+  const positions: number[] = [],
+    faces: number[] = []
+  const corners = new Map<string, number>()
+  function vertex(a: number, b: number) {
+    const key = a.toFixed(7) + ',' + b.toFixed(7)
+    const old = corners.get(key)
+    if (old !== undefined) return old
+    const u = ox + a * dx,
+      v = oz + b * dz
+    const grade = terrainHeight(p.x + cos30 * u - 0.5 * v, p.z + 0.5 * u + cos30 * v)
+    const index = positions.length / 3
+    positions.push(u, grade - p.y + 0.14, v)
+    corners.set(key, index)
+    return index
+  }
+  for (let i = Math.floor(left); i < right; i++) {
+    const l = Math.max(i, left),
+      r = Math.min(i + 1, right)
+    for (let j = Math.floor(near); j < far; j++) {
+      const n = Math.max(j, near),
+        s = Math.min(j + 1, far)
+      const cell = [
+        [l, n],
+        [l, s],
+        [r, s],
+        [r, n],
+      ]
+      const diagonal = i + j + 1
+      for (const side of [-1, 1]) {
+        const poly: number[] = []
+        for (let k = 0; k < 4; k++) {
+          const [a, b] = cell[k],
+            [c, e] = cell[(k + 1) % 4]
+          const t = a + b - diagonal,
+            other = c + e - diagonal
+          if (t * side >= 0) poly.push(vertex(a, b))
+          if (t * other < 0)
+            poly.push(vertex(a === c ? a : diagonal - b, b === e ? b : diagonal - a))
+        }
+        for (let k = 2; k < poly.length; k++) faces.push(poly[0], poly[k - 1], poly[k])
+      }
+    }
+  }
+  const slab = new T.BufferGeometry()
+  slab.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
+  slab.setIndex(faces)
+  slab.computeVertexNormals()
+  return slab
+}
+
 // Ground section and benches follow the same DEM as the walking surface.
 export function forecourt(g: Fabric, x: number, z: number, w: number, d: number) {
   const p = g.root.position
   const height = (u: number, v: number) =>
-    terrainHeight(p.x + 0.8660254 * u - 0.5 * v, p.z + 0.5 * u + 0.8660254 * v) - p.y
-  g.skin(
-    0xb4afa2,
-    Math.ceil(w / 1.65),
-    Math.ceil(d / 1.65),
-    (u, v) => {
-      const a = x + w * (u - 0.5),
-        b = z + d * (v - 0.5)
-      return V(a, height(a, b) + 0.14, b)
-    },
-    'paint',
-  )
+    terrainHeight(p.x + cos30 * u - 0.5 * v, p.z + 0.5 * u + cos30 * v) - p.y
+  g.place(forecourtSlab(p, x, z, w, d), 0xb4afa2, V(0, 0, 0))
   for (const side of [-1, 1]) {
     const bx = x + w * 0.32 * side
     const level = height(bx, z)
@@ -264,6 +309,7 @@ export function reflectingPools(g: Fabric) {
   m.onBeforeRender = () => {
     m.emissiveIntensity = source.emissiveIntensity
   }
+  m.userData.campusAggregate = tex
   m.onBeforeCompile = (shader) => {
     shader.uniforms.rippleTime = time
     shader.uniforms.pondNoise = { value: tex }

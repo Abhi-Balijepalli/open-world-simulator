@@ -38,6 +38,8 @@ The [texture loader](../../src/streetTextures.ts) shares the asphalt and concret
 
 Lane stripes, arrowheads, utility covers, drainage slots, tactile studs and pavement joints follow the local road coordinates. Tire wear and repairs vary the asphalt color and roughness. Surface markings and small hardware are visual details. Their patterns may repeat and their placement is approximate.
 
+The [close-up finish](../../src/groundFinish.ts) draws on [Seattle Standard Plan 420](https://www.seattle.gov/documents/departments/spu/construction-resources/standards-guidelines/specs-plans_archive/2011_standard_plans.pdf#page=164) for the contrast between the broom texture across a sidewalk panel and the smooth, troweled margins. Weathered cuts and a slight shift in concrete color separate adjoining pours. Asphalt has bitumen seals between paving runs and loose aggregate along the curb. Both renderers reuse the existing wear texture for these details. The patterns are procedural estimates.
+
 ## Street activity
 
 Original procedural meshes, lighting shaders, sign lettering and animation are under Apache-2.0. Traffic uses three connected circuits over approximately 7.28 km of SDOT centerlines, with some routes using opposite lanes of a shared street. The centerline chain has to connect before any car can use it. The visual signal cycle and vehicle controller alternate phases every 16 seconds. Cars in the same lane scale their braking distance to speed, stop ahead of marked crossings and maintain 6.4 meters of center spacing. The route tests cover a five-minute simulation at 100 ms steps and sample turns at two-meter intervals.

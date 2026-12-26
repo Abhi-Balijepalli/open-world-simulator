@@ -9,6 +9,7 @@ import {
 } from './ballardHistoricAvenue.ts'
 import { frontage, type Front } from './ballardHistoricFront.ts'
 import { ballardBuilding, majesticBay } from './ballardHistoricMarket.ts'
+import { ballardLibrary } from './ballardLibrary.ts'
 import type { RoofBatch } from './roofBrick.ts'
 import { roofColor } from './roofColors.ts'
 import { roofscape, type RoofFixture } from './roofscape.ts'
@@ -28,6 +29,15 @@ type Lot = {
 // Building indices are local to north-buildings.json. Require both the
 // original ring length and the first survey point before using edge indices.
 const survey: Lot[] = [
+  {
+    row: 364,
+    anchor: [47.669592, -122.384267],
+    vertices: 16,
+    height: 7.5,
+    style: 0,
+    paint: '#b8c4c8',
+    streets: [4],
+  },
   {
     row: 356,
     anchor: [47.66754, -122.3849],
@@ -113,6 +123,7 @@ export function ballardHistoric(
   bottom: number,
   fixtures: RoofFixture[],
 ) {
+  if (lot.row === 364) return ballardLibrary(g, ring, base, h, bottom, fixtures)
   const top = base + h
   const points = ring.map(({ x, z }) => new Vector2(x, z))
   const j = g.positions.length / 3

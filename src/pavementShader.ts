@@ -1,5 +1,6 @@
 import { stallWidth } from './urbanNetwork.ts'
 import { wearGLSL } from './pavementWear.ts'
+import { pavingFinishGLSL } from './groundFinish.ts'
 
 // Contact fades before the nearest possible edge of the moving window.
 export const fixtureSpan = 48
@@ -14,6 +15,7 @@ export const pavementInputs = /* glsl */ `
 
 const functions = /* glsl */ `
   ${wearGLSL}
+  ${pavingFinishGLSL}
   uniform sampler2D pavingField;
   uniform float pavingDetail;
   float grain(vec2 p) { return texture2D(pavingField,p/128.).r; }
@@ -88,7 +90,9 @@ const walk = /* glsl */ `
     base*=1.+.82*abrasion.x-.43*abrasion.z+.16*abrasion.w;
     base*=1.-(.15+.37*fine)*(1.-smoothstep(.005,.091,edge));
     base*=1.-(.31+.27*wear)*smoothstep(2.98,3.11,edge);
-    bevel=vec2(sign(edge-.24)*border+sign(edge-1.78)*centerCut,sign(line)*joint)*.32;
+    base=slabFinish(base,vec2(edge,st.y),pixel,abrasion,detail*step(.5,pavingDetail));
+    bevel=vec2((sign(edge-.24)*border+sign(edge-1.78)*centerCut)*sign(st.x),sign(line)*joint)*.39;
+    polish=detail*step(.5,pavingDetail)*(.12*cut+.055*abrasion.w);
 
     float plate=step(9.,span)*stripe(dist-1.66,1.25,pixel.y)*stripe(edge-.58,.34,pixel.x);
     vec2 stud=fract(st*16.)-.5;
@@ -138,6 +142,7 @@ const street = /* glsl */ `
     float stop=step(9.,span)*stripe(dist-4.26,.198,pixel.y)*step(0.,approach);
     float gutter=(1.-smoothstep(.309,.348,curb))*smoothstep(-.52,.7,dist);
     float gutterJoint=stripe(curb-.336,.016,pixel.x);
+    base=laneFinish(base,vec2(edge,st.y),pixel,abrasion,detail*step(.5,pavingDetail),curb);
     base=mix(base,vec3(.163,.15,.139)*(.67+grit*.51),gutter);
     base*=1.-(.49*gutterJoint+.55*(1.-smoothstep(0.,.11,curb)))*smoothstep(-1.,.15,dist);
     center=yellow*open*step(4.8,halfWidth);

@@ -222,18 +222,29 @@ export function frontage(g: RoofBatch, ring: Point[], edge: number, base: number
         low,
         step - 0.054,
         transom - low,
-        0.089,
+        entrance ? 0.073 : 0.162,
         [0xfff5e8, 0xd8e7fe, 0xffdeb0, 0xe5ded8][i % 4],
         7,
         [(room + left) / 8, entrance ? 0.383 : 0.69, (room + right) / 8, entrance ? 0.625 : 0.995],
       )
       if (entrance) {
-        for (const dir of [-1, 1])
-          box(u + dir * 0.16, grade + 1.04, 0.035, 0.41, 0.09, 0.17, 0xd09d63)
-      } else box(u, low - 0.095, step, 0.105, 0.05, 0.2, ink)
-      box(u - step / 2, grade - 0.13, 0.087, head - grade + 0.13, 0.06, 0.184, ink)
+        // Set the doors behind their display neighbors. The recess returns
+        // to a brass threshold, meeting the actual grade of this entrance.
+        box(u, grade - 0.14, step, 0.22, 0.04, 0.39, 0x98816b)
+        box(u, low, 0.061, transom - low, 0.055, 0.121, ink)
+        for (const dir of [-1, 1]) {
+          box(u + dir * 0.16, grade + 1.04, 0.035, 0.41, 0.071, 0.17, 0xd09d63)
+          box(u + dir * step * 0.25, grade + 0.115, step * 0.415, 0.16, 0.069, 0.093, 0x9c7752)
+        }
+      } else {
+        box(u, grade - 0.34, step, 0.72, 0.05, 0.168, ink)
+        box(u, low - 0.095, step, 0.105, 0.05, 0.266, ink)
+        box(u, low - 0.035, step, 0.032, 0.16, 0.286, 0xb9a38c)
+      }
+      box(u - step / 2, grade - 0.13, 0.087, head - grade + 0.13, 0.05, 0.226, ink)
     }
     window(mid, transom, width - 0.34, 0.51, 0.083, count * 2, ink)
+    box(mid, transom - 0.065, width - 0.31, 0.093, 0.051, 0.241, ink)
     for (const k of [start + 0.065, end - 0.065])
       box(k, grade - 0.5, 0.17, head - grade + 0.54, -0.07, 0.24, ink)
   }

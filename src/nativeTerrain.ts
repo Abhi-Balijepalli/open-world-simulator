@@ -24,6 +24,7 @@ import {
 } from 'three/tsl'
 import { streetUniforms } from './streetInk'
 import { coarseRepeat, fineRepeat, wearWGSL } from './pavementWear.ts'
+import { pavingFinishWGSL, turfWGSL } from './groundFinish.ts'
 import { sheet } from './streets'
 import { skyUniforms } from './climate'
 
@@ -52,10 +53,11 @@ fn streetGround(p:vec2f, photo:vec3f, field:vec4f, footprint:vec2f,
   var abrasion=vec4f(0.);
   if(quality>.5){
     base=mix(base,soil,closeUp*.72)*mix(grain,.49+blade.g*4.5,plants);
-    let dry=clamp(.38+(broadTone-.23)*2.8+(stoneTone-.23)*1.1+blade.r*.23,0.,1.);
-    let fibre=clamp(.07+blade.g*2.72+fold*1.34,.33,1.86);
-    let turf=mix(vec3f(.086,.174,.057),vec3f(.223,.234,.085),dry)*fibre;
-    base=mix(base,turf,closeUp*plants*.91);
+    if(closeUp*plants>.001){
+      let fleck=textureSampleGrad(wearMap,wearSampler,p/23.,dx/23.,dz/23.).g;
+      let turf=turfColor(p,blade,fold,broadTone,stoneTone,fleck);
+      base=mix(base,turf,closeUp*plants*.94);
+    }
     let strength=1.-smoothstep(29.,98.,distanceToEye);
     if(strength>0.){
       let chip=textureSampleGrad(wearMap,wearSampler,p/${fineRepeat},dx/${fineRepeat},dz/${fineRepeat});
@@ -78,6 +80,8 @@ fn streetGround(p:vec2f, photo:vec3f, field:vec4f, footprint:vec2f,
   return vec4f(surface*max(.65,field.r),road);
 }
 ${wearWGSL}
+${turfWGSL}
+${pavingFinishWGSL}
 // Box-filter road paint over a world-space pixel footprint.
 fn stripe(d:f32, r:f32, px:f32) -> f32 {
   return clamp(.5+(r-abs(d))/px,0.,min(1.,2.*r/px));
@@ -172,6 +176,7 @@ fn detailStreet(p:vec2f, dx:vec2f, dz:vec2f, grain:f32, quality:f32, abrasion:ve
     let seam=stripe(cut,.025,max(px,py));
     asphalt*=1.-trenchMask*(.3*(1.-smoothstep(-.01,.01,cut))+.41*seam);
     asphalt*=max(.22,1.+.98*abrasion.x+.24*abrasion.w-.62*abrasion.z);
+    asphalt=laneFinish(asphalt,vec2f(side,t),vec2f(px,py),abrasion,detail,-edge);
     wear*=1.-max(.92*abrasion.y,.85*abrasion.z);
   }
   let arterial=step(4.8,reach);
@@ -223,6 +228,7 @@ fn detailStreet(p:vec2f, dx:vec2f, dz:vec2f, grain:f32, quality:f32, abrasion:ve
   let score=max(max(crack,joint),stripe(diagonal,.014,diagonalPixel));
   let bevel=max(max(repeatMark(t,1.85,.068,py),stripe(edge-1.78,.032,px)),stripe(diagonal,.045,diagonalPixel));
   concrete*=slab*(1.-.57*score+(.19-.4*abrasion.y)*(bevel-score))*(1.-.34*smoothstep(2.97,3.1,edge));
+  if(sidewalk>0. && quality>.5){concrete=slabFinish(concrete,vec2f(edge,t),vec2f(px,py),abrasion,detail);}
   let bump=repeatMark(t,.062,.027,py)*repeatMark(edge,.062,.027,px);
   concrete=mix(concrete,vec3f(.77,.44,.083)*grain*(.83+.43*bump),tactile);
   if(detail>0. && quality>.5){

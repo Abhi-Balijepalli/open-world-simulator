@@ -26,11 +26,13 @@ import { skyUniforms } from './climate.ts'
 import { fixtureSpan, fixtureFade } from './pavementShader.ts'
 import { stallWidth } from './urbanNetwork.ts'
 import { coarseRepeat, fineRepeat, surfaceWear, wearWGSL } from './pavementWear.ts'
+import { pavingFinishWGSL } from './groundFinish.ts'
 
 // Road coordinates are in meters. The four road attributes are half width,
 // first and last crossing setbacks, and surface type. Keep stripe widths and
 // offsets in sync with pavementShader.ts so both renderers fit the same ramps.
 const stripe = /* wgsl */ `
+${pavingFinishWGSL}
 fn band(d:f32, w:f32, px:f32) -> f32 {
   let h=max(.0001,px);
   return clamp((w-abs(d))/h+.5, 0., min(1.,2.*w/h));
@@ -81,6 +83,7 @@ fn streetFinish(st:vec2f, road:vec4f, raw:f32, field:vec4f, rough:f32, detail:f3
     let zebra=step(9.,span)*band(dist-1.65,1.425,px.y)*band(centered(st.x,1.2),.255,px.x);
     let stopBar=step(9.,span)*band(dist-4.26,.198,px.y)*step(0.,approach);
     let gutter=(1.-smoothstep(.309,.348,curb))*smoothstep(-.52,.7,dist);
+    base=laneFinish(base,vec2f(edge,st.y),px,abrasion,detail,curb);
     base=mix(base,vec3f(.163,.15,.139)*(.67+grit*.51),gutter);
     base*=1.-(.49*band(curb-.336,.016,px.x)+.55*(1.-smoothstep(0.,.11,curb)))*smoothstep(-1.,.15,dist);
     var white=max(max(lane,line)*openLane,max(zebra,stopBar)*smoothstep(.28,.4,curb));
@@ -144,6 +147,7 @@ fn walkFinish(st:vec2f, road:vec4f, raw:f32, field:vec4f, rough:f32, detail:f32,
   let v=(raw*.63+.142+kerb*.05)*(.83+field.w*.19+field.y*.14);
   var base=vec3f(v,v*.964,v*.919);
   var plate=0.;
+  var polish=0.;
   var bevel=vec2f(0.);
   if(road.w>1.5){
     let trim=edge>=road.x-.224;
@@ -164,7 +168,9 @@ fn walkFinish(st:vec2f, road:vec4f, raw:f32, field:vec4f, rough:f32, detail:f32,
     base*=1.+.82*abrasion.x-.43*abrasion.z+.16*abrasion.w;
     base*=1.-(.15+.37*field.z)*(1.-smoothstep(.005,.091,edge));
     base*=1.-(.31+.27*field.y)*smoothstep(2.98,3.11,edge);
-    bevel=vec2f(sign(edge-.24)*border+sign(edge-1.78)*centerCut,sign(line)*joint)*.32;
+    base=slabFinish(base,vec2f(edge,st.y),px,abrasion,detail);
+    bevel=vec2f((sign(edge-.24)*border+sign(edge-1.78)*centerCut)*sign(st.x),sign(line)*joint)*.39;
+    polish=detail*(.12*cut+.055*abrasion.w);
     plate=step(9.,road.z-road.y)*band(dist-1.66,1.25,px.y)*band(edge-.58,.34,px.x);
     let stud=fract(st*16.)-.5;
     let bump=band(length(stud),.215,max(px.x,px.y)*16.);
@@ -172,7 +178,7 @@ fn walkFinish(st:vec2f, road:vec4f, raw:f32, field:vec4f, rough:f32, detail:f32,
     base=mix(base,rubber,plate);
     bevel+=plate*stud*bump*2.;
   }
-  return mat3x3f(base,vec3f(mix(rough,.53,plate*.77),0.,1.),vec3f(bevel*detail,0.));
+  return mat3x3f(base,vec3f(mix(clamp(rough-polish,.35,.91),.53,plate*.77),0.,1.),vec3f(bevel*detail,0.));
 }
 ${stripe}`)
 

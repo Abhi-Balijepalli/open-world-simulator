@@ -1,4 +1,5 @@
-import { ShapeUtils, Vector2 } from 'three'
+import { ShapeUtils, Vector2, Vector3 } from 'three'
+import { markFacade, smithFacade, smithDormers } from './towerRelief.ts'
 import type { Point } from './world.ts'
 
 type Geometry = { positions: number[]; uv: number[]; colors: number[]; faces: number[][] }
@@ -225,7 +226,13 @@ export function towerDetails(
     const planes = [
       rect(x + 2.5, z, 29, 34),
       rect(x + 2.5, z, 29, 34),
-      rect(x + 1, z, 36.5, 35.5),
+      // At the hotel transition the north-west and south-east steel
+      // joints stand proud of the other two corners. Keeping all four
+      // on a rectangle would flatten both planes of every lower brace.
+      rect(x + 1, z, 36.5, 35.5).map((p, i) => {
+        const flare = i % 2 ? -0.9 : 0.32
+        return { x: p.x + Math.sign(p.x - x) * flare, z: p.z + Math.sign(p.z - z) * flare }
+      }),
       loop,
       loop.map((p) => ({ x: p.x + (p.z > z ? 1.2 : -2.4), z: p.z + (p.x > x ? 1.5 : -0.8) })),
     ]
@@ -245,13 +252,22 @@ export function towerDetails(
         upper = planes[k + 1]
       const lo = heights[k],
         hi = heights[k + 1]
-      skin(lower, lo, hi, palette[k], 0, upper)
       for (let i = 0; i < 4; i++) {
         const a = lower[i],
           b = upper[i],
           c = upper[(i + 1) % 4]
         strut(a, b, elevation(lo, a), elevation(hi, b), 0.39)
-        if (k) strut(a, c, elevation(lo, a), elevation(hi, c), 0.69, ivory)
+        const corners = [a, lower[(i + 1) % 4], c, b].map(
+          (p, j) => new Vector3(p.x, base + elevation(j < 2 ? lo : hi, p), p.z),
+        )
+        markFacade(g, corners, base, k, i, palette[k])
+        // The folded panels meet at a common steel knuckle. Lap the
+        // corner post and both diagonal channels behind the face plate.
+        if (k && (k + i) % 2 === 0) {
+          const y = elevation(lo, a)
+          box(a.x, a.z, 0.95, 0.95, y - 0.68, y + 0.68, steel)
+          box(a.x, a.z, 1.05, 1.05, y - 0.27, y + 0.27, ivory)
+        }
       }
     }
     const cap = planes[4]
@@ -559,12 +575,35 @@ export function towerDetails(
 
   // Smith Tower. Keep the 1914 office base independent of the narrow shaft.
   const top = h === 141 ? 117 : h
-  skin(loop, floor, top, [1.53, 1.53, 1.47], 2)
-  fins(loop, 0, top, ivory, 3.25, 0.32)
+  smithFacade(g, loop, base, bottom, h === 141)
   roof(loop, top, ivory)
-  for (let k = 0; k < 4; k++) rim(loop, top - 0.71 * k, 0.36, ivory, 1.02 + 0.007 * (4 - k))
+  // Corbel out below the observation floor, leaving its windows clear.
+  // Carry the same deep shadow line around the broad office roof.
+  const balcony = h === 141
+  const eave = balcony ? top - 3.86 : top
+  const flare = balcony ? 0.148 : 0.062
+  const course = (f: number) => scale(loop, 1 + flare * f)
+  let last = course(0),
+    y = eave - 1.28
+  for (const [f, drop] of [
+    [0.44, 1.08],
+    [0.44, 0.91],
+    [0.8, 0.58],
+    [0.8, 0.42],
+    [1, 0.36],
+    [1, 0],
+    [0, 0.04],
+  ]) {
+    const next = course(f)
+    skin(last, y, eave - drop, ivory, 5, next)
+    last = next
+    y = eave - drop
+  }
   if (h === 141) {
-    rim(loop, top - 5, 0.64, amber, 1.045, 6)
+    rim(loop, top, 0.48, ivory, 1.057)
+    skin(course(0.955), eave, eave + 0.48, granite)
+    skin(course(0.955), eave + 1.03, eave + 1.11, amber, 6)
+    fins(course(0.955), eave + 0.46, eave + 1.1, steel, 1.64, 0.056)
     const tip = scale(loop, 0.105)
     skin(scale(loop, 1.03), 117, 138, ivory, 5, tip)
     for (let i = 0; i < loop.length; i++) {
@@ -579,31 +618,7 @@ export function towerDetails(
         rect(b.x, b.z, 0.14, 0.14),
       )
     }
-    // Set dormer windows into the four sloping faces, just above the cornice.
-    for (const side of [-1, 1]) {
-      for (const [alongX, r] of [
-        [1, 7.65],
-        [0, 9.68],
-      ]) {
-        for (const u of [-3.65, 0, 3.65]) {
-          const cx = x + (alongX ? side * r * 0.852 : u),
-            cz = z + (alongX ? u : side * r * 0.852)
-          const w = alongX ? 1.17 : 2.08,
-            d = alongX ? 2.08 : 1.17
-          box(cx, cz, w, d, 119.36, 122.02, ivory)
-          box(
-            cx + (alongX ? side * 0.14 : 0),
-            cz + (alongX ? 0 : side * 0.14),
-            w - 0.18,
-            d - 0.18,
-            119.59,
-            121.73,
-            black,
-          )
-          skin(rect(cx, cz, w + 0.21, d + 0.21), 122, 123.12, steel, 5, rect(cx, cz, 0.14, 0.14))
-        }
-      }
-    }
+    smithDormers(g, loop, x, z, base + 117)
     box(x, z, 2.1, 2.1, 138, 139.4, steel)
     box(x, z, 1.56, 1.56, 139.4, 141, blue, 6)
   }

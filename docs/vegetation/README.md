@@ -12,6 +12,8 @@ The [northern survey](../north-geography.md) supplies 22,998,868 returns. Run `p
 
 The renderer groups trees in 384 m cells before checking individual visibility. Near ground, [grass clumps](../../src/grassland.ts) follow the same terrain triangles as the pilot. Ten curved blades per instance bend with a spatial wind field. Roots taper below the terrain on slopes. The program samples local green cover and rejects road surfaces, buildings and modeled landmarks. Green rooftops, tree canopy and baked aerial shadows can confuse this inference. Individual blades receive shadows without casting them.
 
+The [Seattle Center lawn photographs](https://www.seattlecenter.com/Documents/About/PlansAndProjects/SeattleCenter-SiteStandards-2022_Part2.pdf#page=49) informed the turf palette. A [procedural pattern in world coordinates](../../src/groundFinish.ts) makes drier areas appear warmer and shorter, with the same broad patches on the terrain and the individual clumps. The pattern simulates local variation without measuring soil moisture. Run `node --experimental-strip-types --test tests/grassPatch.test.mjs` to check blade shape, placement and color variation.
+
 ## Runtime asset inventory
 
 The Emerald City team created the procedural meshes and textures under [Apache 2.0](../../LICENSE). Retain the repository license and notices when redistributing. The mapping products cited above are credited to USGS and USDA. The 249,042-byte crown file contains only measured and inferred values. The meshes and maps below ship as generator code with no additional binary downloads. All are visual assets with no collision geometry.

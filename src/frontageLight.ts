@@ -6,7 +6,16 @@ export const frontageSpan = 240
 const radius = frontageSpan / 2
 // 30 m is exactly 96 texels. Re-centering preserves subpixel alignment.
 const step = 30
-type Pane = { x: number; z: number; dx: number; dz: number; tile: number; house: boolean }
+type Pane = {
+  x: number
+  y: number
+  z: number
+  dx: number
+  dz: number
+  tile: number
+  house: boolean
+  door: boolean
+}
 
 // Read the display windows once from the same ranges as the façade mesh.
 // Mask coordinates exclude signs, awnings and painted frames. The two
@@ -23,7 +32,17 @@ export function displayWindows(faces: number[], first: number, positions: number
       dz = positions[3 * r + 2] - z
     const tile = Math.floor(uv[2 * l] * 8)
     const house = tile === 6 && uv[2 * l + 1] < 0.6875
-    windows.push({ x: x + 0.5 * dx, z: z + 0.5 * dz, dx, dz, tile, house })
+    const door = !house && uv[2 * l + 1] < 0.6875
+    windows.push({
+      x: x + 0.5 * dx,
+      y: positions[3 * l + 1],
+      z: z + 0.5 * dz,
+      dx,
+      dz,
+      tile,
+      house,
+      door,
+    })
     j += 3
   }
   return windows.length ? windows : undefined

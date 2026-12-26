@@ -2,6 +2,7 @@ import * as T from 'three'
 import { sharedStreetProfiles } from './streetProfiles.ts'
 import { asphaltTexture } from './streetTextures.ts'
 import { surfaceWear, wearGLSL } from './pavementWear.ts'
+import { pavingFinishGLSL } from './groundFinish.ts'
 
 // The table and material texture are shared by the central and outer DEM.
 const data = sharedStreetProfiles()
@@ -39,6 +40,7 @@ export const streetInk = /* glsl */ `
 uniform highp usampler2D streetCells, streetRefs;
 uniform sampler2D streetProfiles, asphalt;
 ${wearGLSL}
+${pavingFinishGLSL}
 
 // Box-filter a stripe in meters. At grazing angles a 12 cm paint line only
 // covers a fraction of a pixel, so conserve that area instead of flickering.
@@ -137,6 +139,7 @@ vec4 detailStreet(vec2 p,vec2 dx,vec2 dz,float grain,vec4 abrasion) {
     float seam=stripe(cut,.025,max(pixelX,pixelY));
     surface*=1.-trenchMask*(.3*(1.-smoothstep(-.01,.01,cut))+.41*seam);
     surface*=max(.22,1.+.98*abrasion.x+.24*abrasion.w-.62*abrasion.z);
+    surface=laneFinish(surface,vec2(side,t),vec2(pixelX,pixelY),abrasion,detail,-edge);
     wear*=1.-max(.92*abrasion.y,.85*abrasion.z);
   }
 
@@ -202,6 +205,7 @@ vec4 detailStreet(vec2 p,vec2 dx,vec2 dz,float grain,vec4 abrasion) {
   float score=max(max(crack,joint),stripe(diagonal,.014,diagonalPixel));
   float bevel=max(max(repeatMark(t,1.85,.068,pixelY),stripe(edge-1.78,.032,pixelX)),stripe(diagonal,.045,diagonalPixel));
   concrete*=slab*(1.-.57*score+(.19-.4*abrasion.y)*(bevel-score))*(1.-.34*smoothstep(2.97,3.1,edge));
+  if(edge>0. && quality>.5) concrete=slabFinish(concrete,vec2(edge,t),vec2(pixelX,pixelY),abrasion,detail);
   float bump=repeatMark(t,.062,.027,pixelY)*repeatMark(edge,.062,.027,pixelX);
   concrete=mix(concrete,vec3(.77,.44,.083)*grain*(.83+.43*bump),tactile);
   if(detail>0. && quality>.5){

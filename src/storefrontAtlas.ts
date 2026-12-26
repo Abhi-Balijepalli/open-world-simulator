@@ -7,6 +7,11 @@ export type Swatch = readonly [number, number, number, number]
 export const trim: Swatch = [1984, 976, 64, 48]
 export const linen: Swatch = [0, 976, 512, 48]
 export const stripes: Swatch = [512, 976, 512, 48]
+// Reserved end of the third glyph row, beyond the last character.
+export const aggregate: Swatch = [1152, 920, 512, 56]
+export const kickPlate: Swatch = [1664, 920, 256, 56]
+export const lantern: Swatch = [1920, 920, 64, 56]
+export const vent: Swatch = [1984, 920, 64, 56]
 export const glassTile = (i: number, door = false): Swatch => [i * 256, door ? 320 : 0, 256, 320]
 export const legend = (i: number): Swatch => [(i % 8) * 256, 640 + Math.floor(i / 8) * 84, 256, 84]
 export const icon = (i: number): Swatch => [1024 + i * 60, 976, 60, 48]
@@ -174,6 +179,37 @@ function artwork(c: CanvasRenderingContext2D, rooms?: CanvasImageSource) {
     } = glyph(ch)
     label(ch, x + width / 2, y + 41, 35, width - 8)
   }
+  let state = 73
+  const grain = () => ((state = (Math.imul(state, 1664525) + 1013904223) | 0) >>> 0) / 4294967296
+  tile(aggregate, () => {
+    rect(0, 0, 512, 56, grade(0, 56, '#686362', '#eee8df', '#d4cdc1', '#655c54'))
+    for (let i = 0; i < 6800; i++) {
+      const x = grain() * 512,
+        y = grain() * 56
+      rect(x, y, 0.5 + grain() * 2, 0.7 + grain(), grain() < 0.56 ? '#341e1244' : '#ffffff77')
+    }
+    for (let x = 64; x < 512; x += 128) {
+      rect(x, 0, 1.4, 56, '#40382f')
+      rect(x + 1.5, 0, 1, 56, '#fff3dd')
+    }
+  })
+  tile(kickPlate, () => {
+    rect(0, 0, 256, 56, grade(0, 56, '#292728', '#fcecd5', '#b3a387', '#ebdaba', '#5a5050'))
+    for (let j = 0; j < 84; j++) rect(grain() * 48, grain() * 56, grain() * 230, 0.75, '#2e2b2f28')
+    for (const x of [10, 246])
+      for (const y of [9, 47]) {
+        rect(x, y, 3, 3, '#423731')
+        rect(x, y, 2, 1, '#fff')
+      }
+  })
+  tile(lantern, () => {
+    rect(0, 0, 64, 56, grade(0, 56, '#d88941', '#fff9ec', '#ffe3a0', '#ed9e44'))
+    for (let x = 0; x < 64; x += 5) rect(x, 0, 1.6, 56, '#b25c2338')
+  })
+  tile(vent, () => {
+    rect(0, 0, 64, 56, '#141414')
+    for (let y = 3; y < 56; y += 6) rect(0, y, 64, 3, grade(y, 3, '#eee4dc', '#817469'))
+  })
   for (const cloth of [linen, stripes]) {
     tile(cloth, () => {
       rect(0, 0, 512, 48, grade(0, 48, '#807d75', '#ebeade', '#fffef8'))
@@ -201,6 +237,7 @@ export function storefrontMaterial() {
     artwork(art, rooms)
     // No emission on metal frames, thresholds and fabric.
     c.drawImage(canvas, 0, 0, 2048, 976, 0, 0, 1024, 488)
+    for (const [x, y, w, h] of [aggregate, kickPlate, vent]) c.clearRect(x / 2, y / 2, w / 2, h / 2)
     c.drawImage(canvas, 1024, 976, 960, 48, 512, 488, 480, 24)
     // The residential tile is dim. Keep the illuminated side panes richer
     // than the neighboring blinds, and retain dark metal and timber edges.

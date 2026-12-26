@@ -38,6 +38,7 @@ export function facadeAtlas(
   const rand = random(913 + style * 41)
   // Preserve the existing locations of vents, glass coatings and drains.
   const patina = random(9643 + style * 23)
+  const rain = random(6089 + style * 379)
   function fill(color: string | CanvasGradient, x: number, y: number, w: number, h: number) {
     c.fillStyle = color
     c.fillRect(x, y, w, h)
@@ -152,17 +153,17 @@ export function facadeAtlas(
   }
   // Water gathers under the ends of projecting masonry and washes down
   // in a soft fan with thinner mineral trails inside it.
-  function runoff(x: number, y: number, length: number) {
-    const h = length * (0.46 + 0.54 * rand())
-    const w = 0.036 + 0.124 * rand()
+  function runoff(x: number, y: number, length: number, rng = rand, spread = 1) {
+    const h = length * (0.46 + 0.54 * rng())
+    const w = (0.036 + 0.124 * rng()) * spread
     fill(ramp(y, h, '#231a1447', '#31291b18', '#31291b00'), x - w * 0.5, y, w, h)
     for (let i = 0; i < 4; i++) {
-      const drop = h * (0.3 + rand() * 0.7)
+      const drop = h * (0.3 + rng() * 0.7)
       fill(
         ramp(y, drop, i === 0 ? '#fff2cb41' : '#19181137', '#221a1100'),
-        x + (rand() - 0.5) * w * 1.5,
+        x + (rng() - 0.5) * w * 1.5,
         y,
-        0.009 + rand() * 0.024,
+        0.009 + rng() * 0.024,
         drop,
       )
     }
@@ -262,8 +263,10 @@ export function facadeAtlas(
             fill('#d1ebf645', x + 0.063, top + h - 0.014, span - 0.112, 0.013)
           }
           // Pressure equalisation slots under the glazing sill.
-          for (const u of [0.19, 0.81])
+          for (const u of [0.19, 0.81]) {
             fill('#081219bd', x + span * u - 0.044, y + 3.268, 0.088, 0.018)
+            if (rain() < 0.49) runoff(x + span * u, y + 3.286, 0.29, rain, 0.56)
+          }
           fill('#121b2180', x, y + 3.72, span, 0.024)
           fill('#abbdc462', x, y + 3.744, span, 0.012)
           if (rand() < 0.22) vent(x + 0.21, y + 3.39, 1.18)
@@ -286,6 +289,7 @@ export function facadeAtlas(
             fill('#fffcec60', x + span * u - 0.018, y + 3.576, 0.07, 0.012)
             fill('#5f574997', x + span * u, y + 3.536, 0.034, 0.034)
             fill('#fff7e98b', x + span * u, y + 3.57, 0.034, 0.011)
+            if (rain() < 0.53) runoff(x + span * u + 0.017, y + 3.58, 0.37, rain, 0.73)
           }
           if (rand() < 0.29) vent(x + 0.37, y + 3.407, 1.26)
           runoff(x + 0.121, y + 3.248, 0.49)
@@ -310,6 +314,11 @@ export function facadeAtlas(
           fill('#372e217e', edge, top, 0.013, pitch)
           fill('#ffffef85', edge + 0.013, top + 0.011, 0.012, pitch - 0.012)
           fill('#4437332b', edge - 0.035, top + 0.018, 0.035, pitch - 0.032)
+          // Nail heads sit just above the exposed edge of each lap.
+          for (const nail of [edge - 0.042, edge + 0.054]) {
+            fill('#32291d80', nail, top + pitch - 0.049, 0.015, 0.013)
+            fill('#ede7d096', nail, top + pitch - 0.036, 0.015, 0.009)
+          }
         }
         fill(across(x, 0.19, '#231b166b', '#31291b00'), x, y, 0.19, floor)
         metal(x, y, 0.058, floor, true)
@@ -328,6 +337,9 @@ export function facadeAtlas(
         sill(x + 0.38, y + 2.544, 3.24, 0.083)
       } else {
         const w = span - 1
+        // Broader streaks on the brickwork clear of the metal jambs.
+        for (const edge of [x + 0.32, x + span - 0.32])
+          if (rain() < 0.51) runoff(edge, y + 0.62, 2.14, rain, 1.4)
         sill(x + 0.295, y + 0.46, w + 0.41, 0.16)
         opening(x + 0.5, y + 0.805, w, 2.1)
         metal(x + span * 0.5 - 0.039, y + 0.805, 0.078, 2.1)
