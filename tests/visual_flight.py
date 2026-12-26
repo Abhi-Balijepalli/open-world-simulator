@@ -152,6 +152,7 @@ def run(page, args, browser):
         assert ev("Array.from(sim.climate.options,o=>o.text)") == [
             "Puget Sound sunset",
             "Marine mist",
+            "Aurora dusk",
         ]
     if not args.bench_only:
         ev(LOCK)
@@ -171,6 +172,8 @@ def run(page, args, browser):
             ev("window.fixed=[-139,188,-302,-.016,-.165];sim.home()")
             key("t")
             shot("marine-mist")
+            key("t")
+            shot("aurora-dusk")
             key("t")
         ev("unlock()")
         key("r")

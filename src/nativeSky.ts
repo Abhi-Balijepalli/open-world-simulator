@@ -13,6 +13,7 @@ import {
   uniformArray,
   wgslFn,
 } from 'three/tsl'
+import { auroraWGSL } from './aurora.ts'
 import { skyUniforms } from './climate'
 import { ballardCenter } from './ballardBridge'
 
@@ -26,7 +27,7 @@ fn marineLayers(p:vec2f, tiles:texture_2d<f32>, linear:sampler) -> f32 {
   return .5*marineNoise(p,tiles,linear)+.25*marineNoise(p*2.2,tiles,linear)
     +.15*marineNoise(p*4.1,tiles,linear)+.1*marineNoise(p*9.,tiles,linear);
 }
-fn skyLight(d:vec3f, altitude:f32, solar:vec3f, haze:vec3f, weather:vec4f,
+fn skyLight(d:vec3f, altitude:f32, solar:vec3f, haze:vec3f, weather:vec4f, aurora:f32,
   hdr:texture_2d<f32>, pano:sampler, tiles:texture_2d<f32>, linear:sampler) -> vec3f {
   let t=weather.x;
   let storm=weather.y;
@@ -76,6 +77,7 @@ fn skyLight(d:vec3f, altitude:f32, solar:vec3f, haze:vec3f, weather:vec4f,
   light+=vec3f(1.,.50,.14)*(.28*pow(sun,23.)+.92*pow(sun,415.)+
     21.*smoothstep(.999946,.999979,sun))*(1.-storm);
   light=mix(light,haze,.92*smoothstep(.05,.39,storm)*(1.-smoothstep(.04,.38,h)));
+  ${auroraWGSL}
   return mix(light,vec3f(.009,.021,.067),clamp(altitude/18000.,0.,1.)*(.44+.54*smoothstep(.02,.45,h)));
 }
 fn atHorizon(d:vec3f, col:vec3f, haze:vec3f, solar:vec3f, width:f32)->vec4f {
@@ -85,10 +87,10 @@ fn atHorizon(d:vec3f, col:vec3f, haze:vec3f, solar:vec3f, width:f32)->vec4f {
 `
 
 const sky = wgslFn(/* wgsl */ `
-fn seattleSky(p:vec3f, eye:vec3f, solar:vec3f, haze:vec3f, weather:vec4f,
+fn seattleSky(p:vec3f, eye:vec3f, solar:vec3f, haze:vec3f, weather:vec4f, aurora:f32,
   hdr:texture_2d<f32>, pano:sampler, tiles:texture_2d<f32>, linear:sampler)->vec4f {
   let d=normalize(p-eye);
-  let col=skyLight(d,eye.y,solar,haze,weather,hdr,pano,tiles,linear);
+  let col=skyLight(d,eye.y,solar,haze,weather,aurora,hdr,pano,tiles,linear);
   return atHorizon(d,col,haze,solar,.033);
 }
 ${atmosphere}`)
@@ -113,7 +115,7 @@ const waterfront = /* wgsl */ `
 `
 const sea = (reflect: boolean) =>
   wgslFn(/* wgsl */ `
-fn elliottBay(p:vec3f, eye:vec3f, solar:vec3f, haze:vec3f, weather:vec4f,
+fn elliottBay(p:vec3f, eye:vec3f, solar:vec3f, haze:vec3f, weather:vec4f, aurora:f32,
   hdr:texture_2d<f32>, pano:sampler, tiles:texture_2d<f32>, linear:sampler,
   ferry:vec2f, lane:f32${reflect ? ', projection:mat4x4f, shore:texture_2d<f32>, screenSampler:sampler, coast:vec2f' : ''})->vec4f {
   let d=normalize(p-eye);
@@ -137,7 +139,7 @@ fn elliottBay(p:vec3f, eye:vec3f, solar:vec3f, haze:vec3f, weather:vec4f,
   let reflected=reflect(d,normal);
   let fresnel=pow(1.-clamp(abs(dot(d,normal)),0.,1.),5.);
   let toward=clamp(dot(reflected,solar),0.,1.);
-  let clouds=skyLight(reflected,eye.y,solar,haze,weather,hdr,pano,tiles,linear);
+  let clouds=skyLight(reflected,eye.y,solar,haze,weather,aurora,hdr,pano,tiles,linear);
   let tint=vec3f(.014,.033,.065)*(.42+waves*.91)*(1.-storm*.65);
   let blue=vec3f(.054,.131,.232)*(.17+min(.67,dot(clouds,vec3f(.15,.49,.36))));
   var radiance=mix(blue,clouds*vec3f(.74,.70,.64),.16+.84*pow(toward,12.));
@@ -191,6 +193,7 @@ function bridgeShift({ x, y, z }: T.Vector3) {
 // The original environment closure still advances the simulation clock,
 // ferry positions and quality flags. Replace just the two draw materials.
 export function nativeSky(scene: T.Scene) {
+  const aurora = uniform(0)
   const weather = uniform(new T.Vector4())
   const blank = new T.DataTexture(new Uint8Array([217, 217, 217, 255]), 1, 1)
   blank.wrapS = T.RepeatWrapping
@@ -216,6 +219,7 @@ export function nativeSky(scene: T.Scene) {
       solar,
       haze,
       weather,
+      aurora,
       hdr,
       pano: sampler(hdr),
       tiles,
@@ -253,6 +257,7 @@ export function nativeSky(scene: T.Scene) {
     setReflection?.()
     const u = skyUniforms
     hdr.value = u.skyMap.value ?? blank
+    aurora.value = u.aurora.value
     weather.value.set(
       source.time.value,
       u.storm.value,

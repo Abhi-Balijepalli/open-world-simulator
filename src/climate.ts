@@ -9,18 +9,39 @@ import skyURL from '../assets/environment/belfast_sunset_puresky_2k.hdr?url'
 const sunset = {
   az: -2.55,
   el: 0.052,
-  tint: 0xffb05e,
-  sun: 4.56,
-  ambient: 1.04,
+  tint: 0xffbd81,
+  sun: 4.14,
+  ambient: 1.27,
   haze: 0x647a91,
   density: 0.000157,
   cloud: 0,
+  aurora: 0,
   night: 0.57,
 }
 
 export const conditions = [
   { ...sunset, name: 'Puget Sound sunset' },
-  { ...sunset, name: 'Marine mist', cloud: 0.39, sun: 1.12, haze: 0x89919e, density: 0.00089 },
+  {
+    ...sunset,
+    name: 'Marine mist',
+    cloud: 0.39,
+    sun: 1.12,
+    haze: 0x89919e,
+    density: 0.00074,
+    ambient: 1.44,
+  },
+  {
+    ...sunset,
+    name: 'Aurora dusk',
+    cloud: 0.112,
+    sun: 2.54,
+    tint: 0xffb68f,
+    ambient: 1.42,
+    haze: 0x677e9f,
+    density: 0.000255,
+    night: 0.74,
+    aurora: 1,
+  },
 ]
 export const skyUniforms = {
   solar: { value: new T.Vector3() },
@@ -28,6 +49,7 @@ export const skyUniforms = {
   skyMap: { value: null as T.Texture | null },
   hasSky: { value: false },
   storm: { value: 0 },
+  aurora: { value: 0 },
   darkness: { value: 0 },
   highDetail: { value: 2 },
 }
@@ -71,8 +93,8 @@ export function daylight(
       sun.color.set(cfg.tint)
       sun.intensity = cfg.sun
       fill.intensity = cfg.ambient
-      fill.color.set(0xb7ceef)
-      fill.groundColor.set(0xa89f99)
+      fill.color.set(cfg.aurora ? 0xa7dcef : 0xbad6fb)
+      fill.groundColor.set(cfg.aurora ? 0x967ea9 : 0xb0a8a5)
       scene.environmentRotation.y = 0.688 - cfg.az
       const size = [512, 1024, 2048, 4096][quality]
       if (size !== sun.shadow.mapSize.x) {
@@ -128,6 +150,7 @@ export function daylight(
     const edge = margin(eye).haze
     // Suppress the outer imagery seam behind the same marine layer used
     // by the sky and Sound, while leaving the user's weather setting intact.
+    u.aurora.value = cfg.aurora * (1 - edge)
     u.storm.value = cfg.cloud + (0.76 - cfg.cloud) * edge
     u.horizon.value.set(cfg.haze).lerp(bank, edge)
     if (!wet) {

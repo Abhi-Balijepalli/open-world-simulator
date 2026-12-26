@@ -247,14 +247,16 @@ try {
     // The development benchmark harness preselects a tier for matched runs.
     if (import.meta.env.DEV && launch.has('qa') && Number.isInteger(quality))
       pref.selectedIndex = clamp(settings.length === 3 && quality > 0 ? quality + 1 : quality, 0, 3)
-    climate.selectedIndex = settings[4] === 'sunset' && sky === 1 ? 1 : 0
+    climate.selectedIndex =
+      settings[4] === 'sunset' && Number.isInteger(sky) && conditions[sky] ? sky : 0
     sensitivity.value = look
     hints.checked = show
     if (typeof settings[5] === 'boolean') cameraMotion.checked = settings[5]
   }
 } catch {}
 preferences()
-el('activeApi').textContent = `${backend.name} · ${pref.options[pref.selectedIndex].text.split(' · ')[0]}`
+el('activeApi').textContent =
+  `${backend.name} · ${pref.options[pref.selectedIndex].text.split(' · ')[0]}`
 for (const input of [climate, pref, sensitivity, hints, cameraMotion]) input.onchange = preferences
 window.onresize = resize
 check.onclick = () => {

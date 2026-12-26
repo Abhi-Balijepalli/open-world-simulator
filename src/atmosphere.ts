@@ -1,3 +1,5 @@
+import { auroraGLSL } from './aurora.ts'
+import { marineBanks } from './marineBanks.ts'
 import { crossing, ferryZ } from './ferryRoute'
 import { waterView } from './reflections'
 import { skyUniforms } from './climate'
@@ -54,7 +56,7 @@ function surface(sky: boolean, tex: T.Texture) {
     uniform float mirrorWeight;
     uniform vec2 crossings[7];
     uniform bool hasSky;
-    uniform float darkness,storm;
+    uniform float darkness,storm,aurora;
     uniform vec3 solar,horizon;
     // A measured, continuous HDR sky provides cloud structure. Keep the
     // western solar glow and softer eastern twilight distinct at every angle.
@@ -114,6 +116,7 @@ function surface(sky: boolean, tex: T.Texture) {
       L+=vec3(.135,.049,.017)*belt*(.38+.88*rim+.20*silver);
       L+=vec3(1.,.50,.14)*(.28*pow(sun,23.)+.92*pow(sun,415.)+21.*smoothstep(.999946,.999979,sun))*(1.-storm);
       L=mix(L,horizon,.92*smoothstep(.05,.39,storm)*(1.-smoothstep(.04,.38,h)));
+      ${auroraGLSL}
       return mix(L,vec3(.009,.021,.067),alt*(.44+.54*smoothstep(.02,.45,h)));
     }
     void main(){
@@ -270,6 +273,7 @@ export function environment(scene: T.Scene) {
   ocean.rotation.x = -Math.PI / 2
   ocean.renderOrder = 9
 
+  const banks = marineBanks(scene)
   const boat = ferry(),
     plane = jet()
   const ships = Array.from({ length: crossing.lanes }, () => boat.clone()),
@@ -277,6 +281,7 @@ export function environment(scene: T.Scene) {
   for (const ship of ships) ship.name = 'Ferry'
   scene.add(...ships, ...jets)
   return (t: number, camera: T.Camera, ultra = false) => {
+    banks(t, camera.position, skyUniforms.storm.value, skyUniforms.aurora.value)
     sky.position.copy(camera.position)
     air.uniforms.time.value = water.uniforms.time.value = t
     air.uniforms.ultra.value = water.uniforms.ultra.value = ultra
