@@ -30,6 +30,8 @@ import {
 import { particleScale, particleHalfHeight, restOn, type SecondaryContact } from './particles'
 import type { WeaponCue } from './weaponAudio'
 import { aimDirection } from './reticle.ts'
+import { pedestrianTargets, strikePedestrian } from './urbanTraffic'
+import { hitCar, streetHit } from './streetTargets.ts'
 
 // Successive shots excavate the floor of the same recess. Build one
 // larger opening on that face so the old back wall cannot cap a new cut.
@@ -362,10 +364,36 @@ export function damage(
     }
     return trace(index, nearest, true)
   }
+  // Clip to solid geometry before testing streamed actors. Scans and weapon
+  // fire use the same silhouettes, including through a newly opened wall.
+  function shot(limit: number) {
+    const solid = firstSurface(limit)
+    const street = streetHit(ray, pedestrianTargets(), solid?.distance ?? limit)
+    return street ?? solid
+  }
+  function streetImpact(
+    target: NonNullable<ReturnType<typeof streetHit>>,
+    point: T.Vector3,
+    joules: number,
+  ) {
+    const { x, y, z } = point
+    const power = (joules / 6300000) ** 0.25
+    cue?.('impact', power, { x, y, z })
+    if ('person' in target) {
+      const { x: dx, z: dz } = ray.direction
+      strikePedestrian(target.person, dx, dx || dz ? dz : 1, 1.15 + 0.65 * power)
+      fx.emit('dust', x, target.person.y + 0.065, z, 6, 2)
+      return 'Pedestrian hit'
+    }
+    hitCar(target.car, ray, target.distance, power * 1.8)
+    fx.emit('spark', x, y, z, Math.round(16 + 20 * power), 14)
+    fx.emit('smoke', x, y, z, 6, 4)
+    return 'Vehicle hit'
+  }
   function sight(camera: T.Camera) {
     camera.getWorldPosition(ray.origin)
     aimDirection(camera, ray.direction)
-    return firstSurface(range)
+    return shot(range)
   }
 
   // Report only confirmed contacts. The ray and its endpoint are reused for
@@ -433,11 +461,12 @@ export function damage(
       }
       ray.origin.copy(origin)
       ray.direction.copy(direction).normalize()
-      const target = firstSurface(range)
+      const target = shot(range)
       ray.at(target?.distance ?? range, endpoint)
       if (!target) return miss
       const charge = clamp(strength, 0, 1)
       const joules = 700000 + 5600000 * charge ** 2
+      if (!('index' in target)) return streetImpact(target, endpoint, joules)
       const water = weaponContact(target, endpoint, joules)
       if (target.name) return target.name + ' • Protected'
       if (target.index < 0) {
@@ -459,13 +488,18 @@ export function damage(
       // Include the exact endpoint even if normalizing the final segment
       // moved it a fraction of a micrometre off the selected wall.
       const limit = distance + 1e-6
-      // Use the pilot's grid with zero radius and half-height for short
-      // sweeps. This also catches roof fixtures along the curved approach.
+      // Both rockets lock to the original support. The first blast can
+      // excavate the shared endpoint before the second rocket arrives.
       const { index, t } = sweep(ray.origin, ray.at(limit, end), 0, 0)
-      const target = trace(index, t * limit, true)
+      const solid = trace(index, t * limit, true)
+      const target = streetHit(ray, pedestrianTargets(), solid?.distance ?? limit) ?? solid
       if (!target) return false
       const { x, y, z } = ray.at(target.distance, contact)
       const joules = 450000
+      if (!('index' in target)) {
+        streetImpact(target, contact, joules)
+        return true
+      }
       const water = weaponContact(target, contact, joules)
       if (target.index >= 0 && buildings[target.index].hp) {
         impact(target.index, { x, y, z, joules })
@@ -480,6 +514,16 @@ export function damage(
     use(camera: T.Camera, tool: number, endpoint?: T.Vector3) {
       const target = sight(camera)
       const point = ray.at(target?.distance ?? 220, endpoint ?? contact)
+      if (target && !('index' in target)) {
+        if (tool === 2)
+          return (
+            ('person' in target ? 'Pedestrian' : 'Vehicle') +
+            ' • ' +
+            Math.round(target.distance) +
+            ' m'
+          )
+        return streetImpact(target, point, tool === 1 ? 2200000 : 450000)
+      }
       if (tool === 2 && ray.origin.y < 0) {
         if (!target) return 'Open water'
         const surface = 'surface' in target ? target.surface : target.name || 'Structure'

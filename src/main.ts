@@ -16,6 +16,7 @@ import { districtName, margin } from './flightArea'
 import { inspection } from './inspection'
 import { flightToggle } from './flightToggle'
 import { pilotWeapons } from './pilotWeapons'
+import { streetCars, bridgeCars, resetImpacts } from './streetTargets.ts'
 import { streetParticles } from './streetParticles'
 import { pilotProbe } from './pilotProbe'
 import { renderBackend, firstFrame } from './renderBackend'
@@ -678,6 +679,7 @@ el('replay').onclick = () => {
 }
 el('reset').onclick = () => {
   resetPedestrians()
+  resetImpacts()
   cleanup.reset()
   streetscape.clutter.reset()
   physics.reset()
@@ -1193,6 +1195,7 @@ if (import.meta.env.DEV && new URLSearchParams(location.search).has('qa')) {
       visits,
       pedestrianCoverage,
       pedestrianTargets,
+      vehicleTargets: () => [...streetCars.visible, ...bridgeCars.visible],
       melee: melee.combo,
       trafficContacts,
       cleanup,

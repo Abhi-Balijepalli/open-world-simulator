@@ -1,6 +1,7 @@
 import * as T from 'three'
 import type { Road } from './urbanNetwork.ts'
 import { random } from './world.ts'
+import { braking } from './streetTargets.ts'
 
 // Waypoints select a connected chain of SDOT records. Coordinates are rounded
 // to a meter for readability. Only surveyed vertices feed the actual curve.
@@ -111,6 +112,11 @@ export function advance(route: Circuit, t: number, dt: number) {
     for (const signal of stops) {
       const gap = (signal.at - car.at + length) % length
       if (gap < clearance && lightState(t, signal.phase) !== 'green') clearance = gap
+    }
+    if (braking(car, t)) {
+      car.speed = 0
+      car.braking = true
+      continue
     }
     const target = Math.min(car.cruise, Math.sqrt(Math.max(0, 2 * 3.25 * clearance)))
     car.braking = car.speed < 0.36 || target < car.speed - 0.15

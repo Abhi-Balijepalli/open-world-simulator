@@ -3,6 +3,7 @@ import { automobile, rollingWheel, vehiclePose, mountWheels } from './urbanVehic
 import { northRoute } from './northTraffic.ts'
 import { random } from './world.ts'
 import { bridgeMotors } from './flightAudio'
+import { braking, bridgeCars } from './streetTargets.ts'
 
 let update: ((time: number, eye: T.Vector3) => void) | undefined
 export function tickBallardTraffic(time: number, eye: T.Vector3) {
@@ -55,23 +56,26 @@ export function ballardTraffic(
   const route = northRoute(frame, from, to, height)
   const { length, surface } = route
   let soundId = 0
-  const lanes = [-4.8, -1.6, 1.6, 4.8].flatMap((x) => {
+  const lanes = [-4.8, -1.6, 1.6, 4.8].map((x) => {
     const outside = Math.abs(x) > 2
     const n = Math.round(length / (outside ? 80 : 103))
     const speed = Math.sign(x) * (outside ? 10.7 : 13.3)
     return Array.from({ length: n }, (_, i) => ({
       x,
       speed,
+      delay: 0,
+      index: i,
       soundId: --soundId,
       offset: ((i + 0.72 * rand()) * length) / n,
       body: cars[Math.floor(rand() * cars.length)],
     }))
   })
+  const drivers = lanes.flat()
   const fleet = [...cars, tires]
   const start = scene.children.length
-  for (const body of cars) body.mount(scene, lanes.filter((car) => car.body === body).length)
-  tires.mount(scene, lanes.length * 4)
-  const shades = contactShadows(lanes.length)
+  for (const body of cars) body.mount(scene, drivers.filter((car) => car.body === body).length)
+  tires.mount(scene, drivers.length * 4)
+  const shades = contactShadows(drivers.length)
   scene.add(shades)
   const meshes = scene.children.slice(start)
   for (const mesh of meshes) {
@@ -83,8 +87,12 @@ export function ballardTraffic(
   const point = { x: 0, z: 0, dx: 0, dz: 0 }
   const range = 640
   let visible = false
+  let lastTime = 0
   update = (time, eye) => {
     bridgeMotors.clear()
+    bridgeCars.begin(time)
+    const dt = T.MathUtils.clamp(time - lastTime, 0, 0.1)
+    lastTime = time
     const near = route.near(eye, range)
     if (near !== visible) {
       visible = near
@@ -94,18 +102,33 @@ export function ballardTraffic(
     camera.position.copy(eye)
     for (const group of fleet) group.refresh(camera, 2, true)
     shades.count = 0
-    for (const car of lanes) {
-      const d = time * car.speed
-      const s = (((d + car.offset) % length) + length) % length
-      route.lane(s, car.x, point)
-      if ((point.x - eye.x) ** 2 + (point.z - eye.z) ** 2 + eye.y ** 2 > range ** 2) continue
-      vehiclePose(pose, point, Math.sign(car.x), surface)
-      car.body.move(pose)
-      bridgeMotors.record(car.soundId, eye, pose, Math.abs(car.speed), 'sedan')
-      mountWheels(tires, pose, -Math.abs(d) / 0.339, false, 0, undefined, undefined, surface)
-      pose.elements[13] += 0.028
-      shades.setMatrixAt(shades.count++, pose)
-    }
+    for (const lane of lanes)
+      for (const car of lane) {
+        // Preserve headway behind a stopped car, including across the route seam.
+        const sign = Math.sign(car.speed)
+        const leader = lane[(car.index + sign + lane.length) % lane.length]
+        const gap = ((leader.offset - car.offset) * sign + length) % length
+        const delay = car.delay
+        if (braking(car, time)) car.delay += dt
+        else car.delay = Math.max(delay, leader.delay - (gap - 6.4) / Math.abs(car.speed))
+        const d = (time - car.delay) * car.speed
+        const s = (((d + car.offset) % length) + length) % length
+        route.lane(s, car.x, point)
+        if ((point.x - eye.x) ** 2 + (point.z - eye.z) ** 2 + eye.y ** 2 > range ** 2) continue
+        vehiclePose(pose, point, Math.sign(car.x), surface)
+        const kind = cars.indexOf(car.body) % 2 ? 'sedan' : 'utility'
+        car.body.move(bridgeCars.body(car, kind, pose))
+        bridgeMotors.record(
+          car.soundId,
+          eye,
+          pose,
+          car.delay > delay ? 0 : Math.abs(car.speed),
+          kind,
+        )
+        mountWheels(tires, pose, -Math.abs(d) / 0.339, false, 0, undefined, undefined, surface)
+        pose.elements[13] += 0.028
+        shades.setMatrixAt(shades.count++, pose)
+      }
     shades.instanceMatrix.needsUpdate = true
   }
 }

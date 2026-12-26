@@ -85,6 +85,21 @@ function entry(origin: T.Vector3, delta: T.Vector3, planes: Plane[], margin: num
   return first
 }
 
+const localOrigin = new T.Vector3()
+const localDelta = new T.Vector3()
+const inversePose = new T.Matrix4()
+
+// A shot uses the visible body without the camera's protective padding.
+export function vehicleDistance(ray: T.Ray, pose: T.Matrix4, kind: CarBody, limit: number) {
+  inversePose.copy(pose).invert()
+  localOrigin.copy(ray.origin).applyMatrix4(inversePose)
+  ray.at(limit, localDelta).applyMatrix4(inversePose).sub(localOrigin)
+  let first = Infinity
+  for (const part of profiles[kind])
+    first = Math.min(first, entry(localOrigin, localDelta, part, 0))
+  return Math.max(0, first) * limit
+}
+
 export function cameraSweep() {
   const inverse = new T.Matrix4(),
     local = new T.Vector3(),

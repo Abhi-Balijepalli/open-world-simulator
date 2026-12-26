@@ -12,6 +12,7 @@ import { neighborhoodWalks, walkerBudget } from './neighborhoodWalks'
 import type { Building } from './buildings'
 import { trafficView } from './trafficView'
 import { cameraSweep, type CarBody } from './trafficCamera'
+import { streetCars } from './streetTargets.ts'
 import { random } from './world'
 import { pavementHeight, pavementKind } from './urbanSurface'
 import type { StreetEmitter } from './streetParticles'
@@ -634,11 +635,12 @@ export function cityTraffic(
     const near = (px: number, py: number, pz: number, radius: number) =>
       (px - x) ** 2 + ((py - y) * 0.65) ** 2 + (pz - z) ** 2 < (radius * scale) ** 2
     for (const group of motion) group.refresh(camera, quality, true)
+    streetCars.begin(t)
     shadow.count = 0
     for (const item of stationary) {
       const a = item.chassis.elements
       if (near(a[12], a[13], a[14], item.body.range))
-        item.body.move(item.chassis, undefined, item.dye)
+        item.body.move(streetCars.body(item, item.kind, item.chassis), undefined, item.dye)
       if (near(a[12], item.shadow.elements[13], a[14], 301))
         shadow.setMatrixAt(shadow.count++, item.shadow)
     }
@@ -647,7 +649,7 @@ export function cityTraffic(
       const { pos, car } = item
       if (!near(pos.x, 22, pos.z, item.range)) continue
       const m = chassis(item)
-      item.body.move(m, undefined, item.dye)
+      item.body.move(streetCars.body(car, item.kind, m), undefined, item.dye)
       districtMotors.record(item.soundId, camera.position, m, item.travel.speed, item.kind)
       // Tangents a wheelbase apart give the steering angle on bends.
       const { route, travel } = item
