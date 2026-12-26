@@ -9,7 +9,6 @@ const localFiles = [
   ['local-greeting', 'welcome-home.mp3', 'audio/mpeg'],
   ['local-intro', 'intro.mp3', 'audio/mpeg'],
   ['local-score', 'inbound.mp3', 'audio/mpeg'],
-  ['local-flight', 'flight.webm', 'video/webm'],
 ].map(([name, file, type]) => ({
   name,
   type,

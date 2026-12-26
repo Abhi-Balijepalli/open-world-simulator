@@ -1,7 +1,6 @@
 import { prepare } from './startup'
 import { pauseSound, preloadOpeningClip, stopOpeningClip, unlockSound } from './audioSession'
 import { shouldOpen } from './openingPolicy'
-import { hideFilm, preloadFilm } from './approachFilm'
 import { preloadPilot, releaseMedia } from './releaseMedia'
 
 const cover = document.getElementById('arrival')!
@@ -83,18 +82,12 @@ function prepareApproach() {
   // A Play gesture unlocks Web Audio. Only the first completed GPU frame
   // may start the clocks for the music, captions and opening camera.
   preloadOpeningClip()
-  preloadFilm()
-}
-
-function stopApproach() {
-  skip.hidden = true
-  hideFilm()
 }
 
 skip.onclick = () => {
   delete cover.dataset.opening
   stopOpeningClip()
-  stopApproach()
+  skip.hidden = true
 }
 
 function select(native: boolean) {
@@ -111,7 +104,7 @@ function failed() {
   if (!retry.hidden) return
   stopOpeningClip()
   pauseSound(true)
-  stopApproach()
+  skip.hidden = true
   cover.classList.add('error')
   cover.querySelector<HTMLElement>('.stepTrack')!.hidden = true
   document.getElementById('stepCount')!.hidden = true

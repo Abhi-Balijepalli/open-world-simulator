@@ -9,8 +9,8 @@ The **emerald** Firebase CLI alias selects `emerald-city-flight-a79d46`. The [Ho
 | Command | Result |
 | --- | --- |
 | `npm run dev` | Vite loads optional loopback files from `.tools/local-suits/`. |
-| `npm run build` | Portable open-source build with the bundled greeting, flight film and local file picker. |
-| `npm run hosting:build` | Rebuilds `dist/`, stages six pinned files, credits and notices, then verifies release contents. Requires the operator's separate media files. |
+| `npm run build` | Portable open-source build with the bundled greeting, live camera and local file picker. |
+| `npm run hosting:build` | Rebuilds `dist/`, stages five pinned files, credits and notices, then verifies release contents. Requires the operator's separate media files. |
 | `npm run hosting:emulate` | Serves the existing build at [127.0.0.1:5055](http://127.0.0.1:5055/) using an isolated demo project. |
 | `npm run hosting:publish` | Runs the checks again and publishes the current `dist/` to the live **emerald** site. |
 
@@ -40,21 +40,21 @@ After review, use `npm run hosting:publish`. Pass `-- --account EMAIL` when mult
 
 ## Hosted pack
 
-[The release inventory](../tools/hosting/pack.mjs) records source paths, SHA-256 digests and content-addressed URLs. The five inputs under `.tools/local-suits/` are DeltaPilot.glb, flight.webm, intro.mp3, inbound.mp3 and welcome-home.mp3. The sixth file is the checked-in trailer at `public/emerald-city.mp4`. The site serves these files publicly. The master video, original full recordings, source scene and raw maps stay outside the deployment.
+[The release inventory](../tools/hosting/pack.mjs) records source paths, SHA-256 digests and content-addressed URLs. The four inputs under `.tools/local-suits/` are DeltaPilot.glb, intro.mp3, inbound.mp3 and welcome-home.mp3. The fifth file is the checked-in trailer at `public/emerald-city.mp4`. The site serves these files publicly. The master video, original full recordings, source scene and raw maps stay outside the deployment.
 
-The [flight trailer](../public/emerald-city.mp4) uses 13 shots rendered in Chromium on WebGL 2 at Ultra. Each 2160 × 1215 frame is scaled to 1920 × 1080 at 60 fps. The trailer uses the game’s pilot, reactor and building physics, with camera paths, extra sparks and bloom for the film. Flight, beam and collapse effects accompany an edit of the supplied AC/DC recording “Shoot to Thrill” (Iron Man 2 Version). The separate game opening keeps its existing audio.
+The [flight trailer](../public/emerald-city.mp4) uses 12 shots rendered in Chromium on WebGL 2 at Ultra. Each 2160 × 1215 frame is scaled to 1920 × 1080 at 60 fps. The trailer uses the game’s pilot, reactor and building physics, with camera paths, extra sparks and bloom for the film. Flight, beam and collapse effects accompany an edit of the supplied AC/DC recording “Shoot to Thrill” (Iron Man 2 Version). The separate game opening keeps its existing audio.
 
 | Time | Shot sequence |
 | --- | --- |
-| 0:00–0:10 | Leave the Ballard Building, cross Ballard Bridge in clear afternoon light and fly south over Interbay and Queen Anne at golden hour. |
+| 0:00–0:10 | Fly in over Elliott Bay, bank toward the skyline and cross Queen Anne toward downtown. |
 | 0:10–0:15 | Pass the Space Needle and turn toward the camera at sunset. |
 | 0:15–0:23 | Charge the reactor, fire at the tower, follow the falling floors and accelerate away. The beam hits on frame 1,076, counting from zero. |
 | 0:23–0:32 | Complete a continuous orbit of more than 360° under the aurora, then climb above downtown. |
 | 0:32–0:36 | Close on the Space Needle overlooking Elliott Bay. |
 
-The mission briefing’s “65 agents” and “41,272 buildings” are part of the film’s fiction. The [project log](agent-coordination/README.md#token-usage-and-api-cost) and [building inventory](asset-library/architecture.md#building-finishes) document the measured counts.
+The trailer credits [45 AI agents](agent-coordination/README.md#token-usage-and-api-cost), counting 44 workers and one lead. The [original Seattle map](https://github.com/Abhi-Balijepalli/open-world/blob/0761be841890c928e78a117432a678e43c21ae81/README.md) had 41,272 buildings and 6,298 street segments. The [SoDo expansion](north-geography.md) brought the totals to 41,453 buildings and 6,417 street segments, including 784 distinct street names.
 
-The local master is `test-results/local/launch/Emerald-City-Ballard-60.mp4`. Both versions contain 2,160 frames and the same stereo AAC track. The browser copy is 47,120,920 bytes. The MP4 metadata carries the model, map and recording credits. Vite serves it at the public root. The hosting step moves that copy to its content-addressed URL. The game fetches it only when the viewer requests the trailer. To check the Vite copy, run `python3 tests/hosting.py http://127.0.0.1:5173/ --trailer-only` with the development server running. The check verifies the requested path, decoded audio, resolution, duration, seeking and dialog controls.
+The local master is `test-results/local/launch/Emerald-City-Inbound-60.mp4`. Both versions contain 2,160 frames and the same stereo AAC track. The browser copy is 47,124,728 bytes. The MP4 metadata carries the model, map and recording credits. Vite serves it at the public root. The hosting step moves that copy to its content-addressed URL. The game fetches it only when the viewer requests the trailer. To check the Vite copy, run `python3 tests/hosting.py http://127.0.0.1:5173/ --trailer-only` with the development server running. The check verifies the requested path, decoded audio, resolution, duration, seeking and dialog controls.
 
 The Hosting emulator returns HTTP 200 and a complete file even for range requests. On loopback, the staged build therefore reads the trailer into a temporary object URL on demand so the browser can seek. Closing the dialog aborts any pending transfer and revokes that URL. Vite and the public site use native video streaming.
 

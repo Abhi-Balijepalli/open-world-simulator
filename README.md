@@ -1,13 +1,13 @@
 # Emerald City — Seattle Flight Simulator
 
-**[Play free in your browser](https://emerald-city-flight-a79d46.web.app/)** · **[Watch the flight trailer (0:36, 1080p60)](https://emerald-city-flight-a79d46.web.app/media/a2ba260aabb795ae/emerald-city.mp4)** · [Controls](#controls) · [Run locally](#run-locally) · [License](#license)
+**[Play free in your browser](https://emerald-city-flight-a79d46.web.app/)** · **[Watch the flight trailer (0:36, 1080p60)](https://emerald-city-flight-a79d46.web.app/media/eec574d92d8c5aa6/emerald-city.mp4)** · [Controls](#controls) · [Run locally](#run-locally) · [License](#license)
 
 **41,453 buildings. 6,417 street segments. 2,733 business listings. One Iron Man–inspired suit.** Fly above downtown Seattle, bank around the Space Needle at sunset, then land on a rooftop in Ballard.
 
-<a href="https://emerald-city-flight-a79d46.web.app/media/a2ba260aabb795ae/emerald-city.mp4">
+<a href="https://emerald-city-flight-a79d46.web.app/media/eec574d92d8c5aa6/emerald-city.mp4">
   <picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="public/emerald-city-seattle.jpg">
-    <img src="docs/asset-library/seattle-flight.webp" width="100%" alt="Watch the flight from Ballard to Seattle Center. The pilot fires a charged beam at a tower and circles the Space Needle under the aurora.">
+    <img src="docs/asset-library/seattle-flight.webp" width="100%" alt="Watch the flight over Elliott Bay into Seattle. The pilot fires a charged beam at a tower and circles the Space Needle under the aurora.">
   </picture>
 </a>
 
@@ -30,7 +30,7 @@ Pick a starting point below or use **M → Start from** in the game.
 
 **[Compare street views](docs/asset-library/street-level.md)** or tour [Pike Place and the stadiums](docs/asset-library/city-tour.md). To visit the same places in the [live game](https://emerald-city-flight-a79d46.web.app/), press **M** and choose **Start from**.
 
-Choose **Watch trailer** to fly from Ballard over Salmon Bay and Interbay, watch a charged beam bring down a tower at sunset, then circle the Space Needle under the aurora. The 36-second film is cut to AC/DC’s “Shoot to Thrill” and downloads only on request. Its mission briefing uses fictional figures. See [How we built Seattle](#how-we-built-seattle) for the project counts.
+Choose **Watch trailer** to fly in over Elliott Bay, bring down a tower with a charged beam at sunset and circle the Space Needle under the aurora. The 36-second film is cut to AC/DC’s “Shoot to Thrill” and downloads only on request. The opening titles credit the team and the [original Seattle map](docs/firebase-hosting.md#hosted-pack).
 
 For a closer look in the game, start at **Fifth Avenue shops** and press **Y** to hide the pilot and instruments. Press **Y** again to resume normal play.
 
@@ -53,7 +53,7 @@ Press **T** to cycle through Elliott Bay golden hour, Puget Sound sunset, Marine
 
 The [playable area](docs/north-geography.md) stretches from the stadiums through downtown and Queen Anne to Ballard. Seattle street centerlines, OpenStreetMap footprints and USGS elevation data shape the city. LiDAR and aerial imagery inform roof heights and colors. Many façades and some heights are estimates. See the [map checks](docs/geographic-controls.md) and [street-level screenshots](docs/realism.md).
 
-Over roughly **24 hours**, **33 AI agents** worked alongside the lead on rendering, geography, physics, flight and testing. Together they used **1.49 billion GPT-6.3 Astra tokens**. With 98.7% of input tokens cached, the estimated cost at standard API rates was **$881**. The [build log and cost breakdown](docs/agent-coordination/README.md#token-usage-and-api-cost) explain the estimate and how the agents were counted.
+**45 AI agents** worked on the project, including one lead and 44 workers. In the first **24 hours**, the lead and the first 33 workers used **1.49 billion GPT-6.3 Astra tokens**. With 98.7% of input tokens cached, the estimated cost for that period at standard API rates was **$881**. The [build log and cost breakdown](docs/agent-coordination/README.md#token-usage-and-api-cost) explain the estimate and how the agents were counted.
 
 ## Run locally
 
@@ -79,7 +79,7 @@ For a static browser build, run `npm run build` followed by `npm run preview`. S
 <details>
 <summary>Opening sequence, sound and launch options</summary>
 
-Play preloads the Elliott Bay film and audio silently. The game compiles the scene and postprocessing shaders, draws the first frame and waits for the GPU to finish. Then the opening plays. The recorded sunset shot lasts about six seconds and leads into a 10.8-second live flight toward the Space Needle in your selected light. With a linked pilot the camera circles the suit and settles into chase view. Without a pilot it follows the skyline. If the film is unavailable the live camera covers the bay crossing. Flight controls and instruments appear when the sequence ends.
+Play preloads the opening audio, compiles the shaders and waits for the GPU to finish drawing the first view over Elliott Bay. The entire 17-second flight uses your graphics, lighting and weather settings. With a linked pilot, the camera follows the flight toward the Space Needle, circles the suit and settles into chase view. Without a pilot it follows the skyline. Flight controls and instruments appear when the sequence ends.
 
 Press **Esc** to skip the opening at any point. **Space** also skips the live shot. **P → Replay opening flight** repeats the approach and opening audio, preserving building damage.
 
@@ -156,13 +156,12 @@ Press **K** for live frame times, ground clearance, shoe and wheel contact, part
 In a local checkout, the visible pilot and helmet hands require a compatible GLB. On loopback Vite, a link at `.tools/local-suits/DeltaPilot.glb` loads automatically. [Setup and re-export instructions](docs/vertical-slice.md#use-the-latest-artist-export) cover file selection, reload and animation previews. Without a linked file use **P → Settings → Local character file** to select one. The model stays local.
 
 <details>
-<summary>Optional opening film and audio files</summary>
+<summary>Optional opening audio files</summary>
 
-Optional personal media goes in `.tools/local-suits/` beside the pilot. Reload the local Vite page after changing a file. Use `?manual` to test without the linked media. The standard static build uses the bundled skyline film and original greeting.
+Optional personal media goes in `.tools/local-suits/` beside the pilot. Reload the local Vite page after changing a file. Use `?manual` to test without the linked media. The standard static build renders the skyline live and uses the original greeting.
 
-- `flight.webm` replaces the opening film. Use a silent 12-second VP9 capture that ends at the start of the live approach. The player fits the whole path into the 6.059-second prelude.
 - `intro.mp3` starts after the first frame completes. The current edit runs 6.589 seconds, with dialogue captions at 2.11 and 3.67 seconds. The flight audio rises after the second line.
-- `inbound.mp3` continues the recording. Cut at a quiet point 3.42 seconds before the accent you want as the camera sweeps past the Space Needle. The game starts this file 0.53 seconds into live flight and uses the audio clock to time the camera. Replay uses the same timing. If the score is late, the flight continues without it.
+- `inbound.mp3` continues the recording. Cut at a quiet point 3.42 seconds before the accent you want as the camera sweeps past the Space Needle. The game starts this file 6.589 seconds after launch, 0.53 seconds into the climb over the shore. The audio clock sets the camera timing. Replay uses the same timing. If the score is late, the flight continues without it.
 - `welcome-home.mp3` provides the short “Welcome home, sir” greeting when the full intro is absent. Keep the line about one second long to match the caption.
 
 </details>
@@ -191,7 +190,7 @@ Optional end-to-end checks use Python Playwright and installed Chromium. In a se
 
 Run `python3 tests/startup.py http://127.0.0.1:5173/ --webgpu` to check the title, deferred downloads, loading order, input during compilation, a delayed sky texture and recovery after a graphics failure. Omit `--webgpu` to exercise WebGL 2. The same test runs against the production preview.
 
-Run `python3 tests/opening.py http://127.0.0.1:5173/ --webgpu` to hold the GPU completion signal and check silent loading, film and audio timing, live flight, replay, skipping during a delayed load, mute persistence and reduced motion. Add `--linked` to check the personal intro or greeting on the development server.
+Run `python3 tests/opening.py http://127.0.0.1:5173/ --webgpu` to hold the GPU completion signal and check silent loading, live flight and audio timing, replay, skipping during a delayed load, mute persistence and reduced motion. Add `--linked` to check the personal intro or greeting on the development server.
 
 Run `python3 tests/core_beam.py http://127.0.0.1:5173/ --webgpu` for the [tower approach](docs/vertical-slice.md#tower-approach) in an isolated profile. Omit `--webgpu` for WebGL 2. Add `--manual` to test without the optional local character.
 
@@ -217,7 +216,7 @@ The original game code and procedural assets are licensed under the [Apache Lice
 
 - **Map data** includes City of Seattle, USGS and USDA sources. The OpenStreetMap-derived databases credit © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) and © [OpenMapTiles](https://www.openmaptiles.org/) under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). See [data sources and terms](data/SOURCES.md) for each layer.
 - **DeltaPilot and the hosted opening** feature an adaptation of [Grant Riley’s armor](https://sketchfab.com/3d-models/69dde1ad49e94852984e3d83928efd65) under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). The opening recordings have separate rights. See the [model and recording credits](tools/hosting/NOTICE.txt).
-- **The flight trailer** shows the same adapted armor and uses an edit of the supplied AC/DC recording “Shoot to Thrill” (Iron Man 2 Version). The recording is outside the Apache and Creative Commons licenses. The [silent preview](docs/asset-library/README.md#readme-trailer-preview) contains six excerpts.
+- **The flight trailer** shows the same adapted armor and uses an edit of the supplied AC/DC recording “Shoot to Thrill” (Iron Man 2 Version). The recording is outside the Apache and Creative Commons licenses. The [silent preview](docs/asset-library/README.md#readme-trailer-preview) contains ten excerpts.
 - **Libraries, fonts, textures and other assets** retain their respective licenses. See the [runtime notices](public/licensing/notices.txt) and [asset inventory](docs/asset-library/README.md).
 
 Emerald City is an independent fan project with no official affiliation or endorsement.

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { PerspectiveCamera, Vector3 } from 'three'
 import { approach, duration, openingCamera } from '../src/openingFlight.ts'
-import { shouldOpen } from '../src/openingPolicy.ts'
+import { openingLead, shouldOpen } from '../src/openingPolicy.ts'
 import { land, spawn, terrainHeight } from '../src/world.ts'
 import { districtName } from '../src/flightArea.ts'
 import { chase } from '../src/chase.ts'
@@ -26,17 +26,31 @@ test('normal Play shows the opening, named starts and comfort mode keep immediat
   assert.equal(start('qa&intro'), true)
 })
 
-test('the opening stays in motion over the bay before the synchronized camera cut', () => {
-  const start = spawn()
-  const earlier = spawn()
-  approach(start, 0)
-  for (const t of [-6.06, -3, -0.01]) {
-    approach(earlier, t)
-    assert.ok(earlier.x < start.x && earlier.y > 45 && !land(earlier.x, earlier.z))
-    for (const key of ['x', 'y', 'z']) {
-      assert.equal(earlier['v' + key], start['v' + key])
-      assert.ok(Math.abs(earlier[key] - start[key] - t * start['v' + key]) < 1e-7)
+test('bay fly-in starts at speed, levels out over water and joins the climb without a jolt', () => {
+  const p = spawn()
+  const next = spawn()
+  const dt = 0.00001
+  approach(p, -openingLead)
+  assert.ok(p.y > 135 && p.speed > 300 && p.vy < 0)
+  const entry = p.x
+  for (let frame = -Math.ceil(openingLead * 60); frame <= 0; frame++) {
+    const t = Math.max(frame / 60, -openingLead)
+    approach(p, t)
+    approach(next, t + dt)
+    assert.equal(districtName(p, land(p.x, p.z)), 'Elliott Bay')
+    assert.ok(p.y > 85 && p.speed > 180 && p.vx > 0 && !p.grounded)
+    assert.ok(Math.abs(p.yaw + Math.atan2(p.vx, p.vz)) < 1e-8)
+    assert.ok(Math.abs(p.pitch - Math.asin(p.vy / p.speed)) < 1e-8)
+    for (const k of ['x', 'y', 'z']) {
+      const v = 'v' + k
+      assert.ok(Math.abs((next[k] - p[k]) / dt - p[v]) < 0.002)
+      assert.ok(Math.abs((next[v] - p[v]) / dt - p['a' + k]) < 0.004)
     }
+  }
+  assert.ok(p.x - entry > 1300 && p.vy > 0)
+  approach(next, -dt)
+  for (const k of ['vx', 'vy', 'vz', 'ax', 'ay', 'az']) {
+    assert.ok(Math.abs(next[k] - p[k]) < 0.001, k)
   }
 })
 
@@ -87,10 +101,10 @@ test('pilot and skyline openings keep the subject clear and end exactly on live 
     const chest = new Vector3()
     const head = new Vector3()
     const tip = new Vector3()
-    const frames = Math.round(duration * 60)
+    const frames = Math.ceil((duration + openingLead) * 60)
     let close = false
     for (let i = 0; i <= frames; i++) {
-      const seconds = (i * duration) / frames
+      const seconds = duration - ((frames - i) * (duration + openingLead)) / frames
       const prior = camera.quaternion.clone()
       approach(p, seconds)
       follow(p, 1 / 60, false, () => Infinity, 4.45, false, 0, 0, 0.75)

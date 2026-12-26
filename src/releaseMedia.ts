@@ -1,12 +1,12 @@
 // The Firebase build names each reviewed file explicitly. A clean Vite build
 // has no pack. Never take a model URL or soundtrack URL from the query string.
-type Media = 'suit' | 'greeting' | 'intro' | 'score' | 'flight' | 'trailer'
+type Media = 'suit' | 'greeting' | 'intro' | 'score' | 'trailer'
 const manual = new URLSearchParams(location.search).has('manual')
 
 export function releaseMedia(name: Media) {
   if (manual) return
   const url = document.querySelector<HTMLMetaElement>(`meta[name="release-${name}"]`)?.content
-  if (url && /^\/media\/[a-f0-9]{16}\/[\w-]+\.(glb|mp3|webm|mp4)$/.test(url)) return url
+  if (url && /^\/media\/[a-f0-9]{16}\/[\w-]+\.(glb|mp3|mp4)$/.test(url)) return url
 }
 
 export function linkedMedia(name: Media) {

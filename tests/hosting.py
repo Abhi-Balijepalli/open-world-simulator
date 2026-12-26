@@ -154,7 +154,7 @@ def check(page, site, folder, trailer_only=False):
     expect(page.locator("#characterStatus")).to_contain_text("19 motions • included suit")
     expect(page.locator("#view span")).to_have_text("Third person")
     assert len([p for p in requests if p.endswith("/DeltaPilot.glb")]) == 1
-    assert not any(p.endswith(".mp4") or "/__local/" in p for p in requests)
+    assert not any(p.endswith((".mp4", ".webm")) or "/__local/" in p for p in requests)
     print(
         "Play transfer excluding trailer",
         page.evaluate(
@@ -187,7 +187,7 @@ def check(page, site, folder, trailer_only=False):
 
 
 def recovery(page, site):
-    """Hold the voice line past the loading film and lose two file requests."""
+    """Hold the voice line past its deadline and lose two file requests."""
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     for pattern in ("**/*.mp4", "**/*.glb"):

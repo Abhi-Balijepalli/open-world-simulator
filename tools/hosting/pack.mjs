@@ -28,14 +28,9 @@ export const pack = [
     'a432308237bc60501355d10c8fbe0e5afdfd0deff7d03b0efa58d7278f63efaf',
   ),
   asset(
-    'flight',
-    'flight.webm',
-    '59e1756479a34e297891381b5daafc405ec131ce0bff804101aebf485b9243b7',
-  ),
-  asset(
     'trailer',
     'emerald-city.mp4',
-    'a2ba260aabb795ae8ed90fbae6481c634ccddc793d053ce62dabdd539a6af0a5',
+    'eec574d92d8c5aa60e9708e4bc4db33456ee8532912977c3ed94592816ffd090',
   ),
 ]
 export const meta = pack

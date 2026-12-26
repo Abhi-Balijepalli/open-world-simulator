@@ -1,10 +1,10 @@
 # Seattle Center asset inventory
 
-See the [vertical slice guide](../vertical-slice.md) for gameplay and the [performance report](../performance/README.md) for browser measurements. The [manifest](manifest.json) records 51 public source files totaling 42,595,049 bytes at the 2026-12-25 check. Transfer size varies with bundling, compression, caching, font support and optional features.
+See the [vertical slice guide](../vertical-slice.md) for gameplay and the [performance report](../performance/README.md) for browser measurements. The [manifest](manifest.json) records 50 public source files totaling 39,966,589 bytes at the 2026-12-25 check. Transfer size varies with bundling, compression, caching, font support and optional features.
 
 | Source group | Files | Contents |
 | --- | ---: | --- |
-| Title and opening flight | 2 | [Seattle Center at dusk](emerald-dusk.webp) and the silent [Elliott Bay approach](../../assets/environment/elliott-bay.webm) captured in the game without a pilot |
+| Title | 1 | [Seattle Center at dusk](emerald-dusk.webp) |
 | Audio | 3 | Original greeting, latch and weapon effects created with OpenAI Sound. The engine synthesizes flight, vehicle, scanner and charging sounds during play. |
 | Shop displays | 1 | Eight interiors rendered in Blender for the street-level atlas |
 | Environment and surface detail | 13 | Poly Haven sunset HDR, turf color, five road maps, three Red Brick 03 maps, siding, concrete and roof tiles |
@@ -14,17 +14,17 @@ See the [vertical slice guide](../vertical-slice.md) for gameplay and the [perfo
 
 ## Opening media
 
-The public flight is a 12-second, 30 fps VP9 recording rendered through WebGPU at Ultra quality. It follows a ferry toward the waterfront and ends above Elliott Bay. The browser requests the recording on Play when the opening is enabled. After the GPU completes its first frame, the game plays the 12-second recording in 6.059 seconds and hands off to the live camera.
+The game renders the full opening flight over Elliott Bay in real time. The opening audio starts once the GPU finishes drawing the first frame. Play does not download a video.
 
-The optional personal flight, intro audio, synchronized second clip and greeting use the same loopback and same-origin checks as the pilot. Keep clips, raw recordings and personal captures outside Git. The [Firebase edition](../firebase-hosting.md) adds the specific media in its [separate inventory](../../tools/hosting/pack.mjs). The default Vite build contains the silent public flight and the three public MP3 files listed in the manifest.
+The optional intro, synchronized second clip and greeting use the same loopback and same-origin checks as the pilot. Keep raw recordings and personal captures outside Git. The [Firebase edition](../firebase-hosting.md) adds the media in its [separate inventory](../../tools/hosting/pack.mjs). The default Vite build contains the three public MP3 files listed in the manifest.
 
 [Weapon audio](../../src/weaponAudio.ts) plays six cuts from one mono file. The game decodes it once when sound starts. A short synthesized transient keeps the first shot audible during decoding. Left and right emitters pan separately. Contact sounds travel back from the hit point and lose high frequencies with distance. A collapse starts only when the structure fails.
 
 ## README trailer preview
 
-The [silent preview](seattle-flight.webp) shows the Ballard departure, tower strike, Space Needle orbit and closing title from the [flight trailer](../../public/emerald-city.mp4). It plays once and ends over Seattle Center. Readers who prefer reduced motion see the [static Seattle cover](../../public/emerald-city-seattle.jpg). The preview is 736 × 414 at 10 frames per second.
+The [silent preview](seattle-flight.webp) shows the flight over Elliott Bay, tower strike, Space Needle orbit and closing title from the [flight trailer](../../public/emerald-city.mp4). It plays once and ends over Seattle Center. Readers who prefer reduced motion see the [static Seattle cover](../../public/emerald-city-seattle.jpg). The preview is 736 × 414 at 10 frames per second.
 
-The full trailer runs for 36 seconds at 1080p60. The camera follows DeltaPilot from the Ballard Building across the bridge to Seattle Center. The closing shot frames the Space Needle against Elliott Bay. The soundtrack mixes flight, beam and collapse effects with an edit of the supplied AC/DC recording “Shoot to Thrill”. The title screen loads the file only after **Watch trailer** is selected. See [capture and hosting details](../firebase-hosting.md#hosted-pack) and [model and recording credits](../../tools/hosting/NOTICE.txt).
+The full trailer runs for 36 seconds at 1080p60. The camera follows DeltaPilot across Elliott Bay toward downtown and Seattle Center. The closing shot frames the Space Needle against Elliott Bay. The soundtrack mixes flight, beam and collapse effects with an edit of the supplied AC/DC recording “Shoot to Thrill”. The title screen loads the file only after **Watch trailer** is selected. See [capture and hosting details](../firebase-hosting.md#hosted-pack) and [model and recording credits](../../tools/hosting/NOTICE.txt).
 
 ## DeltaPilot character
 

@@ -5,8 +5,8 @@ import { fileURLToPath } from 'node:url'
 import { sha256 } from './pack.mjs'
 
 process.chdir(fileURLToPath(new URL('../../', import.meta.url)))
-const source = 'test-results/local/launch/Emerald-City-Ballard-60.mp4'
-const montageDigest = 'afcc32d927fbf6ae52d54fd66e20b2a5cb89b6b78c623f168b5d404d15ec986b'
+const source = 'test-results/local/launch/Emerald-City-Inbound-60.mp4'
+const montageDigest = 'b21ada17298207c6c29416bde0e67dd5acb9623e298181558c17d22a06b702de'
 
 assert.equal(sha256(readFileSync(source)), montageDigest, 'Review the source video first')
 const dest = 'public/emerald-city.mp4'

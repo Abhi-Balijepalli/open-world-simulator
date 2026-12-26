@@ -2,15 +2,14 @@ import type { PerspectiveCamera } from 'three'
 import {
   fadeOpeningClip,
   localMedia,
-  openingLead,
   openingTime,
   playGreeting,
   startOpeningClip,
   stopOpeningClip,
   useOpeningClip,
 } from './audioSession'
-import { hideFilm, showFilm } from './approachFilm'
 import { approach, duration, openingCamera } from './openingFlight'
+import { openingLead } from './openingPolicy'
 import { spawn, type Player } from './world'
 
 export function cinema(camera: PerspectiveCamera, player: Player) {
@@ -25,30 +24,26 @@ export function cinema(camera: PerspectiveCamera, player: Player) {
   let sceneDialogue = false
   let cancel: undefined | (() => void)
 
-  // Compile the live handoff pose under the loading screen. The film,
-  // audio and camera all wait for the first completed GPU frame.
+  // Warm the exact first view over the bay before starting the audio clock.
   function prime() {
     active = true
-    elapsed = 0
+    elapsed = -openingLead
     cancel = undefined
     linked = !!localMedia('greeting')
     hud.classList.add('opening')
     text.textContent = ''
     status.hidden = true
-    approach(player, 0)
+    approach(player, elapsed)
   }
   function begin(replay = false) {
     if (replay) prime()
-    elapsed = -openingLead
     root.hidden = false
     startOpeningClip()
-    approach(player, elapsed)
   }
   function end() {
     if (!active) return
     active = false
     cancel?.()
-    hideFilm()
     stopOpeningClip()
     root.hidden = true
     hud.classList.remove('opening')
@@ -60,15 +55,10 @@ export function cinema(camera: PerspectiveCamera, player: Player) {
     if (!active) return
     if (elapsed <= 0) sceneDialogue = useOpeningClip()
     const next = openingTime(elapsed + dt)
-    // A pending voice line can hold the clock briefly. Keep the film in
-    // sync even if the response arrives just after the GPU finishes.
-    if (elapsed <= -openingLead && next > -openingLead) showFilm()
-    if (elapsed <= 0 && next > 0) {
-      hideFilm()
-      if (!sceneDialogue)
-        cancel = playGreeting((local) => {
-          linked = local
-        })
+    if (!sceneDialogue && elapsed <= 0 && next > 0) {
+      cancel = playGreeting((local) => {
+        linked = local
+      })
     }
     // Let the jets take over during the last camera move.
     const fade = duration - 0.75

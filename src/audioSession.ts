@@ -4,6 +4,7 @@ import latchUrl from '../assets/audio/servo.mp3'
 import voiceUrl from '../assets/audio/welcome.mp3'
 import weaponsUrl from '../assets/audio/weapons.mp3'
 import { linkedMedia as localMedia } from './releaseMedia'
+import { openingLead, scoreDelay } from './openingPolicy'
 export { localMedia }
 
 const slider = document.querySelector<HTMLInputElement>('#volume')!
@@ -98,10 +99,6 @@ export function audioBus() {
   return bus
 }
 
-// The accent 3.42 s into the optional second clip meets the turn at 3.95 s.
-// Muted playback and the bundled greeting use the same inbound duration.
-const splice = 3.95 - 3.42
-export const openingLead = 6.589 - splice
 const dialogue = document.getElementById('openingDialogue')!
 let recording: Promise<AudioBuffer | undefined> | undefined
 let music: Promise<AudioBuffer | undefined> | undefined
@@ -140,7 +137,7 @@ export function startOpeningClip() {
       if (!source.buffer) return -openingLead
       if (!score) return next
       if (liveAt === undefined) {
-        const cut = started + source.buffer.duration - splice
+        const cut = started + source.buffer.duration - scoreDelay
         if (!score.buffer) {
           if (context.currentTime < cut) return context.currentTime - cut
           // A late score must not delay flight or start over gameplay.
@@ -151,7 +148,7 @@ export function startOpeningClip() {
         const track = score
         track.connect(gain)
         track.onended = () => track.disconnect()
-        track.start(liveAt + splice)
+        track.start(liveAt + scoreDelay)
         environment.gain.setTargetAtTime(0.64, liveAt, 0.15)
         environment.gain.setTargetAtTime(1, liveAt + 8.6, 0.7)
       }
