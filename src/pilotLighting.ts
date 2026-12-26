@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { skyUniforms } from './climate'
 
 // Position of the luminous exhaust just outside each nozzle and its load.
 // Only the armor samples these. The district never incurs four extra lights.
@@ -48,13 +49,12 @@ const lighting = `
     IncidentLight lamp;
     float cone=smoothstep(.27,.76,delta.y*inversesqrt(d2+.03));
     float watts=cone*238./(d2+2.6)*(1.-smoothstep(225.,576.,d2));
-    lamp.color=vec3(1.,.555,.236)*watts;
+    lamp.color=vec3(1.,.555,.236)*watts*pilotLampPower;
     lamp.direction=normalize(mat3(viewMatrix)*delta+vec3(0.,.00001,0.));
     lamp.visible=true;
     RE_Direct(lamp,geometryPosition,geometryNormal,geometryViewDir,geometryClearcoatNormal,material,reflectedLight);
   }
 `
-export const pilotSun = { value: new T.Vector3() }
 // In water the long path from the sky loses reds before greens and blues.
 // Local exhaust and the short-range dive light stay bright.
 export const pilotTransmission = new T.Vector3(1, 1, 1)
@@ -82,7 +82,9 @@ const reflection = `
     jets+=vec3(.16,.62,1.)*weight*(.041*jetLights[j].w/dist);
   }
   float skyView=smoothstep(-.14,.42,rw.y);
-  vec3 dusk=mix(vec3(.066,.073,.089),vec3(.28,.39,.56),skyView);
+  float day=smoothstep(.07,.44,pilotSun.y);
+  vec3 upperSky=mix(vec3(.28,.39,.56),vec3(.43,.63,.89),day);
+  vec3 dusk=mix(vec3(.066,.073,.089),upperSky,skyView);
   vec3 localLight=hasLocalSky?textureLod(localSky,rw,clamp(roughnessFactor*8.5,1.4,6.)).rgb:dusk;
   // Cloud cover produces broad cool highlights, with a much narrower
   // warm band reflecting the western horizon on the lacquer.
@@ -124,12 +126,13 @@ export function lightPilot(...objects: T.Object3D[]) {
           build.call(mat, program, renderer)
           program.uniforms.jetLights = { value: jetLights }
           program.uniforms.pilotLamp = { value: pilotLamps }
-          program.uniforms.pilotSun = pilotSun
+          program.uniforms.pilotSun = skyUniforms.solar
+          program.uniforms.pilotLampPower = skyUniforms.lampPower
           program.uniforms.medium = { value: pilotTransmission }
           program.uniforms.localSky = localSky
           program.uniforms.hasLocalSky = probeEnabled
           program.fragmentShader =
-            'uniform vec4 jetLights[4]; uniform vec3 pilotLamp[2], pilotSun, medium; uniform samplerCube localSky; uniform bool hasLocalSky;\n' +
+            'uniform vec4 jetLights[4]; uniform vec3 pilotLamp[2], pilotSun, medium; uniform float pilotLampPower; uniform samplerCube localSky; uniform bool hasLocalSky;\n' +
             program.fragmentShader
               .replace('#include <lights_fragment_begin>', lighting)
               .replace('#include <lights_fragment_maps>', reflection)

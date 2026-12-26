@@ -1,49 +1,12 @@
+import { conditions } from './skyPresets.ts'
 import { worldTextures } from './worldTextures.ts'
 import { margin } from './flightArea'
 import * as T from 'three'
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js'
 import skyURL from '../assets/environment/belfast_sunset_puresky_2k.hdr?url'
 
-// Sunset is fixed for every weather state. The camera, shadows, reflections
-// and map share a single solar direction in the rotated Seattle grid.
-const sunset = {
-  az: -2.55,
-  el: 0.052,
-  tint: 0xffbd81,
-  sun: 4.14,
-  ambient: 1.27,
-  haze: 0x647a91,
-  density: 0.000157,
-  cloud: 0,
-  aurora: 0,
-  night: 0.57,
-}
-
-export const conditions = [
-  { ...sunset, name: 'Puget Sound sunset' },
-  {
-    ...sunset,
-    name: 'Marine mist',
-    cloud: 0.39,
-    sun: 1.12,
-    haze: 0x89919e,
-    density: 0.00074,
-    ambient: 1.44,
-  },
-  {
-    ...sunset,
-    name: 'Aurora dusk',
-    cloud: 0.112,
-    sun: 2.54,
-    tint: 0xffb68f,
-    ambient: 1.42,
-    haze: 0x677e9f,
-    density: 0.000255,
-    night: 0.74,
-    aurora: 1,
-  },
-]
 export const skyUniforms = {
+  lampPower: { value: 1 },
   solar: { value: new T.Vector3() },
   horizon: { value: new T.Color() },
   skyMap: { value: null as T.Texture | null },
@@ -90,11 +53,12 @@ export function daylight(
       u.highDetail.value = quality
       u.storm.value = cfg.cloud
       u.darkness.value = cfg.night
+      u.lampPower.value = cfg.lamps
       sun.color.set(cfg.tint)
       sun.intensity = cfg.sun
       fill.intensity = cfg.ambient
-      fill.color.set(cfg.aurora ? 0xa7dcef : 0xbad6fb)
-      fill.groundColor.set(cfg.aurora ? 0x967ea9 : 0xb0a8a5)
+      fill.color.set(cfg.fill)
+      fill.groundColor.set(cfg.bounce)
       scene.environmentRotation.y = 0.688 - cfg.az
       const size = [512, 1024, 2048, 4096][quality]
       if (size !== sun.shadow.mapSize.x) {

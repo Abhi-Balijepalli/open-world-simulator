@@ -1,3 +1,4 @@
+import { ridgeGLSL } from './ridgeLight.ts'
 import { worldTextures } from './worldTextures.ts'
 import { streetInk, streetUniforms } from './streetInk'
 import { paintStreets } from './distantStreets'
@@ -157,10 +158,13 @@ function material(g: Region) {
   }
   const mat = new T.MeshLambertMaterial({ map, vertexColors: true })
   if (g.name === 'ranges' || g.name === 'sound') {
-    // FogExp2 reaches a solid color before Rainier. Approximate shorter optical
-    // paths through the lower atmosphere for distant, elevated ridges.
+    mat.userData.ridges = true
     mat.onBeforeCompile = (shader) => {
-      Object.assign(shader.uniforms, { cloudCover: skyUniforms.storm })
+      Object.assign(shader.uniforms, {
+        cloudCover: skyUniforms.storm,
+        ridgeSun: skyUniforms.solar,
+        ridgeHaze: skyUniforms.horizon,
+      })
       shader.vertexShader =
         'varying float elevation;\n' +
         shader.vertexShader.replace(
@@ -168,20 +172,16 @@ function material(g: Region) {
           '#include <begin_vertex>\n elevation=position.y;',
         )
       shader.fragmentShader =
-        'uniform float cloudCover; varying float elevation;\n' +
-        shader.fragmentShader.replace(
-          '#include <fog_fragment>',
-          `
-        float sight = max(0.,vFogDepth);
-        float layer = exp(-max(0.,elevation)*.00047);
-        float baseline = min(1.0,fogDensity*6400.);
-        float hazeFactor = (1. - exp(-sight * fogDensity * .74));
-        float distant = smoothstep(2200.,15000.,sight);
-        float opacity = mix(hazeFactor,.48+layer*.23+cloudCover*.38,distant);
-        opacity += .15*smoothstep(7500.,36000.,sight);
-        gl_FragColor.rgb = mix(gl_FragColor.rgb,fogColor,clamp(opacity*baseline,0.,1.));
-      `,
-        )
+        `uniform vec3 ridgeSun,ridgeHaze; uniform float cloudCover; varying float elevation;
+        ${ridgeGLSL}
+` +
+        shader.fragmentShader
+          .replace('#include <fog_fragment>', '')
+          .replace('#include <opaque_fragment>', `
+            #ifdef FOG_EXP2
+              outgoingLight=ridgeColor(outgoingLight,ridgeHaze,vFogDepth,elevation,fogDensity,cloudCover,ridgeSun.y);
+            #endif
+            #include <opaque_fragment>`)
     }
   }
   if (urbanGrid(g) || g.name === 'corridor') {

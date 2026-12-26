@@ -1,3 +1,4 @@
+import { ridgeWGSL } from './ridgeLight.ts'
 import { lampEnergy, lampResponse } from './nativeLamp'
 import { pavementBounce } from './nativeFrontageLight'
 import { contactShadow } from './nativePilot'
@@ -17,6 +18,8 @@ import {
   uv,
   vec2,
   vec3,
+  vec4,
+  output,
   wgslFn,
 } from 'three/tsl'
 import { streetUniforms } from './streetInk'
@@ -244,6 +247,25 @@ fn detailStreet(p:vec2f, dx:vec2f, dz:vec2f, grain:f32, quality:f32, abrasion:ve
   return vec4f(color*occlusion,coverage);
 }
 `)
+
+const ridgeColor = wgslFn(ridgeWGSL)
+
+export function nativeRidges(mat: T.MeshLambertMaterial, fog: T.FogExp2) {
+  const material = new MeshLambertNodeMaterial({ map: mat.map, vertexColors: true, fog: false })
+  material.outputNode = vec4(
+    ridgeColor({
+      surface: output.rgb,
+      haze: uniform(skyUniforms.horizon.value),
+      depth: positionView.z.negate(),
+      height: positionWorld.y,
+      density: uniform(0).onRenderUpdate(() => fog.density),
+      cloud: uniform(0).onRenderUpdate(() => skyUniforms.storm.value),
+      sunY: uniform(skyUniforms.solar.value).y,
+    }),
+    output.a,
+  )
+  return material
+}
 
 export function nativeTerrain(mat: T.MeshLambertMaterial): T.Material {
   const surface = mat.userData.terrainSurface

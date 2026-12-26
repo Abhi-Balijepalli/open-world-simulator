@@ -1,17 +1,16 @@
 import * as T from 'three'
 import { skyUniforms } from './climate'
-import { localSky, pilotSun } from './pilotLighting'
+import { localSky } from './pilotLighting'
 
-// Reflect the *visible* dusk gradient. The source HDR by itself is a different
+// Reflect the visible sky gradient. The source HDR by itself is a different
 // colour and contains no skyline. Reuse the world buffers without the city
 // materials, water pass, pilot, headlights or particles in the capture.
 export function pilotProbe(renderer: T.WebGLRenderer, scene: T.Scene) {
-  pilotSun.value = skyUniforms.solar.value
   const env = new T.Scene()
   const sky = scene.getObjectByName('Dusk sky')!.clone()
   env.add(sky)
   const backdrop = new T.ShaderMaterial({
-    uniforms: { solar: skyUniforms.solar, mist: skyUniforms.storm },
+    uniforms: { solar: skyUniforms.solar, mist: skyUniforms.storm, darkness: skyUniforms.darkness },
     side: T.DoubleSide,
     vertexShader: `
       varying vec3 p, n;
@@ -23,7 +22,7 @@ export function pilotProbe(renderer: T.WebGLRenderer, scene: T.Scene) {
     fragmentShader: `
       varying vec3 p,n;
       uniform vec3 solar;
-      uniform float mist;
+      uniform float mist,darkness;
       void main(){
         vec3 side=normalize(n);
         float lit=max(dot(side,solar),0.);
@@ -32,7 +31,7 @@ export function pilotProbe(renderer: T.WebGLRenderer, scene: T.Scene) {
         float pane=fract(sin(dot(floor(room),vec2(13.2,67.3)))*415.27);
         vec2 frame=abs(fract(room)-.5);
         float lamp=step(.81,pane)*step(max(frame.x,frame.y),.35)*(1.-abs(side.y));
-        vec3 color=base+vec3(1.,.49,.19)*(.25*lit*(1.-mist)+1.38*lamp);
+        vec3 color=base+vec3(1.,.49,.19)*(.25*lit*(1.-mist)+2.42*lamp*darkness);
         gl_FragColor=vec4(color,1.);
       }`,
   })
@@ -80,8 +79,9 @@ export function pilotProbe(renderer: T.WebGLRenderer, scene: T.Scene) {
     minFilter: T.LinearMipmapLinearFilter,
     generateMipmaps: true,
   })
-  map.texture.name = 'Pilot • local sunset'
+  map.texture.name = 'Pilot • local sky'
   const probe = new T.CubeCamera(0.12, 250000, map)
+  const capturedSun = new T.Vector3()
   let last = -Infinity,
     mist = -1,
     loaded = false
@@ -92,9 +92,10 @@ export function pilotProbe(renderer: T.WebGLRenderer, scene: T.Scene) {
       return
     }
     // Walking updates after a few paces. At speed, cap the capture rate
-    // and refresh immediately on a jump to a new viewpoint or visibility.
+    // and refresh immediately on a change of viewpoint, light or visibility.
     const distance = at.distanceToSquared(probe.position)
     if (
+      capturedSun.equals(skyUniforms.solar.value) &&
       mist === skyUniforms.storm.value &&
       loaded === skyUniforms.hasSky.value &&
       distance < 160 ** 2 &&
@@ -120,6 +121,7 @@ export function pilotProbe(renderer: T.WebGLRenderer, scene: T.Scene) {
     probe.update(renderer, env)
     localSky.value = map.texture
     last = t
+    capturedSun.copy(skyUniforms.solar.value)
     mist = skyUniforms.storm.value
     loaded = skyUniforms.hasSky.value
   }

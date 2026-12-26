@@ -19,13 +19,15 @@ const reflection = /* glsl */ `
   float facing = max(0.,dot(face,sun));
   float horizon = 1.-smoothstep(.015,.26,abs(ray.y-sun.y));
   vec3 upper = mix(vec3(.107,.27,.53),vec3(.32,.49,.58),horizon);
-  vec3 band = mix(upper,vec3(1.48,.66,.29),smoothstep(.68,1.,west)*horizon*clear*exposed);
+  float day = smoothstep(.07,.44,sun.y);
+  vec3 highlight = mix(vec3(1.48,.66,.29),vec3(1.54,1.17,.872),day);
+  vec3 band = mix(upper,highlight,smoothstep(.68,1.,west)*horizon*clear*exposed);
   vec3 sky = mix(vec3(.062,.095,.139),band,skyline);
   // A narrow, view-dependent reflection of the solar disk. Its shoulder
   // catches the sun in banks of windows, never on the reverse face.
   float disk = smoothstep(.9962,.99992,west);
   float flare = smoothstep(.942,.9998,west);
-  vec3 solar = vec3(1.,.59,.195)*(disk*3.9+flare*flare*.72);
+  vec3 solar = mix(vec3(1.,.59,.195),vec3(1.,.84,.623),day)*(disk*3.9+flare*flare*.72);
   float visible = clear*exposed*smoothstep(.05,.8,facing);
   float daylight = smoothstep(60.,215.,rangeM);
   vec3 edge = vec3(.09,.037,.019)*facing*facing;

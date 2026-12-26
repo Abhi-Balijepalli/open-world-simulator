@@ -32,6 +32,6 @@ vec2 lampResponse(vec3 point, vec3 n, float gloss){
     vec4 source=texelFetch(lampPositions,ivec2(cell.x*2+slot,cell.y),0);
     ${lobe}
   }
-  return result*(1.-smoothstep(76.,108.,depth));
+  return result*(1.-smoothstep(76.,108.,depth))*lampPower;
 }
 `

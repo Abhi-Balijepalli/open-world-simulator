@@ -42,7 +42,8 @@ import { directory, searchKey } from './directory.ts'
 import { chartLocation } from './cityChart.ts'
 import businessData from '../data/storefront-names.json' with { type: 'json' }
 import { followPlace, followStreet, streetTarget } from './navigation'
-import { daylight, conditions } from './climate'
+import { daylight } from './climate'
+import { conditions, savedSky } from './skyPresets.ts'
 import pathData from '../data/paths.json' with { type: 'json' }
 import './style.css'
 import { stored, localMenu, resolveStreetName } from './local'
@@ -238,8 +239,8 @@ function preferences() {
         pref.selectedIndex,
         sensitivity.value,
         hints.checked,
-        climate.selectedIndex,
-        'sunset',
+        conditions[climate.selectedIndex].id,
+        'sky-v2',
         cameraMotion.checked,
       ]),
     )
@@ -252,8 +253,7 @@ try {
     // The development benchmark harness preselects a tier for matched runs.
     if (import.meta.env.DEV && launch.has('qa') && Number.isInteger(quality))
       pref.selectedIndex = clamp(settings.length === 3 && quality > 0 ? quality + 1 : quality, 0, 3)
-    climate.selectedIndex =
-      settings[4] === 'sunset' && Number.isInteger(sky) && conditions[sky] ? sky : 0
+    climate.selectedIndex = savedSky(sky, settings[4])
     sensitivity.value = look
     hints.checked = show
     if (typeof settings[5] === 'boolean') cameraMotion.checked = settings[5]

@@ -14,9 +14,11 @@ import { lampGrid, lightCells, lightPitch, type lampSources } from './lampField'
 import { skyUniforms } from './climate'
 import { lobe } from './lampResponse'
 
+export const lampPower = uniform(1).onRenderUpdate(() => skyUniforms.lampPower.value)
+
 export function lampEnergy(pools: Texture) {
   const { west, north, span } = lampGrid
-  return texture(pools, positionWorld.xz.sub(vec2(west, north)).div(span)).r
+  return texture(pools, positionWorld.xz.sub(vec2(west, north)).div(span)).r.mul(lampPower)
 }
 
 const strikes = wgslFn(`
@@ -45,5 +47,5 @@ export function lampResponse(pools: Texture, gloss: ReturnType<typeof float>) {
     viewer: cameraPosition,
     gloss,
     quality: uniform(2).onRenderUpdate(() => skyUniforms.highDetail.value),
-  })
+  }).mul(lampPower)
 }

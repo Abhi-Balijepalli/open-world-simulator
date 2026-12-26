@@ -39,7 +39,7 @@ const lampUV = `vec2(${lampGrid.west}.,${lampGrid.north}.)`
 const diffuse = (road: boolean) => `
   vec3 streetP = cameraPosition+(vec4(-vViewPosition,0.)*viewMatrix).xyz;
   vec2 pavingUV=(streetP.xz-${lampUV})/${lampGrid.span}.;
-  float warmth=texture2D(pools,pavingUV).r;
+  float warmth=texture2D(pools,pavingUV).r*lampPower;
   vec2 offsetFront=streetP.xz-frontOrigin;
   float frontFade=1.-smoothstep(73.,100.,length(streetP.xz-cameraPosition.xz));
   vec3 rawFront=texture2D(fronts,offsetFront/${frontageSpan}.+.5).rgb;
@@ -72,7 +72,7 @@ const contact = `
     vec2 projected=pilot.xz-direction*offset;
     float lampShadow=exp(-dot(projected,projected)/(.082+offset*.41))*(1.-smoothstep(.09,.35,offset));
     float inBeam=(1.-smoothstep(8.,17.,length(direction)))*step(0.,closestLamp.y-pilotPosition.y);
-    float occlusion=max(softShadow*.57+soles*.6,inBeam*lampShadow*.66);
+    float occlusion=max(softShadow*.57+soles*.6,inBeam*lampShadow*.66*lampPower);
     outgoingLight*=1.-min(.93,occlusion)*(1.-smoothstep(.02,2.95,lift));
   }
 `
@@ -94,7 +94,7 @@ function glow(scene: T.Scene, positions: T.Vector3[]) {
     depthWrite: false,
     transparent: true,
     blending: T.AdditiveBlending,
-    uniforms: { screen: { value: 900 }, lampMist: skyUniforms.storm },
+    uniforms: { screen: { value: 900 }, lampMist: skyUniforms.storm, lampPower: skyUniforms.lampPower },
     vertexShader: `
       varying float strength;
       uniform float screen;
@@ -111,14 +111,14 @@ function glow(scene: T.Scene, positions: T.Vector3[]) {
       }`,
     fragmentShader: `
       varying float strength;
-      uniform float lampMist;
+      uniform float lampMist,lampPower;
       void main(){
         vec2 radial=abs(gl_PointCoord-.5)*2.;
         float d2=dot(radial,radial);
         float scatter=exp(-4.8*d2)*(.089+.24*lampMist)+exp(-18.*d2)*.29;
         float lens=exp(-118.*d2)*1.52+exp(-3.5*radial.x-46.*radial.y)*.135;
         vec3 color=mix(vec3(1.,.878,.688),vec3(1.,.638,.328),smoothstep(.003,.113,d2));
-        gl_FragColor=vec4(color,(scatter+lens)*strength);
+        gl_FragColor=vec4(color,(scatter+lens)*strength*lampPower);
       }`,
   })
   const lights = new T.Points(g, material)
@@ -156,6 +156,7 @@ export function cityLight(scene: T.Scene, buildings: Building[]) {
     hazeTime: { value: 0 },
     hazeField: { value: noise },
     lowSun: skyUniforms.solar,
+    lampPower: skyUniforms.lampPower,
     hazeQuality: skyUniforms.highDetail,
     seaMist: skyUniforms.storm,
   }
@@ -179,7 +180,7 @@ export function cityLight(scene: T.Scene, buildings: Building[]) {
       if (!s.fragmentShader.includes('#include <fog_fragment>')) return
       Object.assign(s.uniforms, uniforms)
       let decl =
-        'uniform sampler2D hazeField; uniform float hazeTime,hazeQuality,seaMist; uniform vec3 lowSun;\n'
+        'uniform sampler2D hazeField; uniform float hazeTime,hazeQuality,seaMist,lampPower; uniform vec3 lowSun;\n'
       if (ground || mat.userData.streetKit) {
         Object.assign(s.uniforms, {
           fronts: { value: fronts.map },
@@ -242,7 +243,7 @@ export function cityLight(scene: T.Scene, buildings: Building[]) {
           `
           vec3 fixturePosition=cameraPosition+(vec4(-vViewPosition,0.)*viewMatrix).xyz;
           vec2 fieldUV=(fixturePosition.xz-${lampUV})/${lampGrid.span}.;
-          float warmth=texture2D(pools,fieldUV).r;
+          float warmth=texture2D(pools,fieldUV).r*lampPower;
           vec3 fixtureNormal=inverseTransformDirection(normal,viewMatrix);
           float upward=fixtureNormal.y;
           float smoothness=1.-finish.x;

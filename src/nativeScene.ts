@@ -3,7 +3,7 @@ import { nativeFacades } from './nativeFacades'
 import { nativeNeedle } from './nativeNeedle'
 import { nativeStreetKit } from './nativeStreetKit'
 import * as T from 'three'
-import { nativeTerrain } from './nativeTerrain'
+import { nativeTerrain, nativeRidges } from './nativeTerrain'
 import { nativePavement } from './nativePavement'
 import { nativeSky } from './nativeSky'
 export { nativeColumn } from './nativeColumn'
@@ -41,6 +41,11 @@ export function nativeScene(scene: T.Scene) {
         m.userData.pools,
         m.userData.fronts,
       )
+      return
+    }
+    if (m instanceof T.MeshLambertMaterial && m.userData.ridges && scene.fog instanceof T.FogExp2) {
+      if (!terrain.has(m)) terrain.set(m, nativeRidges(m, scene.fog))
+      obj.material = terrain.get(m)!
       return
     }
     if (m instanceof T.MeshLambertMaterial && m.userData.terrainSurface) {

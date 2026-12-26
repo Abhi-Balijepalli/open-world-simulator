@@ -1,3 +1,4 @@
+import { lampPower } from './nativeLamp'
 import * as T from 'three'
 import { MeshBasicNodeMaterial } from 'three/webgpu'
 import { skyUniforms } from './climate'
@@ -95,7 +96,7 @@ function halos(scene: T.Scene, source: T.Points) {
       .mul(1.52)
       .add(radial.dot(vec2(-3.5, -46)).exp().mul(0.135))
     const color = mix(vec3(1, 0.878, 0.688), vec3(1, 0.638, 0.328), d2.smoothstep(0.003, 0.113))
-    m.fragmentNode = vec4(color, scatter.add(lens).mul(falloff))
+    m.fragmentNode = vec4(color, scatter.add(lens).mul(falloff).mul(lampPower))
   }
   const mesh = new T.Mesh(g, m)
   mesh.name = source.name

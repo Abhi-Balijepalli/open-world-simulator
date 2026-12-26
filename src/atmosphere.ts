@@ -1,3 +1,4 @@
+import { goldenGLSL } from './goldenSky.ts'
 import { auroraGLSL } from './aurora.ts'
 import { marineBanks } from './marineBanks.ts'
 import { crossing, ferryZ } from './ferryRoute'
@@ -63,7 +64,7 @@ function surface(sky: boolean, tex: T.Texture) {
     vec3 skyColor(vec3 d) {
       float h=clamp(d.y,0.,1.);
       float alt=clamp(cameraPosition.y/18000.,0.,1.);
-      float sun=max(0.,dot(d,solar));
+      float sun=clamp(dot(d,solar),0.,1.);
       float toward=dot(d,solar);
       float west=smoothstep(-.58,.99,toward);
       float u=.609375+(atan(d.z,d.x)-atan(solar.z,solar.x))*.15915494;
@@ -80,11 +81,13 @@ function surface(sky: boolean, tex: T.Texture) {
       vec2 bend=vec2(fbm(p),fbm(p.yx+47.));
       vec2 q=p+1.54*(bend-.5);
       float w=fbm(q*2.4);
+      float marine=.60*bend.x+.15*bend.y+.25*w;
+      float wool=.25*fbm(q*7.13)+.53*w+.22*bend.y;
+      ${goldenGLSL}
       float low=exp(-h*6.);
       float noonBlue=smoothstep(.035,.41,h);
       float sunlit=smoothstep(.55,1.8,cloud.r/(cloud.b+.012));
       float silver=smoothstep(.13,1.23,lum);
-      float marine=.60*bend.x+.15*bend.y+.25*w;
       float rim=smoothstep(.32,.80,marine);
       float fiery=pow(west,2.9);
       vec3 air=mix(vec3(.23,.30,.47),vec3(.038,.085,.208),noonBlue);
@@ -96,7 +99,6 @@ function surface(sky: boolean, tex: T.Texture) {
       L+=vec3(1.,.17,.016)*(.045+.92*fiery)*exp(-abs(h-.105)*13.)*(.58+.68*silver);
       float cap=smoothstep(.013,.074,h)*(1.-smoothstep(.12,.32,h));
       float bank=smoothstep(.318,.605,marine+.071*cap-.146*fiery);
-      float wool=.25*fbm(q*7.13)+.53*w+.22*bend.y;
       vec3 shade=mix(vec3(.018,.046,.095),vec3(.225,.259,.33),clamp(1.74*wool-.36,0.,1.));
       shade=mix(shade,edge,(.12+.25*sunlit+.5*fiery)*(.53+.37*silver));
       shade+=edge*pow(max(0.,1.-rim),3.)*1.04;
@@ -136,11 +138,12 @@ function surface(sky: boolean, tex: T.Texture) {
       vec3 reflection=reflect(d,normal);
       float fresnel=pow(1.-clamp(abs(dot(d,normal)),0.,1.),5.);
       float glint=pow(max(0.,dot(reflection,solar)),670.);
-      vec3 waterTint=vec3(.014,.033,.065)*(.42+waves*.91)*(1.-storm*.65);
+      float noon=smoothstep(.09,.20,solar.y);
+      vec3 waterTint=mix(vec3(.014,.033,.065),vec3(.012,.084,.127),noon)*(.42+waves*.91)*(1.-storm*.65);
       float solarCone=pow(max(.0,dot(reflection,solar)),12.);
       vec3 cloudLight=skyColor(reflection);
-      vec3 blue=vec3(.054,.131,.232)*(.17+min(.67,dot(cloudLight,vec3(.15,.49,.36))));
-      vec3 radiance=mix(blue,cloudLight*vec3(.74,.70,.64),solarCone);
+      vec3 blue=vec3(.054,.131,.232)*(.17+.24*noon+min(.67,dot(cloudLight,vec3(.15,.49,.36))));
+      vec3 radiance=mix(blue,cloudLight*vec3(.74,.70,.64),mix(.275*noon,1.,solarCone));
       if (mirrorWeight>0.) {
         vec4 projected = mirrorMatrix * vec4(pos,1.);
         vec2 plane = projected.xy / projected.w * .5 + .5;

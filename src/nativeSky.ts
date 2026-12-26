@@ -1,3 +1,4 @@
+import { goldenWGSL } from './goldenSky.ts'
 import * as T from 'three'
 import { MeshBasicNodeMaterial } from 'three/webgpu'
 import {
@@ -35,14 +36,11 @@ fn skyLight(d:vec3f, altitude:f32, solar:vec3f, haze:vec3f, weather:vec4f, auror
   let toward=dot(d,solar);
   let sun=clamp(toward,0.,1.);
   let west=smoothstep(-.58,.99,toward);
-  let fire=pow(west,2.9);
   let drift=t*vec2f(.000077,-.000009)*smoothstep(.04,.35,h);
   let u=.609375+(atan2(d.z,d.x)-atan2(solar.z,solar.x))*.15915494;
   let v=.5+asin(h)*.31830989;
   let cloud=textureSampleLevel(hdr,pano,vec2f(u,v)+drift,0.).rgb;
   let lum=dot(cloud,vec3f(.30,.59,.11));
-  let silver=smoothstep(.13,1.23,lum);
-  let sunlight=smoothstep(.55,1.8,cloud.r/(cloud.b+.012));
 
   // Drift two warped layers across the low, copper-lit marine cloud bank.
   let p=mat2x2f(.8,.6,-.6,.8)*d.xz*vec2f(1.87,2.42)/(.131+h)
@@ -51,10 +49,14 @@ fn skyLight(d:vec3f, altitude:f32, solar:vec3f, haze:vec3f, weather:vec4f, auror
   let q=p+1.54*(bend-.5);
   let w=marineLayers(q*2.4,tiles,linear);
   let marine=.60*bend.x+.15*bend.y+.25*w;
+  let wool=.25*marineLayers(q*7.13,tiles,linear)+.53*w+.22*bend.y;
+  ${goldenWGSL}
+  let fire=pow(west,2.9);
+  let silver=smoothstep(.13,1.23,lum);
+  let sunlight=smoothstep(.55,1.8,cloud.r/(cloud.b+.012));
   let rim=smoothstep(.32,.80,marine);
   let cap=smoothstep(.013,.074,h)*(1.-smoothstep(.12,.32,h));
   let bank=smoothstep(.318,.605,marine+.071*cap-.146*fire);
-  let wool=.25*marineLayers(q*7.13,tiles,linear)+.53*w+.22*bend.y;
   let blue=mix(vec3f(.23,.30,.47),vec3f(.038,.085,.208),smoothstep(.035,.41,h));
   let warm=mix(vec3f(.77,.265,.112),vec3f(1.53,.128,.013),fire);
   let edge=mix(vec3f(.27,.194,.16),vec3f(1.06,.189,.045),fire);
@@ -140,9 +142,10 @@ fn elliottBay(p:vec3f, eye:vec3f, solar:vec3f, haze:vec3f, weather:vec4f, aurora
   let fresnel=pow(1.-clamp(abs(dot(d,normal)),0.,1.),5.);
   let toward=clamp(dot(reflected,solar),0.,1.);
   let clouds=skyLight(reflected,eye.y,solar,haze,weather,aurora,hdr,pano,tiles,linear);
-  let tint=vec3f(.014,.033,.065)*(.42+waves*.91)*(1.-storm*.65);
-  let blue=vec3f(.054,.131,.232)*(.17+min(.67,dot(clouds,vec3f(.15,.49,.36))));
-  var radiance=mix(blue,clouds*vec3f(.74,.70,.64),.16+.84*pow(toward,12.));
+  let noon=smoothstep(.09,.20,solar.y);
+  let tint=mix(vec3f(.014,.033,.065),vec3f(.012,.084,.127),noon)*(.42+waves*.91)*(1.-storm*.65);
+  let blue=vec3f(.054,.131,.232)*(.17+.24*noon+min(.67,dot(clouds,vec3f(.15,.49,.36))));
+  var radiance=mix(blue,clouds*vec3f(.74,.70,.64),mix(.16+.115*noon,1.,pow(toward,12.)));
   ${reflect ? waterfront : ''}
   var col=mix(tint,radiance,.084+.61*fresnel);
   col+=vec3f(1.,.49,.17)*pow(toward,670.)*4.*(1.-storm);

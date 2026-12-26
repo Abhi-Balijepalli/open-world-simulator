@@ -57,9 +57,12 @@ def check_world(page: Page) -> None:
 
 
 def check_atmosphere(page: Page) -> None:
-    """Legacy sky indices must not select mist, even when the old index is 1."""
+    """Use the new default for unversioned settings and restore a chosen sky."""
     climate = page.locator("#climate")
-    expect(climate.locator("option")).to_have_text(["Puget Sound sunset", "Marine mist", "Aurora dusk"])
+    golden = "Elliott Bay golden hour"
+    expect(climate.locator("option")).to_have_text(
+        [golden, "Puget Sound sunset", "Marine mist", "Aurora dusk", "Clear afternoon"]
+    )
     for legacy_sky in (0, 1, 5):
         page.evaluate(
             """sky => localStorage.setItem('emerald.settings',
@@ -68,13 +71,32 @@ def check_atmosphere(page: Page) -> None:
         )
         page.reload()
         play(page)
-        expect(climate).to_have_value("Puget Sound sunset")
+        expect(climate).to_have_value(golden)
         expect(page.locator("#quality")).to_have_value("Ultra · Photorealistic")
         expect(page.locator("#sensitivity")).to_have_value("7")
         expect(page.locator("#showHints")).not_to_be_checked()
     page.locator("#settings").click()
+    desktop = page.viewport_size
+    for w, h in ((320, 590), (390, 844)):
+        page.set_viewport_size({"width": w, "height": h})
+        expect(climate).to_be_in_viewport(ratio=0.99)
+        assert page.locator("#prefs > label > select").evaluate_all(
+            """fields => fields.length === 2 && fields.every(field => {
+                const width = field.offsetWidth
+                field.style.width = 'max-content'
+                const required = field.offsetWidth
+                field.style.removeProperty('width')
+                return width >= required && width <= field.parentElement.clientWidth
+            })"""
+        ), f"Settings label clipped at {w} × {h}"
+    page.set_viewport_size(desktop)
     page.locator("#cameraMotion").uncheck()
     page.locator("#resume").click()
+    page.keyboard.press("t")
+    expect(climate).to_have_value("Puget Sound sunset")
+    page.reload()
+    play(page)
+    expect(climate).to_have_value("Puget Sound sunset")
     page.keyboard.press("t")
     expect(climate).to_have_value("Marine mist")
     check_world(page)
@@ -89,9 +111,12 @@ def check_atmosphere(page: Page) -> None:
     play(page)
     expect(climate).to_have_value("Aurora dusk")
     page.keyboard.press("t")
-    expect(climate).to_have_value("Puget Sound sunset")
+    expect(climate).to_have_value("Clear afternoon")
     check_world(page)
-    print("Sunset migration, mist, aurora and saved settings passed", flush=True)
+    page.keyboard.press("t")
+    expect(climate).to_have_value(golden)
+    check_world(page)
+    print("Golden hour, sunset, mist, aurora, afternoon and saved settings passed", flush=True)
 
 
 def check_viewpoints(page: Page) -> None:
