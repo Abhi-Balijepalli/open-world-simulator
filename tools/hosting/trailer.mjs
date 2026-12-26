@@ -1,16 +1,15 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { sha256 } from './pack.mjs'
 
 process.chdir(fileURLToPath(new URL('../../', import.meta.url)))
-const source = 'test-results/local/launch/Seattle-Flight-Ultra-X.mp4'
-const montageDigest = '826545d28550cf5fd2abb91f7bd28073debccdec4be02bfb09346f176cbc47fb'
+const source = 'test-results/local/launch/Emerald-City-Seattle.mp4'
+const montageDigest = '1ea2a89976fa00ca2f4ffd6aa58acb4027c9f63b3a54b8aaf6b3fea9518285b3'
 
 assert.equal(sha256(readFileSync(source)), montageDigest, 'Review the source video first')
-mkdirSync('.tools/hosting', { recursive: true })
-const dest = '.tools/hosting/seattle-flight-ultra.mp4'
+const dest = 'public/emerald-city.mp4'
 assert(!existsSync(dest), 'Move the previous web encode before making another')
 // Keep the original audio stream and resolution. Move metadata ahead
 // of the frames so the player can start without fetching the whole movie.
@@ -35,11 +34,11 @@ execFileSync(ffmpeg, [
   '-preset',
   'slow',
   '-crf',
-  '19',
+  '20',
   '-maxrate',
-  '6300k',
+  '4800k',
   '-bufsize',
-  '9000k',
+  '7600k',
   '-pix_fmt',
   'yuv420p',
   '-c:a',

@@ -1,6 +1,6 @@
 # Emerald City on Firebase Hosting
 
-[Play in a desktop browser](https://emerald-city-flight-a79d46.web.app/) or choose **Watch trailer** to watch the 27.2-second Ultra flight. **Play** starts the game with DeltaPilot and the cinematic opening. **Esc** skips the opening. **P → Settings → Local character file** accepts another compatible GLB for this session. **Restore DeltaPilot** loads the included pilot again.
+[Play in a desktop browser](https://emerald-city-flight-a79d46.web.app/) for the published version. The new branch build offers a 36-second city film under **Watch trailer**. **Play** starts the game with DeltaPilot and the cinematic opening. **Esc** skips the opening. **P → Settings → Local character file** accepts another compatible GLB for this session. **Restore DeltaPilot** loads the included pilot again.
 
 The **emerald** Firebase CLI alias selects `emerald-city-flight-a79d46`. The [Hosting dashboard](https://console.firebase.google.com/project/emerald-city-flight-a79d46/hosting) shows deployment history and traffic. This site uses classic static Hosting on Spark. Billing was disabled when the project was created. There are no functions, databases, file uploads or server-side accounts for players.
 
@@ -10,7 +10,7 @@ The **emerald** Firebase CLI alias selects `emerald-city-flight-a79d46`. The [Ho
 | --- | --- |
 | `npm run dev` | Vite loads optional loopback files from `.tools/local-suits/`. |
 | `npm run build` | Portable open-source build with the bundled greeting, flight film and local file picker. |
-| `npm run hosting:build` | Rebuilds `dist/`, adds the six pinned files, credits and notices, then verifies release contents. Requires the operator's separate media files. |
+| `npm run hosting:build` | Rebuilds `dist/`, stages six pinned files, credits and notices, then verifies release contents. Requires the operator's separate media files. |
 | `npm run hosting:emulate` | Serves the existing build at [127.0.0.1:5055](http://127.0.0.1:5055/) using an isolated demo project. |
 | `npm run hosting:publish` | Runs the checks again and publishes the current `dist/` to the live **emerald** site. |
 
@@ -40,9 +40,13 @@ After review, use `npm run hosting:publish`. Pass `-- --account EMAIL` when mult
 
 ## Hosted pack
 
-[The release inventory](../tools/hosting/pack.mjs) records source paths, SHA-256 digests and content-addressed URLs. The five inputs under `.tools/local-suits/` are DeltaPilot.glb, flight.webm, intro.mp3, inbound.mp3 and welcome-home.mp3. The sixth file is `.tools/hosting/seattle-flight-ultra.mp4`. The site serves these files publicly. The master video, original full recordings, source scene and raw maps stay outside the deployment.
+[The release inventory](../tools/hosting/pack.mjs) records source paths, SHA-256 digests and content-addressed URLs. The five inputs under `.tools/local-suits/` are DeltaPilot.glb, flight.webm, intro.mp3, inbound.mp3 and welcome-home.mp3. The sixth file is the checked-in trailer at `public/emerald-city.mp4`. The site serves these files publicly. The master video, original full recordings, source scene and raw maps stay outside the deployment.
 
-The [Ultra trailer](https://emerald-city-flight-a79d46.web.app/media/682b0806cdf05a63/seattle-flight-ultra.mp4) uses 13 in-game shots captured at 2880 × 1620 on WebGL 2. The edit follows DeltaPilot over Elliott Bay, through downtown and past the Space Needle. The palm discharges on frames 309 and 512 align with the supplied vocal. The city caption counts 41,272 generated buildings in capture revision `2de3f5c` from 41,358 footprint records. The project owner supplied the production credit of 65 AI agents in 24 hours. The project does not independently measure that figure.
+The [city trailer](../public/emerald-city.mp4) uses 15 camera moves rendered in Chromium on WebGL 2, Ultra, at 1920 × 1080. Each output frame blends two samples from the game running at a fixed 60 Hz. The camera crosses Elliott Bay, circles the Space Needle, drops to sidewalk height and visits Pike Place, the Aquarium, Interbay, Ballard and Lumen Field. The original instrumental score was generated with OpenAI Sound. The separate game opening keeps its existing audio.
+
+The local master is `test-results/local/launch/Emerald-City-Seattle.mp4`. Both versions contain 1,080 frames and the same stereo AAC track. The browser copy is 22,762,402 bytes. Vite copies it to the public root. The hosting step moves that copy to its content-addressed URL. It is absent from the initial title and play transfers.
+
+The Hosting emulator returns HTTP 200 and a complete file even for range requests. On loopback, the staged build therefore reads the trailer into a temporary object URL on demand so the browser can seek. Closing the dialog aborts any pending transfer and revokes that URL. Vite and the public site use native video streaming.
 
 The web trailer keeps the source resolution, frame rate and audio stream. [The encoder script](../tools/hosting/trailer.mjs) uses FFmpeg with H.264 and fast start. Run it once for a new approved master, review the result and update the pin for the new encode. Different encoder builds can produce different bytes. Subsequent game builds copy the reviewed encode. Replacing a linked pilot or clip also requires reviewing its new hash and attribution before staging. No wildcard copies are used.
 

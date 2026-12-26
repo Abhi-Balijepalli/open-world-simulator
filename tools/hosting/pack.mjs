@@ -8,7 +8,7 @@ export const sha256 = (data) => createHash('sha256').update(data).digest('hex')
 function asset(key, file, hash) {
   return {
     key,
-    source: key === 'trailer' ? '.tools/hosting/' + file : linked + file,
+    source: key === 'trailer' ? 'public/' + file : linked + file,
     hash,
     path: 'media/' + hash.slice(0, 16) + '/' + file,
   }
@@ -34,14 +34,14 @@ export const pack = [
   ),
   asset(
     'trailer',
-    'seattle-flight-ultra.mp4',
-    '682b0806cdf05a63933b0a1e74b9ce40e8c850d9dd7513c3365d82b8a9348ba5',
+    'emerald-city.mp4',
+    '6b923142fa4d1d585d6878a00d449ff25a819d3dd2447b1d5217ff35cce5d306',
   ),
 ]
 export const meta = pack
   .map(({ key, path }) => `<meta name="release-${key}" content="/${path}" />`)
   .join('\n    ')
-export const credits = `<h3>DeltaPilot and flight films</h3>
+export const credits = `<h3>DeltaPilot and opening flight</h3>
         <p>Original armor by Grant Riley • CC BY-NC 4.0 • Adapted armor, rig and animations</p>
         <p>AC/DC • Shoot to Thrill · Workshop scene dialogue</p>
         <p><a href="/NOTICE.txt" target="_blank" rel="noopener">Model and recording credits</a></p>`

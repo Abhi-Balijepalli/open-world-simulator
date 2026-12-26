@@ -22,9 +22,9 @@ The optional personal flight, intro audio, synchronized second clip and greeting
 
 ## README trailer preview
 
-The [silent preview](seattle-flight.webp) shows two excerpts from the [published Ultra trailer](../firebase-hosting.md#hosted-pack). It plays once, then holds on the title. Readers who prefer reduced motion see the [static Seattle cover](../../public/emerald-city-seattle.jpg). Neither the animation nor the trailer is part of the local game build.
+The [silent preview](seattle-flight.webp) shows six excerpts from the [city trailer](../../public/emerald-city.mp4). It plays once and ends over Seattle Center. Readers who prefer reduced motion see the [static Seattle cover](../../public/emerald-city-seattle.jpg). The preview is 736 × 414 at 10 frames per second.
 
-The footage depicts DeltaPilot, an adaptation of Grant Riley’s armor under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). See the [original model, adaptation and recording credits](../../tools/hosting/NOTICE.txt). The preview removes the audio, trims the video to frames 105–150 and 660–752, and scales the result to 800 × 450 at 15 frames per second.
+The full trailer runs for 36 seconds at 1080p30. All 15 camera moves were captured in the game. An original instrumental track generated with OpenAI Sound accompanies the city footage. The title screen loads the file only after **Watch trailer** is selected. See [capture and hosting details](../firebase-hosting.md#hosted-pack).
 
 ## DeltaPilot character
 

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { credits, meta, pack, sha256 } from './pack.mjs'
@@ -14,7 +14,10 @@ for (const { hash, source } of pack)
 for (const { source, path } of pack) {
   const dest = 'dist/' + path
   mkdirSync(dirname(dest), { recursive: true })
-  copyFileSync(source, dest)
+  // Vite already copied public files. Give the trailer its immutable URL
+  // without shipping a second copy of the same movie.
+  if (source.startsWith('public/')) renameSync('dist/' + source.slice(7), dest)
+  else copyFileSync(source, dest)
 }
 copyFileSync('tools/hosting/NOTICE.txt', 'dist/NOTICE.txt')
 copyFileSync('node_modules/mgrs/mgrs.js', 'dist/licensing/mgrs.txt')

@@ -21,15 +21,39 @@ let starting = false
 
 const watch = document.querySelector<HTMLButtonElement>('#watchTrailer')!
 const trailer = document.querySelector<HTMLDialogElement>('#trailer')!
-const trailerUrl = releaseMedia('trailer')
+// Keep the portable copy lazy as well. Play and manual QA never fetch it.
+const trailerUrl = query.has('manual')
+  ? undefined
+  : (releaseMedia('trailer') ?? import.meta.env.BASE_URL + 'emerald-city.mp4')
 if (trailerUrl) {
   const film = trailer.querySelector('video')!
   const message = trailer.querySelector('p')!
+  // The Hosting emulator returns the whole MP4 for a range request, so
+  // Chromium marks its stream unseekable. Keep native streaming on Vite
+  // and public Hosting, which both serve partial content.
+  const emulator =
+    trailerUrl.startsWith('/media/') && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
+  let loading: AbortController | undefined
+  let localMovie: string | undefined
   watch.hidden = false
-  watch.onclick = () => {
+  watch.onclick = async () => {
     message.hidden = true
     trailer.showModal()
-    film.src = trailerUrl
+    if (emulator) {
+      loading = new AbortController()
+      const { signal } = loading
+      try {
+        const response = await fetch(trailerUrl, { signal })
+        if (!response.ok) throw new Error('Trailer unavailable')
+        const blob = await response.blob()
+        if (signal.aborted || !trailer.open) return
+        localMovie = URL.createObjectURL(blob)
+      } catch {
+        if (!signal.aborted) message.hidden = false
+        return
+      }
+    }
+    film.src = localMovie ?? trailerUrl
     void film.play().catch(() => {
       // Leave native controls available if the browser requires another tap.
       if (film.error) message.hidden = false
@@ -38,9 +62,12 @@ if (trailerUrl) {
   film.onerror = () => (message.hidden = false)
   trailer.querySelector('button')!.onclick = () => trailer.close()
   trailer.onclose = () => {
+    loading?.abort()
     film.pause()
     film.removeAttribute('src')
     film.load()
+    if (localMovie) URL.revokeObjectURL(localMovie)
+    localMovie = undefined
     watch.focus()
   }
 }
