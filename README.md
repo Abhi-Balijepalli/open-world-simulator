@@ -2,12 +2,12 @@
 
 **[Play free in your browser](https://emerald-city-flight-a79d46.web.app/)** · **[Watch the flight trailer (0:36, 1080p60)](public/emerald-city.mp4)** · [Controls](#controls) · [Run locally](#run-locally) · [License](#license)
 
-**41,453 buildings. 6,417 street segments. 2,733 business listings. One Iron Man–inspired suit.** Skim Elliott Bay, climb past the Space Needle at sunset, then land on a rooftop in Ballard.
+**41,453 buildings. 6,417 street segments. 2,733 business listings. One Iron Man–inspired suit.** Fly above downtown Seattle, bank around the Space Needle at sunset, then land on a rooftop in Ballard.
 
 <a href="public/emerald-city.mp4">
   <picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="public/emerald-city-seattle.jpg">
-    <img src="docs/asset-library/seattle-flight.webp" width="100%" alt="Watch the flight trailer. A red and gold suit skims Elliott Bay, dives into downtown Seattle and banks around the Space Needle.">
+    <img src="docs/asset-library/seattle-flight.webp" width="100%" alt="Watch the flight trailer. A red and gold suit circles the Space Needle and climbs high above the Seattle skyline.">
   </picture>
 </a>
 
@@ -30,7 +30,7 @@ Pick a starting point below or use **M → Start from** in the game.
 
 **[Compare the new street views](docs/asset-library/street-level.md)** or explore [Pike Place and the stadiums](docs/asset-library/city-tour.md). The trailer shows this branch. The hosted game runs an earlier release. [Run locally](#run-locally) for the latest playable build.
 
-Choose **Watch trailer** to follow the suit over Elliott Bay, down Fifth Avenue, past Pike Place Market and through the roof opening at Lumen Field. The 36-second film is cut to AC/DC’s “Shoot to Thrill” and downloads only on request. For a closer look in the game, start at **Fifth Avenue shops** and press **Y** to hide the pilot and instruments. Press **Y** again to resume normal play.
+Choose **Watch trailer** to follow the suit across downtown, around the Space Needle and up to 1,840 meters above sea level. The 36-second film is cut to AC/DC’s “Shoot to Thrill” and downloads only on request. For a closer look in the game, start at **Fifth Avenue shops** and press **Y** to hide the pilot and instruments. Press **Y** again to resume normal play.
 
 The live flight opens at **[Elliott Bay golden hour](docs/asset-library/city-tour.md#weather-and-performance)** by default. Look west from Belltown for the sun on the water, then turn toward downtown to see the warm light on the towers and Mount Rainier in the distance.
 
