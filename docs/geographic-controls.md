@@ -22,7 +22,7 @@ For the seven extra matches, dissolve each name's projected fragments, buffer th
 
 ## Northern expansion check
 
-The [northern map](north-geography.md) brings the live search index to 757 names. The archive worker still compares the same 12 tiles with the original 287 SDOT names. The expanded renderer instantiated 41,272 structures from 41,358 outlines. Loading the 2023 ZIP in a fresh Chromium session retained 5,189 central outlines plus 34,818 northern outlines and produced 39,943 structures after runtime exclusions. The original layer returned on restore. Both source file digests matched before and after the test.
+The [northern map](north-geography.md) and [SoDo extension](../data/SOURCES.md#stadium-district) bring the live search index to 784 names. The archive worker still compares the same 12 tiles with the original 287 SDOT names. The expanded renderer instantiated 41,453 structures from 41,558 outlines. Loading the 2023 ZIP in a fresh Chromium session retained 5,189 central outlines, 34,818 northern outlines and 200 SoDo outlines and produced 40,129 structures after runtime exclusions. The original layer returned on restore. Both source file digests matched before and after the test.
 
 ## Broad Street controls
 

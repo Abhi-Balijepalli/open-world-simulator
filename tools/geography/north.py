@@ -29,11 +29,11 @@ def land_mask():
     return land
 
 
-def roads(land):
+def roads(land, region=REGION):
     source = extract.street_source()
     # Thin dense samples in UTM before six-place rounding can turn a
     # smooth curb into a large number of short zigzags in the shader.
-    for name, width, points in extract.streets(source, REGION, tolerance=0.04):
+    for name, width, points in extract.streets(source, region, tolerance=0.04):
         # The raised Ballard deck owns these three SDOT links. Retain both approaches.
         if name == "BALLARD BR" and max(p[0] for p in points) <= 47.662351:
             continue
@@ -76,12 +76,12 @@ def survey(raw):
     return estimate
 
 
-def buildings(land, estimate):
+def buildings(land, estimate, region=REGION):
     # Exclude seam duplicates without reindexing any old tower or roof record.
     original = json.loads((ROOT / "data/buildings.json").read_text())
     core = sh.STRtree([sh.Polygon([(lon, lat) for lat, lon in ring]) for _, ring in original])
     known = inferred = unknown = 0
-    for height, ring in footprints.buildings(REGION):
+    for height, ring in footprints.buildings(region):
         shape = sh.Polygon([(lon, lat) for lat, lon in ring])
         if not land.contains(shape.centroid):
             continue

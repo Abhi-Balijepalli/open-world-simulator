@@ -55,6 +55,31 @@ The runtime uses `shoreline.json`, eight unclosed land and hole rings with 2,569
 
 Both `north-buildings.json` and `shoreline.json` are derivative databases © [OpenMapTiles](https://www.openmaptiles.org/) and © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Retain these notices and corresponding downloads in Credits. Height estimates also credit USGS 3DEP.
 
+## Stadium district
+
+The southern strip spans 47.585°–47.593° N and 122.360°–122.318° W. It shares the [northern export's](../docs/north-geography.md) pinned SDOT GeoPackage, OpenMapTiles archive, LiDAR workflow and source credits. Run `python3 /path/to/tools/geography/sodo.py` in a separate cache containing the same `streets.gpkg` and `base.pmtiles`. The exporter clips against the bundled shoreline. The two source tables append after the center and north so existing indices retain their meaning.
+
+- [SoDo streets](sodo-streets.json) contains 119 additional centerline records, credited to the City of Seattle under the [municipal street terms](#municipal-streets). Across all three tables there are 6,417 records and 784 street names. The historic Alaskan Way branch under the Aquarium plaza remains in the source index for bookmark compatibility. The game omits it from the road surface.
+- [SoDo outlines](sodo-buildings.json) contains 200 building exteriors. The exporter kept 32 supplied heights and estimated 150 from the [USGS 3DEP King County 2021 survey](https://usgs-lidar-public.s3.amazonaws.com/WA_KingCo_1_2021/ept.json). Eighteen use generated heights in play. The depth 8 sample covers 75 EPT tiles and 1,207,886 points. Its tile digest is `7b72dc14bfc69b18fdd4f18c15789837e5decd6bd4d8151df9ee64b6e5946884`.
+- The [stadium models](../docs/asset-library/stadium-district.md) replace 19 overlapping footprint extrusions across the two sides of the original southern boundary. The two venues have a separate collision mesh for the fields, seating bowls, roofs and major structures. Small decorative pieces have no collision.
+
+The SoDo building database is © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) and © [OpenMapTiles](https://openmaptiles.org/), available under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Credit USGS for the elevation supplement.
+
+## Building context and storefronts
+
+The two tables below use the same December 19, 2026 [BBBike Seattle extract](https://download.bbbike.org/osm/bbbike/Seattle/) and footprint order as the [wall records](#building-finishes), plus the new SoDo layer. Both are derived databases © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) and © [OpenMapTiles](https://openmaptiles.org/) under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Download the tables through **P → Credits**. The scripts verify the PBF hash specified in [facade_tags.py](../tools/geography/facade_tags.py). Use the same Python packages as the wall exporter.
+
+```sh
+python3 tools/geography/building_context.py /path/to/Seattle.osm.pbf
+python3 tools/geography/storefront_names.py /path/to/Seattle.osm.pbf
+```
+
+[Building context](building-context.json) has one base64 string each for downtown, north and SoDo. Each unfiltered outline has three bytes. The first byte uses the low three bits for building use and the next bits for roof form. The remaining bytes record construction year minus 1800 and the number of levels. Zero in any field means unknown. The [decoder](../src/buildingContext.ts) defines the categories. At least 90% polygon intersection over union and centers within 1.5 m were required. The join rejects conflicting candidates. There are 26,010 matches, including 23,922 uses, 346 roof forms, 2,377 years and 2,509 floor counts. These fields overlap.
+
+[Storefront names](storefront-names.json) lists 2,733 public retail, dining and service points. Rows give name, latitude, longitude, layer, outline index, interior style and OSM node ID. The exporter includes ground-level and unclassified levels, excluding marked private access and inactive points. Of these points, 2,213 have one clear host within 1.5 m. Negative layer and outline values identify the remaining 520 directory-only points. Signs require additional street frontage, space and grade checks. Branches retain separate IDs. Opening status, business locations and entrances may have changed since the snapshot.
+
+The scene generates lettering and shop interiors locally. Business names identify locations. Trademarks belong to their owners. The source photos and street panoramas used for visual comparison are excluded from the game files.
+
 ## Terrain and aerial photography
 
 The [USGS 3DEP bare-earth service](https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer) and [National Map NAIP natural-color imagery](https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPImagery/ImageServer/) provided public-domain US government mapping products on 2026-12-24. Credit USGS and USDA NAIP. Photography is a snapshot, with its own shadows and time of capture. The map is not a survey or live imagery. The image service can use overviews. Aerial photos are distinct from the vector layer credits above.
