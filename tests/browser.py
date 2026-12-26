@@ -237,6 +237,18 @@ def exercise(page: Page, url: str) -> None:
     search.fill("KAVU")
     page.locator("#streetVisit").click()
     expect(page.locator("#poi")).to_contain_text(re.compile("Kavu", re.I))
+    # A hotel without an OSM retail node and a viewpoint sharing a street
+    # alias must both open their hand-placed camera from map search.
+    for view in ["Hotel Ballard", "Post Alley", "Aquarium entrance"]:
+        key("m")
+        expect(page.locator(f'#streetNames option[data-place][value="{view}"]')).to_have_count(1)
+        search.fill(view.lower())
+        search.press("Enter")
+        expect(search).to_have_value(view)
+        page.locator("#streetVisit").click()
+        expect(page.locator("#panel")).not_to_be_visible()
+        expect(page.locator("#viewpoint")).to_have_value(view)
+        expect(page.locator("#notice")).to_contain_text(view)
     key("r")
     key("p")
     page.locator('[data-page="Credits"]').click()

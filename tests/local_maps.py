@@ -33,7 +33,7 @@ def check(page, folder):
         # least 5,000 central records, followed by the shared northern layer.
         summary = page.evaluate("""() => ({
           count:sim.buildings.length, tallest:Math.max(...sim.buildings.map(b=>b.h)),
-          aliases:document.querySelector('#streetNames').options.length,
+          aliases:document.querySelectorAll('#streetNames option:not([data-place])').length,
           central:sim.buildings.slice(0,5000).filter(b=>b.finish||b.roofTint).length,
           north:sim.buildings.slice(-34000).filter(b=>b.finish||b.roofTint).length,
           webgl:!sim.renderer.getContext().isContextLost()

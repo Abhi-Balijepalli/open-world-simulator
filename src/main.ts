@@ -460,7 +460,19 @@ el('visit').onclick = () => {
   say(view.name, true)
 }
 const input = el('streetSearch') as HTMLInputElement
-for (const name of streetNames) el('streetNames').append(new Option(name, name))
+const suggestions = el('streetNames')
+for (const name of streetNames) suggestions.append(new Option(name, name))
+// Some named locations have a modeled entrance but no retail node, for
+// example Hotel Ballard. Offer the same names as the Start from menu.
+const namedViews = new Map(viewpoints.map((v) => [searchKey(v.name), v]))
+const namedSites = new Map(sites.map((s) => [searchKey(s.name), s]))
+for (const key of new Set([...namedSites.keys(), ...namedViews.keys()])) {
+  const { name } = namedSites.get(key) ?? namedViews.get(key)!
+  if (streetNames.includes(name.toUpperCase())) continue
+  const option = new Option(name, name)
+  option.dataset.place = ''
+  suggestions.append(option)
+}
 const redraw = () => chart(p, buildings, target, true, physics.mapVersion)
 const listing = directory(p, input, (shop) => {
   input.value = shop.name
@@ -525,19 +537,32 @@ function findStreet() {
   const name = resolveStreetName(input.value)
   const key = lookupKey()
   const chosen = listing.selected()
-  const exact = sites.find((s) => searchKey(s.name) === key)
+  const exact = namedSites.get(key)
+  const view = namedViews.get(key)
   const shop = chosen ?? (key ? listing.first() : undefined)
   // A selected branch takes priority, then exact street and landmark names.
   // Prefer the first visible business over an unrelated partial landmark.
   const site =
     exact ??
-    (!shop && key.length >= 4 ? sites.find((s) => searchKey(s.name).includes(key)) : undefined)
-  if (!chosen && streetNames.includes(name) && followStreet(name, p)) {
+    (!view && !shop && key.length >= 4
+      ? sites.find((s) => searchKey(s.name).includes(key))
+      : undefined)
+  // A full viewpoint name beats an expanded SDOT alias. For example
+  // "POST AL" addresses the road and "Post Alley" the storefront view.
+  if (
+    !chosen &&
+    (!view || name === view.name.toUpperCase()) &&
+    streetNames.includes(name) &&
+    followStreet(name, p)
+  ) {
     input.value = name
   } else if (!chosen && site) {
     input.value = site.name
     target = sites.indexOf(site)
     followPlace(site)
+  } else if (!chosen && view && (!shop || searchKey(shop.name) !== key)) {
+    input.value = view.name
+    followPlace({ name: view.name, x: view.player.x, z: view.player.z })
   } else if (shop) {
     input.value = shop.name
     followPlace(shop)
@@ -554,7 +579,8 @@ input.oninput = () => {
   input.setCustomValidity('')
   const key = lookupKey()
   listing.filter(
-    sites.some((s) => searchKey(s.name) === key) ||
+    namedSites.has(key) ||
+      namedViews.has(key) ||
       streetNames.includes(resolveStreetName(input.value)),
   )
 }
