@@ -32,6 +32,8 @@ guided the contrast between low direct sunlight and cool sky fill. The
 photographs serve as visual references. The game computes the lighting
 from the sun direction, surface normals, camera and city geometry.
 
+- The [time and weather presets](../../src/skyPresets.ts) raise the sun from about 3° at sunset to 12° at golden hour and 29° in the afternoon. The same sun direction controls the shadow map, cloud highlights, reflections on the bay and glints in the windows. Streetlamp halos and pools of light fade in brighter conditions.
+- WebGPU and WebGL 2 share a [haze model for distant terrain](../../src/ridgeLight.ts). The marine layer thins with elevation, so upper ridges and the snow on Mount Rainier stay visible above the haze in clear weather.
 - West-facing glass catches a narrow amber reflection when the viewing angle lines up. The roof field checks for buildings between the glass and the sun out to a camera distance of 4.6 km. The detailed reflection blends into a simpler sky reflection between 1.45 and 2.15 km. Marine mist softens the highlights.
 - Suites share light levels and color temperature across two to seven bays. Apartments skew warmer. When a bay becomes smaller than a pixel, the shaders blend toward the mean light level for the floor type to limit flicker during flight. The room plans are illustrative.
 - Select [The Pioneer Collective](pioneer-collective.md), [Slate Apartments](slate-apartments.md), [SIFF Cinema Uptown](anne-landmark.md), or Upper Queen Anne from the flight map. Each starts above street traffic. The three named buildings are also tracking targets. The shop routes include 14th Avenue NW, West Dravus and the Galer Street end of Queen Anne Avenue N.

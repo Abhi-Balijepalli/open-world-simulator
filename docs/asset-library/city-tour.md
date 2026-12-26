@@ -4,7 +4,7 @@
 
 ## Same camera, two builds
 
-These are gameplay captures in Chromium on WebGPU with Ultra enabled. Each pair uses the same position and heading, or the same map viewport. Traffic and pedestrians move independently.
+These are gameplay captures in Chromium on WebGPU with Ultra enabled. Each pair uses the same position and heading under the original Puget Sound sunset, or the same map viewport. Traffic and pedestrians move independently.
 
 | Before | After |
 | --- | --- |
@@ -37,18 +37,30 @@ Both stadiums have landing surfaces. The structures are static and the ballpark 
 
 ## Weather and performance
 
-Press **T** to cycle through Puget Sound sunset, Marine mist and Aurora dusk. The last is a stylized night sky. The game saves the setting on this device.
+**Elliott Bay golden hour** is the default. The sun sits about 12° above the western horizon. At **M → Start from → Belltown sunset**, look across the bay toward the Olympic Mountains. Switch to **Seattle Center** to see the sun on the west faces of downtown towers. The viewpoint changes the camera and keeps the selected sky.
+
+| Golden hour from Belltown | Downtown from Seattle Center |
+| --- | --- |
+| ![Sunlight across Elliott Bay behind the Space Needle](city-tour/golden-hour.jpg) | ![Sunlit towers and Mount Rainier beyond Seattle Center](city-tour/golden-skyline.jpg) |
+
+Press **T** to move from golden hour through Puget Sound sunset, Marine mist, Aurora dusk and Clear afternoon. To compare lighting at the same spot, open **P → Settings → Time and weather**. Try Clear afternoon to inspect street details or Aurora dusk for moving ribbons of light above the city. The game saves your choice on this device.
+
+| Golden hour at Pike Place Market | Clear afternoon from the same spot |
+| --- | --- |
+| ![Low sunlight on the upper windows above the market stalls](city-tour/market-golden.jpg) | ![Higher sun lighting the brick curve and clock at Pike Place](city-tour/market-clear.jpg) |
 
 | Marine mist at Seattle Center | Aurora dusk from Kerry Park |
 | --- | --- |
 | ![Mist around the Needle and downtown towers](city-tour/marine-mist.jpg) | ![Green and violet aurora above the Seattle skyline](city-tour/aurora.jpg) |
 
-The [browser checks](../realism.md) used Chromium 145 on an Apple M5 Pro. The Realistic preset rendered at 1440 × 900. The test sampled 1.1 seconds per view with the pilot hidden. These measurements describe short scenes. Flight, loading, combat and display resolution can all change frame rates.
+The [browser checks](../realism.md) used Chromium 145 on an Apple M5 Pro. The Realistic preset rendered at 1440 × 900. Each run sampled 1.1 seconds per view with the pilot hidden. The two golden hour runs both recorded their lowest average on Fifth Avenue. The sunset results are from the previous build. These short samples can vary between runs. Flight, loading, combat and display resolution can all change frame rates.
 
-| Renderer | Views | Median FPS | Lowest view average |
-| --- | ---: | ---: | ---: |
-| WebGPU | 35 | 120.0 | 86.4 |
-| WebGL 2 | 35 | 110.4 | 51.3 |
+| Lighting | Renderer | Views | Median FPS | Lowest view average |
+| --- | --- | ---: | ---: | ---: |
+| Golden hour | WebGPU | 35 | 120.1 | 84.6 |
+| Golden hour | WebGL 2 | 35 | 109.6 | 51.4 |
+| Sunset | WebGPU | 35 | 120.0 | 86.4 |
+| Sunset | WebGL 2 | 35 | 110.4 | 51.3 |
 
 In a separate Ultra pass at 1920 × 1290, 32-frame samples averaged 52.6 FPS in Post Alley, 72.5 at the Aquarium entrance and 120.0 at the Market approach. Press **K** to inspect frame times, foot and tire contact, and particle bounces during play.
 

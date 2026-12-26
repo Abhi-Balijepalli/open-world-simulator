@@ -30,6 +30,8 @@ Pick a starting point below or use **M → Start from** in the game.
 
 **[See the before and after screenshots](docs/asset-library/city-tour.md)** or run the [local build](#run-locally) to fly through the new districts. The hosted game and trailer above show the published release.
 
+The live flight opens at **[Elliott Bay golden hour](docs/asset-library/city-tour.md#weather-and-performance)** by default. Look west from Belltown for the sun on the water, then turn toward downtown to see the warm light on the towers and Mount Rainier in the distance.
+
 Open **M** to browse the north-up city map. Click a landmark label to inspect raised building outlines and nearby businesses. Search a name, choose a branch by street and distance, then select **Track** for a waypoint or **Fly here** for a nearby clear street or a featured viewpoint. Try **KAVU**, **Pike Place Chowder** or **Seattle Aquarium**. Select **Overview** to return to the city.
 
 | Start from | What to look for |
@@ -39,7 +41,7 @@ Open **M** to browse the north-up city map. Click a landmark label to inspect ra
 | [Hotel Ballard](docs/asset-library/ballard-historic.md), Majestic Bay or Leary Avenue | Historic shop fronts, the cinema marquee and apartment façades |
 | [Lumen Field or T-Mobile Park](docs/asset-library/stadium-district.md) | Descend through the roof opening, land on the field and boost back out |
 
-Press **T** to cycle between Puget Sound sunset, Marine mist and Aurora dusk. The last setting adds moving ribbons of light and low coastal fog. The selection persists on this device. **Y** hides the instruments for a clear view.
+Press **T** to cycle through Elliott Bay golden hour, Puget Sound sunset, Marine mist, Aurora dusk and Clear afternoon. Choose one directly under **P → Settings → Time and weather**. The game saves your choice on this device. **Y** hides the instruments for a clear view.
 
 ## How we built Seattle
 
@@ -71,7 +73,7 @@ For a static browser build, run `npm run build` followed by `npm run preview`. S
 <details>
 <summary>Opening sequence, sound and launch options</summary>
 
-Play preloads the Elliott Bay film and audio silently. The game compiles the scene and postprocessing shaders, draws the first frame and waits for the GPU to finish. Then the opening plays. The bay shot lasts about six seconds and leads into a 10.8-second live flight toward the Space Needle. With a linked pilot the camera circles the suit at sunset and settles into chase view. Without a pilot it follows the skyline. If the film is unavailable the live camera covers the bay crossing. Flight controls and instruments appear when the sequence ends.
+Play preloads the Elliott Bay film and audio silently. The game compiles the scene and postprocessing shaders, draws the first frame and waits for the GPU to finish. Then the opening plays. The recorded sunset shot lasts about six seconds and leads into a 10.8-second live flight toward the Space Needle in your selected light. With a linked pilot the camera circles the suit and settles into chase view. Without a pilot it follows the skyline. If the film is unavailable the live camera covers the bay crossing. Flight controls and instruments appear when the sequence ends.
 
 Press **Esc** to skip the opening at any point. **Space** also skips the live shot. **P → Replay opening flight** repeats the approach and opening audio, preserving building damage.
 
@@ -109,7 +111,7 @@ For a [street-level flight](docs/asset-library/architecture.md), try `?renderer=
 
 To inspect [building finishes](docs/asset-library/architecture.md#building-finishes), choose **Bellevue Avenue** for red brick, **Westlake Avenue** for slate-colored plaster or **Ballard rooftops** for shingles. Press **Y** for the scenic camera. Mapped colors and materials cover part of the city. The remaining buildings use estimated finishes.
 
-For the [Queen Anne skyline](docs/asset-library/queen-anne.md), choose **M → Start from → Queen Anne Hill**. Try **Queen Anne climb** for the steep stretch above Prospect Street or **Kerry Park** for sunset over downtown. Press **Y** and then **]** to zoom in.
+For the [Queen Anne skyline](docs/asset-library/queen-anne.md), choose **M → Start from → Queen Anne Hill**. Try **Queen Anne climb** for the steep stretch above Prospect Street or **Kerry Park** for golden hour over downtown. Press **Y** and then **]** to zoom in.
 
 For a northbound flight, open **M → Start from → Interbay to Ballard → Go there** or append `?renderer=webgpu&start=interbay-to-ballard` to the local URL. Hold **W** to cross Salmon Bay, add **Shift** for boost and press **B** to brake. **M** also offers the bridge, locks and a ground-level lawn at Seattle Center. The dashed perimeter marks the fog bank. When the turn cue appears, reverse with **S** or turn the camera and fly back. [Route and coverage](docs/north-geography.md).
 
@@ -136,7 +138,7 @@ Press **K** for live frame times, ground clearance, shoe and wheel contact, part
 | J | Deploy shoulder jets |
 | I / N / Shift + N | Inspect the suit / next clip / previous clip |
 | U / Y / wheel | Hide HUD / scenic flight / scenic zoom |
-| T / K | Cycle weather / show live measurements |
+| T / K | Cycle time and weather / show live measurements |
 | M | Visit a viewpoint, fly to a street or track a landmark |
 | H / P | Controls / pause menu |
 | R | Return to Seattle Center without repairing buildings |
