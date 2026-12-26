@@ -1,3 +1,4 @@
+import { airGLSL, goldenAir } from './marineLight.ts'
 import { emitter, lampGrid, lampIrradiance, lampSources, localLamps } from './lampField'
 import { localLighting } from './lampResponse'
 import type { Building } from './buildings'
@@ -8,29 +9,44 @@ import * as T from 'three'
 import { skyUniforms } from './climate'
 import { random } from './world'
 
+// The default atmosphere mixes in linear light, before the renderer
+// converts to display RGB. Retain the drifting clouds in heavier weather.
+const earlyAir = `
+#ifdef USE_FOG
+  if (${goldenAir}) {
+    vec3 ray = (vec4(-vViewPosition,0.)*viewMatrix).xyz;
+    vec4 layer = marineAir(ray,cameraPosition.y,lowSun,airColor,fogDensity,vFogDepth*fogDensity);
+    gl_FragColor.rgb=mix(gl_FragColor.rgb,layer.rgb,layer.a);
+  }
+#endif
+#include <tonemapping_fragment>
+`
+
 // Density is sampled in world space. A short quadrature through the humid
 // layer gives higher roofs a clearer view without cutting off at a flat plane.
 const haze = `
 #ifdef USE_FOG
-  vec3 segment = (vec4(-vViewPosition,0.)*viewMatrix).xyz;
-  float depth = length(segment);
-  float tau = max(0.,vFogDepth)*fogDensity;
-  float opacity = 1.-exp(-tau*tau);
-  if (cameraPosition.y>0. && hazeQuality>.5 && depth>6.) {
-    float volume = 0.;
-    for(int i=0;i<4;i++){
-      vec3 probe = cameraPosition+segment*(.125+.25*float(i));
-      vec2 st = (probe.xz+hazeTime*vec2(2.8,-.72))*.000103;
-      float cloud = texture2D(hazeField,st).r*.73 + texture2D(hazeField,st*3.1).r*.27;
-      float density = smoothstep(.17,.84,cloud);
-      float cap = 34.+87.*density+45.*seaMist;
-      volume += (1.-smoothstep(cap-73.,cap+51.,probe.y))*(.28+density)*.25;
-    }
-    float optical = min(2400.,depth)*volume*(.00018+.00134*seaMist);
-    opacity = 1.-(1.-opacity)*exp(-optical);
-    vec3 tint = fogColor + vec3(.185,.064,-.035)*pow(max(0.,dot(segment/depth,lowSun)),3.)*(1.-seaMist*.82);
-    gl_FragColor.rgb=mix(gl_FragColor.rgb,tint,opacity);
-  }else gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,opacity);
+  if (!(${goldenAir})) {
+    vec3 segment = (vec4(-vViewPosition,0.)*viewMatrix).xyz;
+    float depth = length(segment);
+    float tau = max(0.,vFogDepth)*fogDensity;
+    float opacity = 1.-exp(-tau*tau);
+    if (cameraPosition.y>0. && hazeQuality>.5 && depth>6.) {
+      float volume = 0.;
+      for(int i=0;i<4;i++){
+        vec3 probe = cameraPosition+segment*(.125+.25*float(i));
+        vec2 st = (probe.xz+hazeTime*vec2(2.8,-.72))*.000103;
+        float cloud = texture2D(hazeField,st).r*.73 + texture2D(hazeField,st*3.1).r*.27;
+        float density = smoothstep(.17,.84,cloud);
+        float cap = 34.+87.*density+45.*seaMist;
+        volume += (1.-smoothstep(cap-73.,cap+51.,probe.y))*(.28+density)*.25;
+      }
+      float optical = min(2400.,depth)*volume*(.00018+.00134*seaMist);
+      opacity = 1.-(1.-opacity)*exp(-optical);
+      vec3 tint = fogColor + vec3(.185,.064,-.035)*pow(max(0.,dot(segment/depth,lowSun)),3.)*(1.-seaMist*.82);
+      gl_FragColor.rgb=mix(gl_FragColor.rgb,tint,opacity);
+    }else gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,opacity);
+  }
 #endif
 `
 
@@ -94,7 +110,11 @@ function glow(scene: T.Scene, positions: T.Vector3[]) {
     depthWrite: false,
     transparent: true,
     blending: T.AdditiveBlending,
-    uniforms: { screen: { value: 900 }, lampMist: skyUniforms.storm, lampPower: skyUniforms.lampPower },
+    uniforms: {
+      screen: { value: 900 },
+      lampMist: skyUniforms.storm,
+      lampPower: skyUniforms.lampPower,
+    },
     vertexShader: `
       varying float strength;
       uniform float screen;
@@ -156,6 +176,7 @@ export function cityLight(scene: T.Scene, buildings: Building[]) {
     hazeTime: { value: 0 },
     hazeField: { value: noise },
     lowSun: skyUniforms.solar,
+    airColor: skyUniforms.horizon,
     lampPower: skyUniforms.lampPower,
     hazeQuality: skyUniforms.highDetail,
     seaMist: skyUniforms.storm,
@@ -271,7 +292,13 @@ export function cityLight(scene: T.Scene, buildings: Building[]) {
           spill + contact + '\n#include <opaque_fragment>',
         )
       }
-      s.fragmentShader = decl + s.fragmentShader.replace('#include <fog_fragment>', haze)
+      s.fragmentShader =
+        decl +
+        'uniform vec3 airColor;\n' +
+        airGLSL +
+        s.fragmentShader
+          .replace('#include <tonemapping_fragment>', earlyAir)
+          .replace('#include <fog_fragment>', haze)
     }
   }
   for (const group of scene.children) {

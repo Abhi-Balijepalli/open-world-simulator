@@ -1,4 +1,5 @@
 import { conditions } from './skyPresets.ts'
+import { snapSunTarget } from './sunAtlas.ts'
 import { worldTextures } from './worldTextures.ts'
 import { margin } from './flightArea'
 import * as T from 'three'
@@ -92,6 +93,8 @@ export function daylight(
     if (switched || x !== target.x || z !== target.z || extent !== target.y) {
       target.set(x, extent, z)
       sun.target.position.set(x, 65, z)
+      const texel = (2 * extent) / sun.shadow.mapSize.x
+      snapSunTarget(sun.target.position, u.solar.value, texel)
       sun.position.copy(sun.target.position).addScaledVector(u.solar.value, 1650)
       Object.assign(sun.shadow.camera, {
         left: -extent,
@@ -102,7 +105,8 @@ export function daylight(
         far: 3400,
       })
       sun.shadow.camera.updateProjectionMatrix()
-      sun.shadow.normalBias = (extent / Math.max(512, sun.shadow.mapSize.x)) * 0.65
+      sun.shadow.normalBias = texel * 0.325
+      sun.shadow.radius = Math.max(1, 0.16 / texel)
       sun.shadow.bias = -0.000026
       sun.shadow.needsUpdate = true
     }

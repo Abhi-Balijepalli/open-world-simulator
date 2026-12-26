@@ -1,8 +1,13 @@
+import { airWGSL } from './marineLight.ts'
 import { goldenWGSL } from './goldenSky.ts'
 import * as T from 'three'
 import { MeshBasicNodeMaterial } from 'three/webgpu'
 import {
   cameraPosition,
+  cameraWorldMatrix,
+  positionView,
+  vec4,
+  fog,
   cameraViewMatrix,
   cameraProjectionMatrix,
   viewportTexture,
@@ -149,6 +154,8 @@ fn elliottBay(p:vec3f, eye:vec3f, solar:vec3f, haze:vec3f, weather:vec4f, aurora
   ${reflect ? waterfront : ''}
   var col=mix(tint,radiance,.084+.61*fresnel);
   col+=vec3f(1.,.49,.17)*pow(toward,670.)*4.*(1.-storm);
+  let seaAir=marineAir(p-eye,eye.y,solar,haze,0.,0.);
+  col=mix(col,seaAir.rgb,.46*seaAir.a*(1.-storm));
   col=mix(col,haze,smoothstep(1100.,18000.,path)*.62);
   col=mix(col,vec3f(.004,.019,.030)*(1.-.9*weather.z),smoothstep(1300.,8000.,eye.y)*.93);
 
@@ -163,6 +170,7 @@ fn elliottBay(p:vec3f, eye:vec3f, solar:vec3f, haze:vec3f, weather:vec4f, aurora
   let mist=max(marine,1.-exp(-dot(p-eye,p-eye)*.000169*bank*bank));
   return atHorizon(d,mix(col,haze,mist),haze,solar,.012);
 }
+${airWGSL}
 ${atmosphere}`)
 
 // In rotated city coordinates, Salmon Bay runs southeast and the Fremont
@@ -205,6 +213,21 @@ export function nativeSky(scene: T.Scene) {
   const hdr = texture(skyUniforms.skyMap.value ?? blank)
   const solar = uniform(skyUniforms.solar.value),
     haze = uniform(skyUniforms.horizon.value)
+  const airFog = scene.fog
+  if (airFog instanceof T.FogExp2) {
+    // A direction has w=0. Transform the view ray without subtracting
+    // large world coordinates at the near plane.
+    const density = uniform(0).onRenderUpdate(() => airFog.density)
+    const layer = wgslFn(airWGSL)({
+      ray: cameraWorldMatrix.mul(vec4(positionView, 0)).xyz,
+      altitude: cameraPosition.y,
+      sun: solar,
+      sky: uniform(airFog.color),
+      density,
+      tau: positionView.z.mul(density),
+    })
+    Object.assign(scene, { fogNode: fog(layer.rgb, layer.a) })
+  }
   let setReflection: (() => void) | undefined
   const air = scene.getObjectByName('Dusk sky')
   let source: T.ShaderMaterial['uniforms'] | undefined

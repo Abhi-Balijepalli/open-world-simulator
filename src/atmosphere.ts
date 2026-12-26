@@ -1,4 +1,5 @@
 import { goldenGLSL } from './goldenSky.ts'
+import { airGLSL } from './marineLight.ts'
 import { auroraGLSL } from './aurora.ts'
 import { marineBanks } from './marineBanks.ts'
 import { crossing, ferryZ } from './ferryRoute'
@@ -59,6 +60,7 @@ function surface(sky: boolean, tex: T.Texture) {
     uniform bool hasSky;
     uniform float darkness,storm,aurora;
     uniform vec3 solar,horizon;
+    ${sky ? '' : airGLSL}
     // A measured, continuous HDR sky provides cloud structure. Keep the
     // western solar glow and softer eastern twilight distinct at every angle.
     vec3 skyColor(vec3 d) {
@@ -158,6 +160,8 @@ function surface(sky: boolean, tex: T.Texture) {
       }
       c=mix(waterTint,radiance,.084+.61*fresnel);
       c+=vec3(1.,.49,.17)*glint*4.*(1.-storm);
+      vec4 seaAir=marineAir(pos-cameraPosition,cameraPosition.y,solar,horizon,0.,0.);
+      c=mix(c,seaAir.rgb,.46*seaAir.a*(1.-storm));
       float path=length(pos.xz-cameraPosition.xz)/(1.+max(0.,cameraPosition.y-500.)*.0011);
       c=mix(c,horizon,smoothstep(1100.,18000.,path)*.62);
       // At flight ceiling match the surrounding orthoimagery instead of
