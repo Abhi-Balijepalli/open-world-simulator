@@ -1,10 +1,10 @@
 # Emerald City — Seattle Flight Simulator
 
-**[Play free in your browser](https://emerald-city-flight-a79d46.web.app/)** · **[Watch the flight trailer (0:36, 1080p60)](public/emerald-city.mp4)** · [Controls](#controls) · [Run locally](#run-locally) · [License](#license)
+**[Play free in your browser](https://emerald-city-flight-a79d46.web.app/)** · **[Watch the flight trailer (0:36, 1080p60)](https://emerald-city-flight-a79d46.web.app/media/64b14db7fbc7b772/emerald-city.mp4)** · [Controls](#controls) · [Run locally](#run-locally) · [License](#license)
 
 **41,453 buildings. 6,417 street segments. 2,733 business listings. One Iron Man–inspired suit.** Fly above downtown Seattle, bank around the Space Needle at sunset, then land on a rooftop in Ballard.
 
-<a href="public/emerald-city.mp4">
+<a href="https://emerald-city-flight-a79d46.web.app/media/64b14db7fbc7b772/emerald-city.mp4">
   <picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="public/emerald-city-seattle.jpg">
     <img src="docs/asset-library/seattle-flight.webp" width="100%" alt="Watch the flight trailer. A red and gold suit circles the Space Needle and climbs high above the Seattle skyline.">
@@ -26,9 +26,9 @@ Pick a starting point below or use **M → Start from** in the game.
 | [Elliott Bay dive](https://emerald-city-flight-a79d46.web.app/?start=elliott-bay-dive) | Start seven meters underwater. Swim through the herring, then hold **Space** to surface. |
 | [Interbay to Ballard](https://emerald-city-flight-a79d46.web.app/?start=interbay-to-ballard) | Follow the bridge across Salmon Bay. Drop to street level for storefronts, moving traffic and pedestrians. |
 
-## Explore this branch
+## Explore Seattle
 
-**[Compare the new street views](docs/asset-library/street-level.md)** or explore [Pike Place and the stadiums](docs/asset-library/city-tour.md). The trailer shows this branch. The hosted game runs an earlier release. [Run locally](#run-locally) for the latest playable build.
+**[Compare street views](docs/asset-library/street-level.md)** or tour [Pike Place and the stadiums](docs/asset-library/city-tour.md). To visit the same places in the [live game](https://emerald-city-flight-a79d46.web.app/), press **M** and choose **Start from**.
 
 Choose **Watch trailer** to follow the suit across downtown, around the Space Needle and up to 1,840 meters above sea level. The 36-second film is cut to AC/DC’s “Shoot to Thrill” and downloads only on request. For a closer look in the game, start at **Fifth Avenue shops** and press **Y** to hide the pilot and instruments. Press **Y** again to resume normal play.
 

@@ -1,6 +1,6 @@
 # Emerald City on Firebase Hosting
 
-[Play in a desktop browser](https://emerald-city-flight-a79d46.web.app/) for the published version. The branch build offers a 36-second flight set to AC/DC’s “Shoot to Thrill” under **Watch trailer**. **Play** starts the game with DeltaPilot and the cinematic opening. **Esc** skips the opening. **P → Settings → Local character file** accepts another compatible GLB for this session. **Restore DeltaPilot** loads the included pilot again.
+[Open the game in a desktop browser](https://emerald-city-flight-a79d46.web.app/). Choose **Watch trailer** for a 36-second flight over Seattle set to AC/DC’s “Shoot to Thrill”. **Play** starts the game with DeltaPilot and the cinematic opening. **Esc** skips the opening. **P → Settings → Local character file** accepts another compatible GLB for this session. **Restore DeltaPilot** loads the included pilot again.
 
 The **emerald** Firebase CLI alias selects `emerald-city-flight-a79d46`. The [Hosting dashboard](https://console.firebase.google.com/project/emerald-city-flight-a79d46/hosting) shows deployment history and traffic. This site uses classic static Hosting on Spark. Billing was disabled when the project was created. There are no functions, databases, file uploads or server-side accounts for players.
 
