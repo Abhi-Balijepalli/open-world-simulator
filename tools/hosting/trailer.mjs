@@ -5,8 +5,8 @@ import { fileURLToPath } from 'node:url'
 import { sha256 } from './pack.mjs'
 
 process.chdir(fileURLToPath(new URL('../../', import.meta.url)))
-const source = 'test-results/local/launch/Emerald-City-Seattle.mp4'
-const montageDigest = '1ea2a89976fa00ca2f4ffd6aa58acb4027c9f63b3a54b8aaf6b3fea9518285b3'
+const source = 'test-results/local/launch/Emerald-City-ACDC-60.mp4'
+const montageDigest = 'd422d7293b64e661533899fbb37e24734de67c0dd8146806fccd4daae414caa4'
 
 assert.equal(sha256(readFileSync(source)), montageDigest, 'Review the source video first')
 const dest = 'public/emerald-city.mp4'
@@ -25,8 +25,9 @@ execFileSync(ffmpeg, [
   '0:v:0',
   '-map',
   '0:a:0',
+  // The reviewed master carries model, map and soundtrack credits.
   '-map_metadata',
-  '-1',
+  '0',
   '-c:v',
   'libx264',
   '-threads',
@@ -34,11 +35,11 @@ execFileSync(ffmpeg, [
   '-preset',
   'slow',
   '-crf',
-  '20',
+  '19',
   '-maxrate',
-  '4800k',
+  '8400k',
   '-bufsize',
-  '7600k',
+  '12800k',
   '-pix_fmt',
   'yuv420p',
   '-c:a',

@@ -1,6 +1,6 @@
 # Seattle at walking height
 
-[Watch the 36-second city flight](../../public/emerald-city.mp4) or [run the game locally](../../README.md#run-locally). Open **M**, choose a starting view and select **Go there**. Press **Y** for the same unobstructed camera used in these pictures. Press **Y** again to bring back the controls.
+[Watch the 36-second suit flight](../../public/emerald-city.mp4) or [run the game locally](../../README.md#run-locally). Open **M**, choose a starting view and select **Go there**. Press **Y** for the same unobstructed camera used in these pictures. Press **Y** again to bring back the controls.
 
 ## From the shop door to the curb
 

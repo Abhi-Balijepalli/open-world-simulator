@@ -1,6 +1,7 @@
 """Check the Firebase edition through its public UI and network requests.
 
 Run python3 tests/hosting.py [http://127.0.0.1:5055/] [--output path]
+For the Vite trailer use python3 tests/hosting.py http://127.0.0.1:5173/ --trailer-only
 """
 
 import argparse
@@ -54,7 +55,7 @@ def preview(browser, site):
     print("Static share preview, X card and tab icons passed")
 
 
-def check(page, site, folder):
+def check(page, site, folder, trailer_only=False):
     def snap(name):
         if folder:
             folder.mkdir(parents=True, exist_ok=True)
@@ -65,7 +66,13 @@ def check(page, site, folder):
     errors = []
     requests = []
     page.on("pageerror", lambda e: errors.append(str(e)))
-    page.on("request", lambda req: requests.append(urlsplit(req.url).path))
+
+    def record(request):
+        # Vite's .mp3?import modules contain URL strings.
+        if request.resource_type != "script":
+            requests.append(urlsplit(request.url).path)
+
+    page.on("request", record)
     response = page.goto(site)
     assert response.ok and "no-cache" in response.headers["cache-control"]
     watch = page.locator("#watchTrailer")
@@ -102,7 +109,11 @@ def check(page, site, folder):
         }"""
         ), (w, h)
     snap("title")
-    assert not any(p.startswith("/media/") for p in requests)
+    assert not any(p.startswith(("/media/", "/__local/")) or p.endswith(".mp4") for p in requests)
+    movie = page.evaluate(
+        """() => document.querySelector('meta[name=release-trailer]')?.content
+            ?? '/emerald-city.mp4'"""
+    )
     print(
         "Title transfer",
         page.evaluate(
@@ -117,6 +128,9 @@ def check(page, site, folder):
     assert video.evaluate(
         "v => !v.muted && v.videoWidth===1920 && v.videoHeight===1080 && Math.abs(v.duration-36)<.1"
     )
+    assert {p for p in requests if p.endswith(".mp4")} == {movie}
+    # An unmuted video can still be missing its soundtrack.
+    assert video.evaluate("v => v.volume > 0 && v.webkitAudioDecodedByteCount > 0")
     assert not any(p.endswith((".glb", ".mp3", ".webm")) for p in requests)
     video.evaluate("v => v.currentTime = 33.7")
     page.wait_for_function("document.querySelector('#trailer video').currentTime > 34")
@@ -129,7 +143,10 @@ def check(page, site, folder):
     page.click("#closeTrailer")
     expect(watch).to_be_focused()
     expect(page.locator("#play")).to_be_visible()
-    print("Trailer playback, seeking, keyboard, focus, close and lazy loading passed")
+    assert not errors, errors[:3]
+    print("Trailer playback, seeking, keyboard, focus, close and lazy loading passed", movie)
+    if trailer_only:
+        return
     requests.clear()
     page.click("#play")
     expect(page.locator("#arrival")).to_have_count(0, timeout=90000)
@@ -214,12 +231,15 @@ if __name__ == "__main__":
     parser.add_argument("--output", type=Path)
     parser.add_argument("--recovery", action="store_true")
     parser.add_argument("--preview-only", action="store_true")
+    parser.add_argument("--trailer-only", action="store_true")
     args = parser.parse_args()
     with sync_playwright() as pw:
         browser = chromium(pw, False)
         try:
             if args.recovery:
                 recovery(browser.new_page(reduced_motion="no-preference"), args.url)
+            elif args.trailer_only:
+                check(browser.new_page(reduced_motion="reduce"), args.url, args.output, True)
             else:
                 preview(browser, args.url)
                 if not args.preview_only:

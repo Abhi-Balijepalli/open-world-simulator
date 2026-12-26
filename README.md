@@ -1,13 +1,13 @@
 # Emerald City — Seattle Flight Simulator
 
-**[Play free in your browser](https://emerald-city-flight-a79d46.web.app/)** · **[Watch the trailer (0:36, 1080p)](public/emerald-city.mp4)** · [Controls](#controls) · [Run locally](#run-locally) · [License](#license)
+**[Play free in your browser](https://emerald-city-flight-a79d46.web.app/)** · **[Watch the flight trailer (0:36, 1080p60)](public/emerald-city.mp4)** · [Controls](#controls) · [Run locally](#run-locally) · [License](#license)
 
 **41,453 buildings. 6,417 street segments. 2,733 business listings. One Iron Man–inspired suit.** Skim Elliott Bay, climb past the Space Needle at sunset, then land on a rooftop in Ballard.
 
 <a href="public/emerald-city.mp4">
   <picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="public/emerald-city-seattle.jpg">
-    <img src="docs/asset-library/seattle-flight.webp" width="100%" alt="Watch the city trailer. Fly over Elliott Bay, circle the Space Needle and skim the shop windows of downtown Seattle.">
+    <img src="docs/asset-library/seattle-flight.webp" width="100%" alt="Watch the flight trailer. A red and gold suit skims Elliott Bay, dives into downtown Seattle and banks around the Space Needle.">
   </picture>
 </a>
 
@@ -30,7 +30,7 @@ Pick a starting point below or use **M → Start from** in the game.
 
 **[Compare the new street views](docs/asset-library/street-level.md)** or explore [Pike Place and the stadiums](docs/asset-library/city-tour.md). The trailer shows this branch. The hosted game runs an earlier release. [Run locally](#run-locally) for the latest playable build.
 
-Choose **Watch trailer** on the title screen for a 36-second city flight with an original score. The film downloads only on request. For a closer look in the game, start at **Fifth Avenue shops** and press **Y** to hide the pilot and instruments. Press **Y** again to resume normal play.
+Choose **Watch trailer** to follow the suit over Elliott Bay, down Fifth Avenue, past Pike Place Market and through the roof opening at Lumen Field. The 36-second film is cut to AC/DC’s “Shoot to Thrill” and downloads only on request. For a closer look in the game, start at **Fifth Avenue shops** and press **Y** to hide the pilot and instruments. Press **Y** again to resume normal play.
 
 The live flight opens at **[Elliott Bay golden hour](docs/asset-library/city-tour.md#weather-and-performance)** by default. Look west from Belltown for the sun on the water, then turn toward downtown to see the warm light on the towers and Mount Rainier in the distance.
 
@@ -51,7 +51,7 @@ Press **T** to cycle through Elliott Bay golden hour, Puget Sound sunset, Marine
 
 The [playable area](docs/north-geography.md) stretches from the stadiums through downtown and Queen Anne to Ballard. Seattle street centerlines, OpenStreetMap footprints and USGS elevation data shape the city. LiDAR and aerial imagery inform roof heights and colors. Many façades and some heights are estimates. See the [map checks](docs/geographic-controls.md) and [street-level screenshots](docs/realism.md).
 
-Over roughly **24 hours**, **33 AI agents** worked alongside the lead on rendering, geography, physics, flight and testing. Together they used **1.49 billion GPT-6.3 Astra tokens**. With 98.7% of input tokens cached, the estimated cost at standard API rates was **$881**. The [build log and cost breakdown](docs/agent-coordination/README.md#token-usage-and-api-cost) explain the estimate and why the trailer lists a different agent count.
+Over roughly **24 hours**, **33 AI agents** worked alongside the lead on rendering, geography, physics, flight and testing. Together they used **1.49 billion GPT-6.3 Astra tokens**. With 98.7% of input tokens cached, the estimated cost at standard API rates was **$881**. The [build log and cost breakdown](docs/agent-coordination/README.md#token-usage-and-api-cost) explain the estimate and how the agents were counted.
 
 ## Run locally
 
@@ -215,7 +215,7 @@ The original game code and procedural assets are licensed under the [Apache Lice
 
 - **Map data** includes City of Seattle, USGS and USDA sources. The OpenStreetMap-derived databases credit © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) and © [OpenMapTiles](https://www.openmaptiles.org/) under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). See [data sources and terms](data/SOURCES.md) for each layer.
 - **DeltaPilot and the hosted opening** feature an adaptation of [Grant Riley’s armor](https://sketchfab.com/3d-models/69dde1ad49e94852984e3d83928efd65) under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). The opening recordings have separate rights. See the [model and recording credits](tools/hosting/NOTICE.txt).
-- **The city trailer** uses footage from the game and an original instrumental score generated with OpenAI Sound. The [silent preview](docs/asset-library/README.md#readme-trailer-preview) contains six excerpts.
+- **The flight trailer** shows the same adapted armor and uses an edit of the supplied AC/DC recording “Shoot to Thrill” (Iron Man 2 Version). The recording is outside the Apache and Creative Commons licenses. The [silent preview](docs/asset-library/README.md#readme-trailer-preview) contains six excerpts.
 - **Libraries, fonts, textures and other assets** retain their respective licenses. See the [runtime notices](public/licensing/notices.txt) and [asset inventory](docs/asset-library/README.md).
 
 Emerald City is an independent fan project with no official affiliation or endorsement.

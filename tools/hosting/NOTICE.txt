@@ -9,15 +9,15 @@ https://creativecommons.org/licenses/by-nc/4.0/
 The supplied adaptation changes the armor, rig, materials and animations.
 The game loads that export unchanged and adjusts the poses, lights and
 material response at runtime. The model license also applies to the model
-as depicted in the opening.
+as depicted in the opening, flight trailer and README preview.
 
-The opening uses excerpts from the supplied
-workshop dialogue and AC/DC's Shoot to Thrill. Those recordings
-retain their respective rights. The game code's Apache license and the
-model's Creative Commons license do not cover the recordings.
+The opening uses excerpts from the supplied workshop dialogue and
+AC/DC's Shoot to Thrill. The 36-second flight trailer uses an edit of
+the supplied Shoot to Thrill (Iron Man 2 Version) recording with flight
+effects. The recordings retain their respective rights. The game code's
+Apache license and the model's Creative Commons license do not cover
+these recordings.
 
-The separate 36-second Emerald City trailer shows in-engine Seattle
-views with an original instrumental score generated with OpenAI Sound.
 Map data © OpenStreetMap contributors and © OpenMapTiles, under ODbL 1.0.
 https://www.openstreetmap.org/copyright
 

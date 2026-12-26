@@ -6,7 +6,7 @@ Use the [vertical slice guide](../vertical-slice.md) for play and the [performan
 
 ## Token usage and API cost
 
-The December 24–25, 2026 build used GPT-6.3 Astra. The local project logs span about 23 hours and 25 minutes, from 22:13 to 21:38 UTC the following day. They identify 33 distinct worker sessions and five lead sessions, including continuations. The [trailer](../firebase-hosting.md#hosted-pack) uses the project owner's credit of 65 agents. The README counts only the 33 workers identifiable in those logs, counting each worker once across follow-up tasks.
+The December 24–25, 2026 build used GPT-6.3 Astra. The local project logs span about 23 hours and 25 minutes, from 22:13 to 21:38 UTC the following day. They identify 33 distinct worker sessions and five lead sessions, including continuations. An earlier trailer credited 65 agents. The README counts only the 33 workers identifiable in those logs, counting each worker once across follow-up tasks.
 
 The estimate uses [OpenAI’s standard API prices](https://developers.openai.com/api/docs/pricing/) for requests with up to 272,000 input tokens. All 10,637 recorded usage increments fell within that tier.
 
