@@ -1,10 +1,10 @@
 # Emerald City — Seattle Flight Simulator
 
-**[Play free in your browser](https://emerald-city-flight-a79d46.web.app/)** · **[Watch the flight trailer (0:36, 1080p60)](https://emerald-city-flight-a79d46.web.app/media/eec574d92d8c5aa6/emerald-city.mp4)** · [Controls](#controls) · [Run locally](#run-locally) · [License](#license)
+**[Play free in your browser](https://emerald-city-flight-a79d46.web.app/)** · **[Watch the flight trailer (0:36, 1080p60)](https://emerald-city-flight-a79d46.web.app/media/41264dac16110d0b/emerald-city.mp4)** · [Controls](#controls) · [Run locally](#run-locally) · [License](#license)
 
 **41,453 buildings. 6,417 street segments. 2,733 business listings. One Iron Man–inspired suit.** Fly above downtown Seattle, bank around the Space Needle at sunset, then land on a rooftop in Ballard.
 
-<a href="https://emerald-city-flight-a79d46.web.app/media/eec574d92d8c5aa6/emerald-city.mp4">
+<a href="https://emerald-city-flight-a79d46.web.app/media/41264dac16110d0b/emerald-city.mp4">
   <picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="public/emerald-city-seattle.jpg">
     <img src="docs/asset-library/seattle-flight.webp" width="100%" alt="Watch the flight over Elliott Bay into Seattle. The pilot fires a charged beam at a tower and circles the Space Needle under the aurora.">
@@ -53,14 +53,14 @@ Press **T** to cycle through Elliott Bay golden hour, Puget Sound sunset, Marine
 
 The [playable area](docs/north-geography.md) stretches from the stadiums through downtown and Queen Anne to Ballard. Seattle street centerlines, OpenStreetMap footprints and USGS elevation data shape the city. LiDAR and aerial imagery inform roof heights and colors. Many façades and some heights are estimates. See the [map checks](docs/geographic-controls.md) and [street-level screenshots](docs/realism.md).
 
-**45 AI agents** worked on the project, including one lead and 44 workers. In the first **24 hours**, the lead and the first 33 workers used **1.49 billion GPT-6.3 Astra tokens**. With 98.7% of input tokens cached, the estimated cost for that period at standard API rates was **$881**. The [build log and cost breakdown](docs/agent-coordination/README.md#token-usage-and-api-cost) explain the estimate and how the agents were counted.
+We built Emerald City with **65 AI agents**. The [build log and cost breakdown](docs/agent-coordination/README.md#token-usage-and-api-cost) cover the first **24 hours**, when the lead and 33 workers used **1.49 billion GPT-6.3 Astra tokens**. With 98.7% of input tokens cached, the estimated cost for that period at standard API rates was **$881**.
 
 ## Run locally
 
-Use Node.js 24 and npm. The playable build is on the `feat/photorealistic-seattle-center` branch.
+Use Node.js 24 and npm. The latest playable build is on `main`.
 
 ```sh
-git clone --branch feat/photorealistic-seattle-center https://github.com/Abhi-Balijepalli/open-world.git
+git clone --branch main https://github.com/Abhi-Balijepalli/open-world.git
 cd open-world
 npm ci
 npm run dev

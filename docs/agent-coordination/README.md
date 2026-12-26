@@ -8,7 +8,7 @@ Use the [vertical slice guide](../vertical-slice.md) for play and the [performan
 
 The December 24–25, 2026 build used GPT-6.3 Astra. The cost estimate covers about 23 hours and 25 minutes, from 22:13 to 21:38 UTC the following day. The local logs for that period identify 33 distinct workers and five sessions for the lead, including continuations.
 
-The flight trailer credits 45 AI agents. Eleven more workers joined after the accounting period, bringing the total to 44 workers and one lead. A worker counts once across follow-up tasks. The five lead sessions count as one lead.
+The README and flight trailer credit 65 AI agents across the project, using the total supplied by the project owner. The token and cost figures below cover only the sessions logged during the accounting period.
 
 The estimate uses [OpenAI’s standard API prices](https://developers.openai.com/api/docs/pricing/) for requests with up to 272,000 input tokens. All 10,637 recorded usage increments fell within that tier.
 
