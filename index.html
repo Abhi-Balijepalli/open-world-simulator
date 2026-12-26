@@ -400,6 +400,8 @@
             >Seattle basemap</a
           >. Download <a id="buildingDownload" download="buildings.json">central buildings</a>,
           <a id="northDownload" download="north-buildings.json">northern buildings</a>,
+          <a id="southDownload" download="sodo-buildings.json">SoDo buildings</a>,
+          <a id="sodoStreetDownload" download="sodo-streets.json">SoDo street segments</a>,
           <a id="passageDownload" download="passages.json">street passage geometry</a>,
           <a id="waterDownload" download="water.json">central water</a> or the
           <a id="shoreDownload" download="shoreline.json">expanded shoreline</a>.
@@ -411,6 +413,8 @@
           <a href="https://www.arcgis.com/home/item.html?id=df4bb1fb40274356bab2cd3bff0c82ee" target="_blank" rel="noopener">SDCI masonry inventory</a>
           and USDA NAIP. Download the ODbL supplements for
           <a id="finishDownload" download="facade-tags.json">wall tags</a>,
+          <a id="businessDownload" download="storefront-names.json">mapped shops and restaurants</a>,
+          <a id="contextDownload" download="building-context.json">building uses, dates, floors and roof shapes</a>,
           <a id="masonryDownload" download="masonry.json">masonry matches</a> and
           <a id="roofDownload" download="roof-colors.json">roof colors</a>.
         </p>
@@ -483,13 +487,13 @@
         <div id="searchBar">
           <input
             id="streetSearch"
-            aria-label="Street name"
+            aria-label="Street, landmark or business"
             list="streetNames"
-            placeholder="Find a street • e.g. PIKE ST"
+            placeholder="Search streets, landmarks and shops"
             autocomplete="off"
           />
           <datalist id="streetNames"></datalist>
-          <button id="streetGo">Track street</button>
+          <button id="streetGo">Track</button>
           <button id="streetVisit">Fly here</button>
           <button id="overview">Overview</button>
         </div>
@@ -503,7 +507,14 @@
           North up • Partial street coverage • City of Seattle • © OpenMapTiles.org • ©
           OpenStreetMap contributors (ODbL)
         </p>
-        <div id="locations" aria-label="Track a landmark"></div>
+        <div id="directory">
+          <div class="directoryTabs" role="group" aria-label="Seattle directory">
+            <button id="placesTab" aria-pressed="true">Landmarks</button>
+            <button id="shopsTab" aria-pressed="false">Businesses</button>
+          </div>
+          <div id="locations" aria-label="Track a landmark"></div>
+          <div id="businessList" aria-label="Preview a business" hidden></div>
+        </div>
       </div>
       <button class="primary" id="resume">Resume flight <i data-lucide="play"></i></button>
     </dialog>

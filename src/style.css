@@ -725,11 +725,15 @@ input {
   height: 4px;
 }
 dialog:has(#atlas:not([hidden])) {
-  width: min(740px, 95vw);
+  --chart-height: clamp(260px, calc(90vh - 312px), 600px);
+  width: min(calc(var(--chart-height) * 1.1111 + 302px), 95vw);
+  background: linear-gradient(130deg,#102c39fa,#081822fc);
+  box-shadow: 0 12px 25px #00131b33,0 25px 100px #031420aa;
+  -webkit-font-smoothing: antialiased;
 }
 #atlas:not([hidden]) {
   display: grid;
-  grid-template-columns: 1fr 170px;
+  grid-template-columns: minmax(0, 1fr) minmax(200px, 29%);
   align-items: start;
   gap: 10px;
   margin-top: 12px;
@@ -840,17 +844,89 @@ dialog:has(#atlas:not([hidden])) {
 }
 
 /* Separate traveling to a viewpoint from setting a distant waypoint. */
-#atlas #locations {
-  max-height: min(406px, 47vh);
+dialog:has(#atlas:not([hidden])) .top { margin-bottom: 14px; }
+#directory {
+  display: flex;
+  flex-direction: column;
+  height: var(--chart-height);
+  min-height: 0;
+  overflow: hidden;
+  gap: 8px;
+}
+.directoryTabs {
+  display: flex;
+  padding: 3px;
+  gap: 3px;
+  background: #071b26;
+  border-radius: 11px;
+}
+#directory button {
+  min-height: 40px;
+  height: auto;
+  margin: 0;
+  border: 0;
+  font-size: 13px;
+  min-width: 0;
+  border-radius: 8px;
+  transition: background-color 140ms, color 140ms, transform 120ms;
+}
+#directory button:active { transform: scale(.976); }
+#directory button:focus-visible { outline: 2px solid var(--mint); outline-offset: -2px; }
+#directory button[aria-pressed="true"] {
+  color: var(--mint);
+  background: #18444c;
+}
+#directory .directoryTabs button { padding: 0 4px; }
+#locations[hidden], #businessList[hidden] { display:none; }
+#locations, #businessList {
   overflow-y: auto;
-  padding-right: 3px;
+  overscroll-behavior: contain;
   scrollbar-color: #67bca9 #0f2430;
   scrollbar-width: thin;
+  padding-right: 3px;
 }
-#atlas #locations button {
-  min-height: 33px;
-  height: auto;
+#directory #locations button, #directory #businessList button {
+  justify-content: flex-start;
   text-align: left;
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+#directory #locations button::before {
+  content: '';
+  background: var(--mint);
+  width: 6px;
+  height: 6px;
+  transform: rotate(45deg);
+  flex-shrink: 0;
+}
+#directory #businessList button {
+  display:flex;
+  align-items:flex-start;
+  flex-direction:column;
+  gap: 3px;
+  padding: 9px 12px;
+  margin-bottom: 4px;
+}
+#businessList small {
+  color:#a2c4d0;
+  font-size:11px;
+  font-variant-numeric:tabular-nums;
+}
+#atlas p { text-wrap: pretty; }
+#bigMap { outline: 1px solid #9cf5ff24; outline-offset: -1px; }
+#searchBar input::placeholder { color: #9cb5c1; }
+#searchBar #streetVisit { color:#092c34; background:var(--mint); font-weight:700; }
+#searchBar #streetVisit:hover { background:#b9ffed; }
+@media (max-width: 650px) {
+  #directory { height:240px; margin-top:10px; }
+}
+@media (max-width: 480px) {
+  dialog:has(#atlas:not([hidden])) { padding:14px; }
+  #searchBar button:not(#close) { padding: 0 9px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #directory button { transition: none; }
+  #directory button:active { transform:none; }
 }
 #atlas #travel {
   grid-column: 1/-1;

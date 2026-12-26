@@ -1,8 +1,9 @@
+import { relief, atlasLabels } from './cityChart'
 import { cos30 } from './elevation'
 import { bounds, margin, perimeterPoints } from './flightArea'
 import { mainDestinations, northSites, destinations as sites } from './viewpoints'
 import type { Building } from './buildings'
-import { sheet, surface, streets } from './streets'
+import { sheet, surface, activeStreets as streets } from './streets'
 import { mapBlocks, miniLabels } from './chartLayers'
 import { shorelines, terrainHeight, rad, type Player } from './world'
 import * as T from 'three'
@@ -33,7 +34,21 @@ export function compass(p: Player) {
 }
 
 let cached: HTMLCanvasElement | undefined
-export let streetTarget: { name: string; x: number; z: number; h: number } | undefined
+export let streetTarget:
+  { name: string; x: number; z: number; h: number; place?: boolean } | undefined
+export function followPlace({
+  name,
+  x,
+  z,
+  h = 0,
+}: {
+  name: string
+  x: number
+  z: number
+  h?: number
+}) {
+  streetTarget = { name, x, z, h, place: true }
+}
 export function followStreet(name: string, p: Player) {
   streetTarget = undefined
   let best = Infinity
@@ -88,7 +103,6 @@ const east = (bounds.east + bounds.west) / 2,
 const center = { x: east * cos30 - south * 0.5, z: east * 0.5 + south * cos30 }
 const width = bounds.east - bounds.west,
   height = bounds.south - bounds.north
-const keySites = new Set(['Space Needle', 'Great Wheel', 'Columbia Center'])
 
 function perimeter(c: CanvasRenderingContext2D, scale: number, overview: boolean) {
   c.save()
@@ -108,8 +122,8 @@ function perimeter(c: CanvasRenderingContext2D, scale: number, overview: boolean
   if (overview) {
     c.fillStyle = '#a0ced2'
     c.textAlign = 'center'
-    c.font = 'italic 260px sans-serif'
-    c.fillText('Elliott Bay', -2650, 1530)
+    c.font = 'italic 270px sans-serif'
+    c.fillText('Elliott Bay', -2900, 1270)
   }
   c.restore()
 }
@@ -157,7 +171,13 @@ export function chart(
       return
     lastMini = { x: p.x, z: p.z, angle: p.yaw, scale, version, target, road: streetTarget }
   }
-  c.fillStyle = '#094252'
+  if (large) {
+    const water = c.createLinearGradient(0, 0, c.canvas.width, c.canvas.height)
+    water.addColorStop(0, '#124459')
+    water.addColorStop(0.48, '#0b5668')
+    water.addColorStop(1, '#082936')
+    c.fillStyle = water
+  } else c.fillStyle = '#094252'
   c.fillRect(0, 0, cx * 2, cy * 2)
   c.save()
   c.translate(cx, cy)
@@ -185,47 +205,33 @@ export function chart(
     surface(cached.getContext('2d')!, true)
   }
   c.drawImage(cached, sheet.x, sheet.z, sheet.size, sheet.size)
-  c.fillStyle = '#8caaa936'
+  c.fillStyle = large ? '#81acb673' : '#8caaa936'
   blocks ??= mapBlocks(buildings)
   blocks(c, focus, (large ? Math.hypot(cx, cy) : cx) / scale, version)
-  if (large && streetTarget) labelRoads(c, scale, -Math.PI / 6)
-  if (streetTarget) {
-    c.strokeStyle = '#76ffdc'
-    c.lineWidth = 7 / scale
-    c.beginPath()
-    for (const r of streets)
-      if (r.name === streetTarget.name) {
-        c.moveTo(r.points[0].x, r.points[0].z)
-        for (const pt of r.points) c.lineTo(pt.x, pt.z)
-      }
-    c.stroke()
-    if (large) {
-      c.save()
-      c.translate(streetTarget.x, streetTarget.z)
-      c.rotate(Math.PI / 6)
-      c.fillStyle = '#062925'
-      c.fillRect(-145, -53, 290, 42)
-      c.textAlign = 'center'
-      c.font = 'bold 22px sans-serif'
-      c.fillStyle = '#76ffdc'
-      c.fillText(streetTarget.name, 0, -25, 280)
-      c.restore()
-    }
+  if (large) {
+    relief(c, buildings, version, overview)
+    if (streetTarget) labelRoads(c, scale, -Math.PI / 6)
   }
   c.restore()
   perimeter(c, scale, overview)
   if (!large) miniLabels(c, p, scale, Math.PI - p.yaw)
-  const selected = sites[target]
-  sites.forEach((s, i) => {
-    const northern = i >= sites.length - northSites.length
-    if (overview) {
-      if (
-        target !== i &&
-        !northern &&
-        (!keySites.has(s.name) || Math.hypot(selected.x - s.x, selected.z - s.z) * scale < 72)
-      )
-        return
-    } else {
+  // The land mask applies to the street texture. A bridge or a business
+  // on a pier must keep its route and pin when the center is over water.
+  if (streetTarget && !streetTarget.place) {
+    c.strokeStyle = '#76ffdc'
+    c.lineWidth = 7 / scale
+    c.beginPath()
+    for (const r of streets) {
+      if (r.name !== streetTarget.name) continue
+      c.moveTo(r.points[0].x, r.points[0].z)
+      for (const pt of r.points) c.lineTo(pt.x, pt.z)
+    }
+    c.stroke()
+  }
+  if (large) atlasLabels(c, target, streetTarget)
+  else
+    sites.forEach((s, i) => {
+      const northern = i >= sites.length - northSites.length
       if (i >= mainDestinations && !northern && target !== i) return
       if (
         target >= mainDestinations &&
@@ -233,27 +239,38 @@ export function chart(
         (i === 0 || i === 4)
       )
         return
-    }
+      c.save()
+      c.translate(s.x, s.z)
+      c.scale(1 / scale, 1 / scale)
+      c.rotate(Math.PI / 4)
+      c.fillStyle = !streetTarget && target === i ? '#6effd9' : '#f6f7f5'
+      c.fillRect(-5, -5, 10, 10)
+      c.restore()
+    })
+  if (streetTarget && (large || streetTarget.place)) {
     c.save()
-    c.translate(s.x, s.z)
+    c.translate(streetTarget.x, streetTarget.z)
+    c.rotate(Math.PI / 6)
     c.scale(1 / scale, 1 / scale)
-    c.rotate(Math.PI / 4)
-    c.fillStyle = target === i ? '#6effd9' : '#f6f7f5'
-    c.fillRect(-5, -5, 10, 10)
+    c.beginPath()
+    c.arc(0, 0, large ? 11 : 9, 0, Math.PI * 2)
+    c.strokeStyle = '#052c37'
+    c.lineWidth = 5
+    c.stroke()
+    c.fillStyle = '#76ffdc'
+    c.fill()
     if (large) {
-      c.rotate(-Math.PI / 12)
-      const left = s.name === 'Ballard Locks' || s.name === 'Great Wheel'
-      c.font = 'bold 27px sans-serif'
-      c.textAlign = left ? 'right' : 'left'
-      c.strokeStyle = '#081c25'
-      c.lineWidth = 7
-      c.lineJoin = 'round'
-      const offset = (left ? -1 : 1) * (Math.hypot(s.x - p.x, s.z - p.z) * scale < 30 ? 30 : 15)
-      c.strokeText(s.name, offset, 8)
-      c.fillText(s.name, offset, 8)
+      c.textAlign = 'center'
+      c.font = '600 32px "Barlow Condensed", sans-serif'
+      const width = Math.min(354, c.measureText(streetTarget.name).width) + 24
+      c.beginPath()
+      c.roundRect(-width / 2, -65, width, 44, 8)
+      c.fill()
+      c.fillStyle = '#062925'
+      c.fillText(streetTarget.name, 0, -33, width - 24)
     }
     c.restore()
-  })
+  }
   c.translate(p.x, p.z)
   c.rotate(p.yaw + Math.PI)
   c.scale(0.24 / scale, 0.24 / scale)

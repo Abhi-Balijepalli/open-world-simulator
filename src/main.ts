@@ -38,14 +38,19 @@ import { tickBallardTraffic } from './ballardTraffic'
 import { tickWaterfront } from './waterfront'
 import { streetNames, nearby } from './streets'
 import { streetCorners, bladeLabel } from './streetBlades'
-import { followStreet, streetTarget } from './navigation'
+import { directory, searchKey } from './directory.ts'
+import { chartLocation } from './cityChart.ts'
+import businessData from '../data/storefront-names.json' with { type: 'json' }
+import { followPlace, followStreet, streetTarget } from './navigation'
 import { daylight, conditions } from './climate'
 import pathData from '../data/paths.json' with { type: 'json' }
 import './style.css'
 import { stored, localMenu, resolveStreetName } from './local'
 import buildingData from '../data/buildings.json' with { type: 'json' }
 import passageData from '../data/passages.json' with { type: 'json' }
-import { northFootprints } from './footprints'
+import { northFootprints, southFootprints } from './footprints'
+import contextData from '../data/building-context.json' with { type: 'json' }
+import sodoStreets from '../data/sodo-streets.json' with { type: 'json' }
 import finishData from '../data/facade-tags.json' with { type: 'json' }
 import masonryData from '../data/masonry.json' with { type: 'json' }
 import roofColors from '../data/roof-colors.json' with { type: 'json' }
@@ -425,7 +430,10 @@ function openPage(title: string) {
     localMaps: 'Local maps',
   }))
     el(id).hidden = title !== page
-  if (title === 'City map') chart(p, buildings, target, true, physics.mapVersion)
+  if (title === 'City map') {
+    listing.refresh()
+    redraw()
+  }
   if (!panel.open) panel.showModal()
 }
 for (const [id, page] of Object.entries({
@@ -439,17 +447,6 @@ for (const [id, page] of Object.entries({
 document
   .querySelectorAll<HTMLButtonElement>('[data-page]')
   .forEach((b) => (b.onclick = () => openPage(b.dataset.page!)))
-sites.forEach((s, i) => {
-  const b = document.createElement('button')
-  b.textContent = s.name
-  b.onclick = () => {
-    clearStreet()
-    target = i
-    panel.close()
-    say('Tracking ' + s.name)
-  }
-  el('locations').append(b)
-})
 const starts = el('viewpoint') as HTMLSelectElement
 for (const { name } of viewpoints) starts.add(new Option(name))
 el('visit').onclick = () => {
@@ -464,26 +461,105 @@ el('visit').onclick = () => {
 }
 const input = el('streetSearch') as HTMLInputElement
 for (const name of streetNames) el('streetNames').append(new Option(name, name))
+const redraw = () => chart(p, buildings, target, true, physics.mapVersion)
+const listing = directory(p, input, (shop) => {
+  input.value = shop.name
+  input.setCustomValidity('')
+  followPlace(shop)
+  redraw()
+})
 function clearStreet() {
   followStreet('', p)
   input.value = ''
   input.setCustomValidity('')
+  listing.reset()
+}
+const priority = [
+  'Space Needle',
+  'Pike Place Market',
+  'Seattle Aquarium',
+  'Lumen Field',
+  'T-Mobile Park',
+  'Ballard',
+  'Interbay',
+  'Great Wheel',
+]
+function rank(name: string) {
+  const i = priority.indexOf(name)
+  return i < 0 ? priority.length : i
+}
+for (const s of [...sites].sort((a, b) => rank(a.name) - rank(b.name))) {
+  const b = document.createElement('button')
+  b.textContent = s.name
+  b.onclick = () => {
+    clearStreet()
+    target = sites.indexOf(s)
+    panel.close()
+    say('Tracking ' + s.name)
+  }
+  el('locations').append(b)
+}
+const mapCanvas = el('bigMap') as HTMLCanvasElement
+function mapHit(e: MouseEvent) {
+  return chartLocation(
+    (e.offsetX * mapCanvas.width) / mapCanvas.clientWidth,
+    (e.offsetY * mapCanvas.height) / mapCanvas.clientHeight,
+  )
+}
+mapCanvas.onmousemove = (e) => {
+  mapCanvas.style.cursor = mapHit(e) ? 'pointer' : ''
+}
+mapCanvas.onclick = (e) => {
+  const hit = mapHit(e)
+  if (!hit) return
+  if (hit.shop) return listing.locate(hit.shop)
+  clearStreet()
+  input.value = hit.name
+  findStreet()
+}
+function lookupKey() {
+  const query = searchKey(input.value)
+  return query === 'pikesplace' || query === 'pikesplacemarket' ? 'pikeplacemarket' : query
 }
 function findStreet() {
   const name = resolveStreetName(input.value)
-  if (!followStreet(name, p)) {
-    input.setCustomValidity('Choose a street from the Seattle list.')
+  const key = lookupKey()
+  const chosen = listing.selected()
+  const exact = sites.find((s) => searchKey(s.name) === key)
+  const shop = chosen ?? (key ? listing.first() : undefined)
+  // A selected branch takes priority, then exact street and landmark names.
+  // Prefer the first visible business over an unrelated partial landmark.
+  const site =
+    exact ??
+    (!shop && key.length >= 4 ? sites.find((s) => searchKey(s.name).includes(key)) : undefined)
+  if (!chosen && streetNames.includes(name) && followStreet(name, p)) {
+    input.value = name
+  } else if (!chosen && site) {
+    input.value = site.name
+    target = sites.indexOf(site)
+    followPlace(site)
+  } else if (shop) {
+    input.value = shop.name
+    followPlace(shop)
+  } else {
+    input.setCustomValidity('Choose a Seattle street, landmark or business.')
     input.reportValidity()
     return false
   }
   input.setCustomValidity('')
-  input.value = name
-  chart(p, buildings, target, true, physics.mapVersion)
+  redraw()
   return true
 }
-input.oninput = () => input.setCustomValidity('')
+input.oninput = () => {
+  input.setCustomValidity('')
+  const key = lookupKey()
+  listing.filter(
+    sites.some((s) => searchKey(s.name) === key) ||
+      streetNames.includes(resolveStreetName(input.value)),
+  )
+}
 input.onchange = () => {
-  if (input.value) findStreet()
+  if (streetNames.includes(resolveStreetName(input.value))) findStreet()
 }
 input.onkeydown = (e) => {
   if (e.key === 'Enter') {
@@ -493,24 +569,44 @@ input.onkeydown = (e) => {
 }
 el('overview').onclick = () => {
   clearStreet()
-  chart(p, buildings, target, true, physics.mapVersion)
+  redraw()
 }
 const visits = streetVisits(buildings, pavementHeight, physics.cameraDistance)
-function flyHere(visit: ReturnType<typeof visits.section>) {
+function flyHere(visit: ReturnType<typeof visits.section>, place?: typeof streetTarget) {
   if (!visit) {
-    input.setCustomValidity('No clear street approach inside the flight area. Try Track street.')
+    input.setCustomValidity('No clear street approach inside the flight area. Try Track.')
     input.reportValidity()
     return
   }
   resetPilot()
   Object.assign(p, visit.player)
-  input.value = visit.name
-  followStreet(visit.name, p)
+  input.value = place?.name ?? visit.name
+  if (!place) followStreet(visit.name, p)
   panel.close()
-  say(visit.name, true)
+  say(place ? place.name + ' · ' + visit.name : visit.name, true)
 }
 el('streetVisit').onclick = () => {
-  if (findStreet()) flyHere(visits.nearest(input.value, p))
+  if (!findStreet()) return
+  if (streetTarget?.place) {
+    // Prefer a surveyed camera for landmarks and distinctive entrances.
+    // Keep the same-name chain branches separate across neighborhoods.
+    const { name, x, z } = streetTarget
+    const firstCafe = name === 'Starbucks' && Math.hypot(x + 146, z - 1263) < 12
+    const destination = firstCafe
+      ? 'First Starbucks'
+      : name === 'Pike Place Fish Market'
+        ? 'Pike Place Market'
+        : name === 'Space Needle'
+          ? 'Seattle Center'
+          : name === 'Great Wheel'
+            ? 'Pier 57'
+            : name
+    const start = viewpoints.findIndex((v) => v.name === destination)
+    if (start !== -1) {
+      starts.selectedIndex = start
+      el('visit').click()
+    } else flyHere(visits.approach(streetTarget), streetTarget)
+  } else flyHere(visits.nearest(input.value, p))
 }
 el('streetGo').onclick = () => {
   if (!findStreet()) return
@@ -522,6 +618,10 @@ for (const [id, data] of [
   ['buildingDownload', buildingData],
   ['passageDownload', passageData],
   ['northDownload', northFootprints],
+  ['southDownload', southFootprints],
+  ['sodoStreetDownload', sodoStreets],
+  ['contextDownload', contextData],
+  ['businessDownload', businessData],
   ['waterDownload', waterData],
   ['shoreDownload', shorelineData],
   ['heightDownload', roofData],

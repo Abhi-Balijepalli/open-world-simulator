@@ -90,5 +90,62 @@ export function streetVisits(
       if (visit) return visit
     }
   }
-  return { section, nearest }
+  // A storefront point usually lies inside the building. Try the closest
+  // point on each nearby surface link, keeping the same flight clearance
+  // tests used by street visits. Reject links whose safe end is too far.
+  function approach(shop: Point) {
+    const options: { d: number; id: number; at: number }[] = []
+    for (const [id, road] of streets.entries()) {
+      if (!ground.has(road.points[0])) continue
+      let best = 115,
+        along = 0,
+        length = 0
+      for (let i = 1; i < road.points.length; i++) {
+        const a = road.points[i - 1],
+          b = road.points[i]
+        const dx = b.x - a.x,
+          dz = b.z - a.z,
+          len = Math.hypot(dx, dz)
+        if (!len) continue
+        const u = Math.max(
+          0,
+          Math.min(1, ((shop.x - a.x) * dx + (shop.z - a.z) * dz) / (len * len)),
+        )
+        const d = Math.hypot(shop.x - a.x - u * dx, shop.z - a.z - u * dz)
+        if (d < best) {
+          best = d
+          along = length + u * len
+        }
+        length += len
+      }
+      if (best < 115 && length > 0) options.push({ id, d: best, at: along / length })
+    }
+    let closest = 120,
+      result: ReturnType<typeof section>
+    for (const o of options.sort((a, b) => a.d - b.d)) {
+      if (o.d >= closest) break
+      const visit = section(o.id, o.at)
+      if (!visit) continue
+      const distance = Math.hypot(shop.x - visit.player.x, shop.z - visit.player.z)
+      if (distance < closest) {
+        closest = distance
+        result = visit
+      }
+    }
+    // Turn toward the storefront while preserving the safe lane approach
+    // when there is a wall or tunnel directly behind the pilot.
+    if (result && closest > 2) {
+      const p = result.player
+      const dx = (shop.x - p.x) / closest,
+        dz = (shop.z - p.z) / closest
+      const from = new Vector3(p.x, p.y + 0.4, p.z)
+      const behind = new Vector3(p.x - 5 * dx, p.y + 1, p.z - 5 * dz)
+      if (!sightline || sightline(from, behind) > 2.3) {
+        p.yaw = Math.atan2(-dx, dz)
+        p.pitch = -Math.atan2(1.05, closest)
+      }
+    }
+    return result
+  }
+  return { section, nearest, approach }
 }
