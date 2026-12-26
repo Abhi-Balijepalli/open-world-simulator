@@ -1,13 +1,13 @@
 # Emerald City — Seattle Flight Simulator
 
-**[Play free in your browser](https://emerald-city-flight-a79d46.web.app/)** · **[Watch the trailer (0:27, 1080p)](https://emerald-city-flight-a79d46.web.app/media/682b0806cdf05a63/seattle-flight-ultra.mp4)** · [Controls](#controls) · [Run locally](#run-locally) · [License](#license)
+**[Play free in your browser](https://emerald-city-flight-a79d46.web.app/)** · **[Watch the trailer (0:36, 1080p)](https://raw.githubusercontent.com/Abhi-Balijepalli/open-world/refs/heads/feat/photorealistic-seattle-center/public/emerald-city.mp4)** · [Controls](#controls) · [Run locally](#run-locally) · [License](#license)
 
 **41,453 buildings. 6,417 street segments. 2,733 business listings. One Iron Man–inspired suit.** Skim Elliott Bay, climb past the Space Needle at sunset, then land on a rooftop in Ballard.
 
-<a href="https://emerald-city-flight-a79d46.web.app/media/682b0806cdf05a63/seattle-flight-ultra.mp4">
+<a href="https://raw.githubusercontent.com/Abhi-Balijepalli/open-world/refs/heads/feat/photorealistic-seattle-center/public/emerald-city.mp4">
   <picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="public/emerald-city-seattle.jpg">
-    <img src="docs/asset-library/seattle-flight.webp" width="100%" alt="Watch the gameplay trailer. DeltaPilot flies over Elliott Bay and hovers beside the Space Needle at sunset.">
+    <img src="docs/asset-library/seattle-flight.webp" width="100%" alt="Watch the city trailer. Fly over Elliott Bay, circle the Space Needle and skim the shop windows of downtown Seattle.">
   </picture>
 </a>
 
@@ -28,7 +28,9 @@ Pick a starting point below or use **M → Start from** in the game.
 
 ## Explore this branch
 
-**[See the before and after screenshots](docs/asset-library/city-tour.md)** or run the [local build](#run-locally) to fly through the new districts. The hosted game and trailer above show the published release.
+**[Compare the new street views](docs/asset-library/street-level.md)** or explore [Pike Place and the stadiums](docs/asset-library/city-tour.md). The trailer shows this branch. The hosted game runs an earlier release. [Run locally](#run-locally) for the latest playable build.
+
+Choose **Watch trailer** on the title screen for a 36-second city flight with an original score. The film downloads only on request. For a closer look in the game, start at **Fifth Avenue shops** and press **Y** to hide the pilot and instruments. Press **Y** again to resume normal play.
 
 The live flight opens at **[Elliott Bay golden hour](docs/asset-library/city-tour.md#weather-and-performance)** by default. Look west from Belltown for the sun on the water, then turn toward downtown to see the warm light on the towers and Mount Rainier in the distance.
 
@@ -39,6 +41,8 @@ Open **M** to browse the north-up city map. Click a landmark label to inspect ra
 | [Market clock](docs/asset-library/pike-place.md) or Post Alley | Red neon, the fish market, awnings, produce stalls and brick paving |
 | [Aquarium entrance or Pier 59](docs/asset-library/aquarium.md) | The Ocean Pavilion, waterfront signs and the pedestrian plaza |
 | [Hotel Ballard](docs/asset-library/ballard-historic.md), Majestic Bay or Leary Avenue | Historic shop fronts, the cinema marquee and apartment façades |
+| [Ballard Library](docs/asset-library/ballard-historic.md) | The curved grass roof, timber rim and glazed reading room |
+| [Interbay Golf Center or Interbay Stadium](docs/asset-library/interbay.md) | Two decks of hitting bays, field lights, bleachers and a press box |
 | [Lumen Field or T-Mobile Park](docs/asset-library/stadium-district.md) | Descend through the roof opening, land on the field and boost back out |
 
 Press **T** to cycle through Elliott Bay golden hour, Puget Sound sunset, Marine mist, Aurora dusk and Clear afternoon. Choose one directly under **P → Settings → Time and weather**. The game saves your choice on this device. **Y** hides the instruments for a clear view.
@@ -95,6 +99,8 @@ To explore underwater, choose **M → Start from → Elliott Bay dive → Go the
 To try the chest beam, open **M → Start from → Tower approach → Go there** or add `?renderer=webgpu&start=tower-approach`. The bundled map starts you facing the middle floors of an office tower. With at least 55% energy, hold **X** until the ring fills and release. A short burst cuts a local recess. A full shot can bring down the tower. **P → Restore buildings & restart** clears saved damage across the map.
 
 Press **1** or **2** and then **Enter** to compare the pulse cannon with the heavier impact wave. Listen for the delay between firing and the sound returning from the wall. With a compatible pilot, **J** fires each shoulder launcher in turn.
+
+At **Fifth Avenue**, press **V** for a centered view. Choose **3** and press **Enter** to scan a pedestrian or car. Switch to **1** or **2** and press **Enter** to fire. A hit knocks a pedestrian back or rocks a car on its suspension. Drivers brake and the queue clears when they pull away. These reactions are temporary. A nearer wall, car or pedestrian can block a shot.
 
 </details>
 
@@ -189,6 +195,8 @@ Run `python3 tests/core_beam.py http://127.0.0.1:5173/ --webgpu` for the [tower 
 
 Run `python3 tests/weapon_audio.py http://127.0.0.1:5173/ --webgpu` to check weapon playback, impact timing, pause, mute and collapse in a fresh browser profile. Add `--linked` for paired palm shots with the local pilot.
 
+Run `python3 tests/street_targets.py http://127.0.0.1:5173/` to check cover, vehicle stops, parked suspension and pedestrian recovery on WebGPU and WebGL.
+
 Run `python3 tests/melee.py http://127.0.0.1:5173/ --webgpu` to walk up Broad Street, switch cameras during a combination and check that the pedestrian gets back up. The same renderer and model options apply.
 
 Run `python3 tests/street_clutter.py --renderer webgpu` or `python3 tests/street_clutter.py --renderer webgl` to check ordinary play, clearance around dumpsters, impact physics and street details along three sidewalks. Use `--pilot` to test a linked pilot.
@@ -206,7 +214,8 @@ Use small commits with a reproducible test or flight path. Include the browser, 
 The original game code and procedural assets are licensed under the [Apache License 2.0](LICENSE).
 
 - **Map data** includes City of Seattle, USGS and USDA sources. The OpenStreetMap-derived databases credit © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) and © [OpenMapTiles](https://www.openmaptiles.org/) under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). See [data sources and terms](data/SOURCES.md) for each layer.
-- **DeltaPilot and video** feature an adaptation of [Grant Riley’s armor](https://sketchfab.com/3d-models/69dde1ad49e94852984e3d83928efd65) under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). The README preview is a silent excerpt of the gameplay trailer. The recordings have separate rights. See the [model and recording credits](tools/hosting/NOTICE.txt).
+- **DeltaPilot and the hosted opening** feature an adaptation of [Grant Riley’s armor](https://sketchfab.com/3d-models/69dde1ad49e94852984e3d83928efd65) under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). The opening recordings have separate rights. See the [model and recording credits](tools/hosting/NOTICE.txt).
+- **The city trailer** uses footage from the game and an original instrumental score generated with OpenAI Sound. The [silent preview](docs/asset-library/README.md#readme-trailer-preview) contains six excerpts.
 - **Libraries, fonts, textures and other assets** retain their respective licenses. See the [runtime notices](public/licensing/notices.txt) and [asset inventory](docs/asset-library/README.md).
 
 Emerald City is an independent fan project with no official affiliation or endorsement.
