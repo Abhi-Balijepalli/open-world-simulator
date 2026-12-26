@@ -1,6 +1,6 @@
 # Slate Apartments & Lofts
 
-The [property's address](https://slateliving.com/faqs/) is 3040 17th Ave W, Seattle. From 17th, look east toward the corner entrance south of W Dravus Street. The alley runs along the north side of the lobby.
+The [property's address](https://slateliving.com/faqs/) is 3040 17th Ave W in Seattle’s Interbay neighborhood. The building appears in the street scene without a map marker. From 17th, look east toward the corner entrance south of W Dravus Street. The alley runs along the north side of the lobby.
 
 The model follows the 19 corners and 21.4 m height in `data/north-buildings.json` row 12560. [The map source notes](../../data/SOURCES.md) describe the northern layer. The outline turns back around the interior court and extends uphill to 16th Ave W. The apartment bays share one floor grid, with different numbers of exposed rows on the uphill and downhill streets. The neighboring parcel on 17th stays separate.
 

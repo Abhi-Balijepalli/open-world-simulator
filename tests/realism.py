@@ -51,7 +51,8 @@ SCENES = [
     ("counterbalance", "Queen Anne Avenue N · uphill grade", "Queen Anne climb"),
     ("kerry", "Kerry Park · skyline and mountain haze", "Kerry Park"),
     ("tommer", "Ballard · The Pioneer Collective", "The Pioneer Collective"),
-    ("slate", "Interbay · Slate Apartments", "Slate Apartments"),
+    # Keep the street-level inspection independent of player destinations.
+    ("slate", "Interbay · Slate Apartments", [-404.45, -3744.78, 6.4013, -0.39, 0.06]),
     ("uptown", "Queen Anne · SIFF Cinema Uptown", "SIFF Cinema Uptown"),
     ("galer", "Upper Queen Anne · Galer Street", "Upper Queen Anne"),
     ("aquarium", "Seattle Aquarium · piers and pavilion", "Seattle Aquarium"),

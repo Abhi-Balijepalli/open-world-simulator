@@ -6,6 +6,7 @@ import { nearby } from './streets.ts'
 export const neighborhoodLots = [
   {
     name: 'The Pioneer Collective',
+    landmark: true,
     north: true,
     row: 1987,
     anchor: [47.665796, -122.373839],
@@ -17,6 +18,7 @@ export const neighborhoodLots = [
   },
   {
     name: 'Slate Apartments',
+    landmark: false,
     north: true,
     row: 12560,
     anchor: [47.648047, -122.378109],
@@ -28,6 +30,7 @@ export const neighborhoodLots = [
   },
   {
     name: 'SIFF Cinema Uptown',
+    landmark: true,
     north: false,
     row: 3165,
     anchor: [47.623814, -122.357107],

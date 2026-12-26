@@ -14,7 +14,7 @@ export const northSites = [
 export const destinations = [
   ...sites.map((site) => campusSites.find((s) => s.name === site.name) ?? site),
   ...campusSites.filter((s) => s !== campus.gallery && !sites.some((site) => s.name === site.name)),
-  ...neighborhoodLots,
+  ...neighborhoodLots.filter((lot) => lot.landmark),
   { name: 'Seattle Aquarium', x: -319.636, z: 1496.12, h: 13.8 },
   { name: 'Elliott Bay Park', x: -886.4, z: -413.56, h: 2 },
   { name: 'Pier 86', x: -1095.248, z: -1357.343, h: 39.624 },
@@ -225,7 +225,6 @@ export const viewpoints = [
   ),
   pose('Kerry Park', -209.61, terrainHeight(-209.61, -1267.1) + 2.45, -1267.1, -0.105, 0.016),
   pose('The Pioneer Collective', 895.4, 18.35, -5281.9, -2.265, -0.12, 'The Pioneer Collective'),
-  pose('Slate Apartments', -404.45, 20.15, -3744.78, -0.39, 0.06, 'Slate Apartments'),
   pose('SIFF Cinema Uptown', -311.9, 48.7, -570.8, 3.005, -0.085, 'SIFF Cinema Uptown'),
   pose('Upper Queen Anne', 169.94, 129.2, -1418.7, -2.58, -0.11),
   pose('Pier 59', -241, terrainHeight(-241, 1518) + 3.76, 1518, 1.22, 0.138, 'Seattle Aquarium'),
@@ -261,12 +260,12 @@ export const viewpoints = [
 
 export function startingView(name: string | null) {
   if (!name) return -1
-  // Older bookmarked starts predate the street names in the map menu.
+  // Keep older bookmarks working after a map start is renamed or retired.
+  name = name.toLowerCase()
+  if (name === 'slate-apartments') name = 'interbay'
   if (name === 'street-cleanup') name = 'broad-street-bench'
   if (name === 'broad-street-pickup') name = 'broad-street-bus-stop'
-  return viewpoints.findIndex(
-    (v) => v.name.toLowerCase().replaceAll(' ', '-') === name.toLowerCase(),
-  )
+  return viewpoints.findIndex((v) => v.name.toLowerCase().replaceAll(' ', '-') === name)
 }
 
 function approach(

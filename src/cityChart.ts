@@ -146,7 +146,6 @@ const anchors: [string, number, number][] = [
   ['Ballard Bridge', 88, 14],
   ['Interbay', -92, 15],
   ['The Pioneer Collective', 130, 17],
-  ['Slate Apartments', 165, 22],
   ['Elliott Bay Park', -128, -39],
   ['Space Needle', 112, -30],
   ['Pike Place Market', -130, -51],
