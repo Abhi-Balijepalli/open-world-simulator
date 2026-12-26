@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { bedHeight } from '../src/bathymetry.ts'
 import { waterContact } from '../src/waterContact.ts'
-import { margin } from '../src/flightArea.ts'
+import { constrain, margin } from '../src/flightArea.ts'
 import { flightToggle } from '../src/flightToggle.ts'
 import { land, move, spawn, random, sole, shorelines, terrainHeight } from '../src/world.ts'
 
@@ -35,8 +35,13 @@ test('boost cannot cross a pier corner between two water samples, but flight cle
           for (const t of [0.25, 0.5, 0.75, 1]) {
             assert.equal(land(air.x + (p.x - air.x) * t, air.z + (p.z - air.z) * t), false)
           }
+          // Several SoDo pier tips lie inside the perimeter braking zone.
+          // Even there the airborne pilot must travel at least as fast
+          // as the incoming velocity clipped to the mapped flight area.
+          const incoming = { ...air }
+          constrain(incoming, dt)
           move(air, 1, 0, 0, true, dt)
-          assert.ok(air.speed >= 40)
+          assert.ok(air.speed >= Math.hypot(incoming.vx, incoming.vz) - 1e-6)
           crossed++
         }
       }

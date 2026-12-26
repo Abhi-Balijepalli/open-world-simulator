@@ -1,6 +1,6 @@
 import type { Building } from './buildings'
 import type { Point } from './world.ts'
-import { streets } from './streets.ts'
+import { activeStreets as streets } from './streets.ts'
 
 // Minimap geometry stays in world metres. Only visit buckets that can be
 // on screen, and reuse their paths across camera pans and heading changes.

@@ -2,7 +2,7 @@ import { cos30 } from './elevation.ts'
 
 // Metres east and south of Seattle Center. The city grid is rotated, so a
 // clamp directly in grid x/z cuts diagonally across the Ship Canal.
-export const bounds = { west: -4480, east: 2260, north: -6710, south: 3010 }
+export const bounds = { west: -4480, east: 2260, north: -6710, south: 3900 }
 // The northern export is narrower than the original central rectangle.
 // Follow its eastern margin, flaring south along Lake Union.
 const { west, east, north, south } = bounds
@@ -91,6 +91,10 @@ export function districtName(p: Position, onLand: boolean) {
   if (s < -850 && e < 590) return 'Queen Anne'
   if (s < 400 && e > 620) return 'South Lake Union'
   if (s < 490) return 'Seattle Center'
+  if (s > 2680) return 'SoDo'
+  if (s > 2010 && e < 1490) return 'Pioneer Square'
+  if (s > 2010 && e >= 1490) return 'Chinatown–International District'
+  if (s > 1040 && s < 1470 && e > 410 && e < 760) return 'Pike Place Market'
   if (e < 460 && s < 1440) return 'Belltown'
   return 'Downtown'
 }

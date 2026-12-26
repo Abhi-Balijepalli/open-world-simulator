@@ -1,17 +1,15 @@
 import * as T from 'three'
 import { eveningGLSL } from './eveningGlass'
 import { skyUniforms } from './climate'
+import { lampGrid } from './lampField'
 import type { Building } from './buildings'
 
-// A 3 m texel stores roof height, base elevation and material class.
+// A 3.22 m texel stores roof height, base elevation and material class.
 // The rotated flight perimeter includes the Ship Canal and Ballard.
 // The same map supplies the neighboring skyline in glass and the fraction
 // of the hemisphere blocked by other buildings. It is independent of the
 // pilot's local shadow camera and stable when circling a building.
-const side = 4096
-const span = 12288
-const west = -6016
-const north = -8384
+const { side, span, west, north } = lampGrid
 const ceiling = 420
 
 function skylineField(buildings: Building[]) {
@@ -157,7 +155,7 @@ const pane = `
       float u=.609375+(atan(ray.z,ray.x)-atan(districtSun.z,districtSun.x))*.15915494;
       vec2 skyUV=vec2(fract(u),.5+asin(clamp(ray.y,.006,1.))*.31830989);
       vec3 clouds=textureLod(districtSky,skyUV,0.).rgb;
-      vec3 sunset=mix(vec3(.175,.254,.395),vec3(.89,.31,.124),pow(max(0.,dot(ray,districtSun)),4.));
+      vec3 sunset=mix(vec3(.143,.282,.477),vec3(.91,.39,.193),pow(max(0.,dot(ray,districtSun)),4.));
       vec3 sky=mix(sunset,vec3(.32,.36,.41),districtMist)*(.305+1.2*min(vec3(1.7),clouds));
       float incidence=clamp(-dot(N,normalize(worldDir)),0.,1.);
       float reflection=(.143+.52*pow(1.-incidence,5.))*glazing*districtFade;

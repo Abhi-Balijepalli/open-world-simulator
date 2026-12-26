@@ -1,26 +1,38 @@
 import roads from '../data/streets.json' with { type: 'json' }
 import northRoads from '../data/north-streets.json' with { type: 'json' }
+import southRoads from '../data/sodo-streets.json' with { type: 'json' }
 import trails from '../data/paths.json' with { type: 'json' }
 import { grid, clamp } from './world.ts'
 
 type Point = { x: number; z: number }
 type Segment = { a: Point; b: Point; name: string; width: number }
 const project = ([lat, lon]: number[]) => grid(lat, lon)
-export const streets = ([...roads, ...northRoads] as [string, number, number[][]][]).map(
-  ([name, width, points]) => ({
-    name,
-    width: clamp(width || (name === 'BALLARD BR' ? 15.2 : 9), 4, 32),
-    points: points.map(project),
-  }),
-)
+export const streets = (
+  [...roads, ...northRoads, ...southRoads] as [string, number, number[][]][]
+).map(([name, width, points]) => ({
+  name,
+  width: clamp(width || (name === 'BALLARD BR' ? 15.2 : 9), 4, 32),
+  points: points.map(project),
+}))
 export const paths = (trails as number[][][]).map((points) => points.map(project))
+// Retain source indices for saved flight links. The former carriageway
+// beneath the Ocean Pavilion is part of the waterfront promenade today.
+// The parallel alignment on the inland side is still Alaskan Way.
+export const aquariumWalk = streets.find(
+  ({ name, points }) =>
+    name === 'ALASKAN WAY' &&
+    points.length === 9 &&
+    Math.hypot(points[0].x + 228.4, points[0].z - 1483.1) < 0.2 &&
+    Math.hypot(points[8].x + 310.2, points[8].z - 1349.1) < 0.2,
+)
+export const activeStreets = streets.filter((road) => road !== aquariumWalk)
 export const streetNames = [...new Set(streets.map((s) => s.name))].sort()
 const index = new Map<number, Segment[]>()
 function visit(x: number, z: number, d: number, fn: (id: number) => void) {
   for (let i = Math.floor((x - d) / 100); i <= Math.floor((x + d) / 100); i++)
     for (let j = Math.floor((z - d) / 100); j <= Math.floor((z + d) / 100); j++) fn(i * 1000 + j)
 }
-for (const road of streets) {
+for (const road of activeStreets) {
   const { name, width, points } = road
   for (let i = 1; i < points.length; i++) {
     const a = points[i - 1],
@@ -70,7 +82,7 @@ export function drawStreets(c: CanvasRenderingContext2D, map: boolean) {
   c.lineWidth = map ? 3 : 2.4
   c.stroke()
   for (const curb of [true, false]) {
-    for (const { points, width } of streets) {
+    for (const { points, width } of activeStreets) {
       c.strokeStyle = map
         ? curb
           ? '#283942'
@@ -88,7 +100,7 @@ export function drawStreets(c: CanvasRenderingContext2D, map: boolean) {
   }
   if (!map) {
     c.beginPath()
-    for (const s of streets) if (s.width > 11) trace(s.points)
+    for (const s of activeStreets) if (s.width > 11) trace(s.points)
     c.strokeStyle = '#f5d086'
     c.lineWidth = 0.65
     c.setLineDash([7, 5])
@@ -97,7 +109,7 @@ export function drawStreets(c: CanvasRenderingContext2D, map: boolean) {
   c.restore()
 }
 // Texture coordinates and chart cache both cover this square in grid meters.
-export const sheet = { x: -4000, z: -8600, size: 12600 }
+export const sheet = { x: -4000, z: -8600, size: 13200 }
 export function surface(c: CanvasRenderingContext2D, map: boolean) {
   const { x, z, size } = sheet
   c.save()

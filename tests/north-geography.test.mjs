@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import core from '../data/streets.json' with { type: 'json' }
 import north from '../data/north-streets.json' with { type: 'json' }
+import south from '../data/sodo-streets.json' with { type: 'json' }
 import { footprints, northFootprints } from '../src/footprints.ts'
 import { streetKind, sharedStreetProfiles } from '../src/streetProfiles.ts'
 import { streets, nearby } from '../src/streets.ts'
@@ -10,7 +11,7 @@ import { grid, land } from '../src/world.ts'
 test('north streets meet the original network at identical named endpoints without redrawing downtown', () => {
   const joins = new Set(core.flatMap(([name, , points]) => points.map((p) => name + p.join(','))))
   let matched = 0
-  assert.equal(streets.length, core.length + north.length)
+  assert.equal(streets.length, core.length + north.length + south.length)
   for (const [name, , points] of north) {
     for (const [lat, lon] of points) {
       assert.ok(lat >= 47.622 && lat <= 47.685 && lon >= -122.41 && lon <= -122.335)

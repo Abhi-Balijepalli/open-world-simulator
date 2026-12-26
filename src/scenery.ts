@@ -1,5 +1,7 @@
 import { sceneCulling } from './sceneCulling'
 import { ballardCommons } from './ballardCommons'
+import { ballardBellTower } from './ballardHistoricBell.ts'
+import { stadiumDetail, stadiumDistrict } from './stadiumDistrict.ts'
 import { balmerYard } from './balmerYard.ts'
 import { smithCove } from './smithCove.ts'
 import { elliottBayPark } from './elliottBayPark.ts'
@@ -54,6 +56,7 @@ export function pipe(p: T.Object3D, c: number, a: T.Vector3, b: T.Vector3, r: nu
 export function city(scene: T.Scene, local?: import('./local').Outlines) {
   landscape(scene)
   drawCampus(scene)
+  stadiumDistrict(scene)
   queenAnne(scene)
   const buildings = skyline(scene, local)
   waterfront(scene, buildings)
@@ -64,6 +67,7 @@ export function city(scene: T.Scene, local?: import('./local').Outlines) {
   smithCove(scene)
   elliottBayPark(scene)
   ballardCommons(scene)
+  ballardBellTower(scene)
   ballardTraffic(scene, bridge.root.matrix, bridge.from, bridge.to, bridge.height)
   scene.traverse((obj) => {
     if (
@@ -81,6 +85,7 @@ export function city(scene: T.Scene, local?: import('./local').Outlines) {
 // Batches retain stable face indices through a strike or repair. Suppress
 // small facade details outside their visual range while keeping tower crowns.
 export function detailLevel(scene: T.Scene) {
+  const venues = stadiumDetail(scene)
   const bridge = scene.getObjectByName('Ballard Bridge')
   const locks = scene.getObjectByName('Ballard Locks')
   const railings = bridge?.children.find((o) => o.userData.bridgeTrim)
@@ -112,6 +117,7 @@ export function detailLevel(scene: T.Scene) {
     }
     const shopRange = (fast ? [65, 95, 135, 220] : [95, 155, 230, 350])[quality]
     const trimRange = fast ? [160, 270, 415, 760][quality] : fine
+    venues(eye, range, trimRange)
     districts(eye, range, trimRange, shopRange)
   }
 }

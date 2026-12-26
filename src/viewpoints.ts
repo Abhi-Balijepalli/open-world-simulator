@@ -1,4 +1,5 @@
 import { neighborhoodLots } from './neighborhoodLots.ts'
+import { stadiumSites } from './sodo.ts'
 import { campus, campusSites } from './campus-sites.ts'
 import { sites, spawn, terrainHeight, sole, grid, land } from './world.ts'
 
@@ -19,6 +20,7 @@ export const destinations = [
   { name: 'Pier 86', x: -1095.248, z: -1357.343, h: 39.624 },
   { name: 'Smith Cove', x: -1927, z: -2020, h: 32 },
   { name: 'Balmer Yard', x: -1119, z: -2851, h: 5 },
+  ...stadiumSites,
   ...northSites,
 ]
 export const mainDestinations = sites.length
@@ -223,11 +225,35 @@ export const viewpoints = [
   pose('Slate Apartments', -404.45, 20.15, -3744.78, -0.39, 0.06, 'Slate Apartments'),
   pose('SIFF Cinema Uptown', -311.9, 48.7, -570.8, 3.005, -0.085, 'SIFF Cinema Uptown'),
   pose('Upper Queen Anne', 169.94, 129.2, -1418.7, -2.58, -0.11),
+  pose('Pier 59', -241, terrainHeight(-241, 1518) + 3.76, 1518, 1.22, 0.138, 'Seattle Aquarium'),
+  pose(
+    'Aquarium entrance',
+    -275.4,
+    terrainHeight(-275.4, 1490) + 3.53,
+    1490,
+    -2.67,
+    0.194,
+    'Seattle Aquarium',
+  ),
   pose('Seattle Aquarium', -475, 38, 1470, -1.665, -0.142, 'Seattle Aquarium'),
   pose('Elliott Bay Park', -943, 19, -434, -0.455, -0.21, 'Elliott Bay Park'),
   pose('Pier 86', -1458.641, 72, -1052.479, -1.727, -0.185, 'Pier 86'),
   pose('Smith Cove', -2124.576, 54, -1975.047, -1.677, -0.096, 'Smith Cove'),
   pose('Balmer Yard', -1293, 49, -2503, -2.56, -0.204, 'Balmer Yard'),
+  pose('Pike Place Market', -55, 42.65, 1468, 1.251, -0.024, 'Pike Place Market'),
+  pose('Post Alley', -98.3, 38.05, 1377.56, -2.614, 0.28, 'Pike Place Market'),
+  pose('Pike Place Chowder', -99.05, 38.3, 1372.06, -1.57, 0.23, 'Pike Place Market'),
+  pose('First Starbucks', -161, 34.15, 1268, -1.9, 0.035, 'Pike Place Market'),
+  pose('Market clock', -82, 43.5, 1466.8, 1.148, -0.022, 'Pike Place Market'),
+  pose('Lumen Field', -252.252, 169, 2859.456, 0.0272, -0.5241, 'Lumen Field'),
+  pose('T-Mobile Park', -679.485, 157, 3422.165, -1.4884, -0.7032, 'T-Mobile Park'),
+  pose('Denny Way', -461.752, 27.397, -31.38, -0.209, 0.237),
+  pose('Leary Avenue', 397.758, 21.316, -5840.779, -2.468, 0.176, 'Ballard'),
+  pose('Majestic Bay', 410, terrainHeight(410, -5943) + 4.6, -5943, -2.61, 0.147, 'Ballard'),
+  pose('Ballard Bell Tower', 310, terrainHeight(310, -5880) + 3.2, -5880, -2.951, 0.108, 'Ballard'),
+  pose('Hotel Ballard', 344, terrainHeight(344, -5661) + 3.15, -5661, -1.333, 0.18, 'Ballard'),
+  pose('Tractor Tavern', 361, terrainHeight(361, -5619) + 2.35, -5619, 1.249, 0.092, 'Ballard'),
+  pose('Ballard Building', 373, terrainHeight(373, -5964) + 5.6, -5964, 2.56, 0.12, 'Ballard'),
 ]
 
 export function startingView(name: string | null) {

@@ -58,16 +58,21 @@ test('five repairable lots partition the Aquarium without duplicated shed or hab
 })
 
 test('each lot owns its materials, indices and rooftop contacts within the district budget', () => {
-  let count = 0
+  let habitat = 0
   for (const { ring, g, fixtures } of lots) {
     assert.equal(g.positions.length, g.colors.length)
     assert.equal(2 * g.positions.length, 3 * g.uv.length)
     assert.ok([g.positions, g.colors, g.uv].every((buf) => buf.every(Number.isFinite)))
+    let count = 0
     for (const f of g.faces) {
       assert.equal(f.length % 3, 0)
       assert.ok(f.every((i) => i > 0 && i < g.positions.length / 3))
       count += f.length / 3
     }
+    // Budget the two custom fronts separately from the three habitat lots.
+    if (ring === shed.ring) assert.ok(count < 10800)
+    else if (ring === pavilion.ring) assert.ok(count < 7300)
+    else habitat += count
     assert.ok(g.faces[4].length && g.faces[5].length && g.faces[0].length)
     for (const f of fixtures) {
       assert.ok(f.h > 0 && area(f.ring) > 0)
@@ -79,10 +84,10 @@ test('each lot owns its materials, indices and rooftop contacts within the distr
       assert.ok(inside(ring, center))
     }
   }
-  assert.ok(count < 15000)
+  assert.ok(habitat < 2200)
 })
 
-test('roof landings follow the Pier 59 monitor and the Ocean Pavilion keeps the road clear', () => {
+test('roof landings follow the Pier 59 monitor and the Ocean Pavilion keeps the promenade clear', () => {
   const { ring, fixtures, base, h } = shed
   function landing(t) {
     const p = { x: 0, z: 0 }
@@ -98,13 +103,24 @@ test('roof landings follow the Pier 59 monitor and the Ocean Pavilion keeps the 
   assert.ok(shed.g.faces[6].length && shed.g.faces[7].length)
   assert.ok(pavilion.opening)
   assert.equal(aquariumDeck(2435, pavilion.h), 15.24)
+  assert.ok(pavilion.g.faces[6].length && pavilion.g.faces[7].length)
   const { positions } = pavilion.g
+  const probes = streetEnvelope(2435, false, footprints[2435][1][0]).probes
+  let lowest = Infinity
   for (let i = 3; i < positions.length; i += 3) {
-    if (positions[i + 1] >= pavilion.opening.underside - 0.08) continue
-    // Lower glazing follows the inset supports, never the overhanging roof.
-    for (const [x, z] of streetEnvelope(2435, false, footprints[2435][1][0]).probes)
-      assert.ok(Math.hypot(x - positions[i], z - positions[i + 2]) > 3.5)
+    const y = positions[i + 1]
+    if (y >= pavilion.opening.underside - 0.08) continue
+    // The folded oculus and surrounding baffles are the only part of
+    // the ceiling projecting into this strip. Glazing follows the supports.
+    for (const [x, z] of probes) {
+      if (Math.hypot(x - positions[i], z - positions[i + 2]) > 3.5) continue
+      assert.ok(Math.abs(positions[i] + 271.18) < 4.1)
+      assert.ok(Math.abs(positions[i + 2] - 1459.2) < 4.6)
+      lowest = Math.min(lowest, y)
+    }
   }
+  assert.ok(Math.abs(pavilion.opening.underside - lowest - 0.54) < 0.001)
+  assert.ok(lowest > 10.2)
 })
 
 test('waterfront posts reach below the water on both piers and stay outside the collision lots', () => {

@@ -1,3 +1,11 @@
+import { businessesAt, type Business } from './businesses.ts'
+import {
+  buildingContext,
+  estimatedStyle,
+  estimatedTint,
+  floorCount,
+  type Context,
+} from './buildingContext.ts'
 import {
   mappedFinish,
   wallTint,
@@ -7,6 +15,9 @@ import {
 } from './buildingFinishes.ts'
 import { aquarium, aquariumDeck, aquariumRing } from './aquarium.ts'
 import { grainTerminal } from './smithCove.ts'
+import { ballardHistoric, ballardHistoricLot } from './ballardHistoric.ts'
+import { pikeLots, pikePlace } from './pikePlace.ts'
+import { stadiumFootprint } from './sodo.ts'
 import { neighborhoodLot, shopBlock, waterfrontLots } from './neighborhoodLots.ts'
 import { pioneerCollective, pioneerDeck } from './pioneerCollective.ts'
 import { slateApartments } from './slateApartments.ts'
@@ -26,7 +37,7 @@ import { towerStyle, towerHeight, towerDetails } from './towers'
 import { details } from './envelope'
 import * as T from 'three'
 import { campusSites, landmarkFootprint } from './campus-sites'
-import { footprints, northFootprints } from './footprints'
+import { footprints, northFootprints, southFootprints } from './footprints'
 import { nearby } from './streets'
 import { grid, land, random, inside, type Block } from './world.ts'
 import { foundation } from './foundation'
@@ -89,47 +100,32 @@ export function intersection(b: Building, ray: T.Ray, out: T.Vector3) {
   return true
 }
 
-// Linear-light finishes. Pick a coherent material for the whole lot.
-const wallFinishes = [
-  [
-    [0.56, 0.78, 0.9],
-    [0.67, 0.9, 0.93],
-    [0.82, 0.87, 0.9],
-    [0.59, 0.68, 0.74],
-  ],
-  [
-    [1.07, 1, 0.85],
-    [0.65, 0.74, 0.69],
-    [0.38, 0.47, 0.54],
-    [0.98, 0.985, 1],
-    [0.86, 0.7, 0.52],
-    [0.56, 0.53, 0.5],
-  ],
-  [
-    [0.87, 0.89, 0.88],
-    [1, 0.88, 0.76],
-    [0.67, 0.72, 0.73],
-    [0.88, 0.795, 0.68],
-    [0.57, 0.59, 0.61],
-  ],
-  [
-    // Include the variety of fired clay, tan and painted masonry seen
-    // on Seattle blocks. These swatches are estimates on untagged lots.
-    ...[
-      '#915642',
-      '#894431',
-      '#a16142',
-      '#6c4235',
-      '#be9668',
-      '#754939',
-      '#a36955',
-      '#c7ad87',
-      '#8a5140',
-      '#97462e',
-      '#a8a49c',
-    ].map((c) => wallTint(c, 3)),
-  ],
-]
+// Keep the source-specific fields named. Several different neighborhood
+// datasets use overlapping row numbers and independently optional overrides.
+type BuildingLot = {
+  ring: Point[]
+  h: number
+  style: number
+  base: number
+  bottom: number
+  x: number
+  z: number
+  fixtures: RoofFixture[]
+  north: boolean
+  retail: boolean
+  planes: WallPlanes
+  recorded: Finish | undefined
+  roofTint: Tint | undefined
+  splitFront: boolean
+  opening?: Passage
+  probes?: number[][]
+  site?: ReturnType<typeof neighborhoodLot>
+  pier?: number
+  historic?: ReturnType<typeof ballardHistoricLot>
+  market?: number
+  context?: Context
+  tenants?: Business[]
+}
 
 class Batch {
   private lots: LotEnd[] = []
@@ -139,35 +135,39 @@ class Batch {
   faces: number[][] = [[], [], [], [], [], [], [], []]
   geometry = new T.BufferGeometry()
   originalY!: Float32Array
-  add(
-    ring: Point[],
-    h: number,
-    style: number,
-    base: number,
-    bottom: number,
-    x: number,
-    z: number,
-    fixtures: RoofFixture[],
-    north: boolean,
-    retail: boolean,
-    planes: WallPlanes,
-    recorded: Finish | undefined,
-    roofTint: Tint | undefined,
-    splitFront: boolean,
-    opening?: Passage,
-    probes?: number[][],
-    site?: ReturnType<typeof neighborhoodLot>,
-    pier?: number,
-  ) {
+  add(lot: BuildingLot) {
+    const {
+      ring,
+      h,
+      style,
+      base,
+      bottom,
+      x,
+      z,
+      fixtures,
+      north,
+      retail,
+      planes,
+      recorded,
+      roofTint,
+      splitFront,
+      opening,
+      probes,
+      site,
+      pier,
+      historic,
+      market,
+      context,
+      tenants,
+    } = lot
     const begin = this.positions.length / 3
     const firstWindow = this.faces[7].length
     const seed = Math.floor(x * 253447 + z * 12413)
     const rand = random(seed)
     const top = base + h
     const roof = north && h < 11 && style !== 2 ? 0.22 + rand() * 0.62 : 0.52 + rand() * 1.07
-    const tone = 0.63 + rand() * 0.55
-    const finish = wallFinishes[style]
-    const fallback = finish[Math.floor(rand() * finish.length)]
+    const tone = 0.81 + rand() * 0.33
+    const fallback = estimatedTint(style, context, h, x, z, rand())
     const wall: Tint =
       recorded?.tint ??
       (recorded?.color
@@ -175,7 +175,9 @@ class Batch {
         : [fallback[0] * tone, fallback[1] * tone, fallback[2] * tone])
     let splitWall: SplitWall | undefined
     let standard = false
-    if (pier === 4500) grainTerminal(this, ring, base, h, bottom, fixtures)
+    if (market !== undefined) pikePlace(this, market, ring, base, h, bottom, opening, fixtures)
+    else if (historic) ballardHistoric(this, historic, ring, base, h, bottom, fixtures)
+    else if (pier === 4500) grainTerminal(this, ring, base, h, bottom, fixtures)
     else if (pier !== undefined) aquarium(this, pier, ring, base, h, bottom, opening, fixtures)
     else if (site) {
       if (site.name === 'The Pioneer Collective')
@@ -204,7 +206,7 @@ class Batch {
       // Otherwise windows are often cut in half on a one-storey building.
       const floor = floorPitch(style)
       const sill = opening?.underside ?? bottom
-      const vTop = Math.max(1, Math.round((opening ? top - sill : h) / floor)) * floor
+      const vTop = floorCount(opening ? top - sill : h, floor, context?.levels) * floor
       const vBase = opening ? 0 : ((bottom - base) * vTop) / h
       for (let i = 0; i < points.length; i++) {
         const a = points[i],
@@ -257,6 +259,8 @@ class Batch {
           roofTint,
           wall,
           splitWall,
+          context,
+          tenants,
         )
     }
     if (opening) {
@@ -355,15 +359,20 @@ export function skyline(scene: T.Scene, local?: import('./local').Outlines) {
   // appending northern districts, including after a local map import.
   const core = local ?? footprints
   const piers = waterfrontLots(local ? [] : core)
-  const outlines = core.concat(northFootprints)
+  const markets = pikeLots(local ? [] : core)
+  const southStart = core.length + northFootprints.length
+  const outlines = core.concat(northFootprints, southFootprints)
   // Preserve source order for wall overlaps, seeded finishes and damage
   // IDs. Count the lots in each district first, so its temporary arrays
   // can be released as soon as its last building is generated.
   const lots = []
   for (const [i, [height, polygon]] of outlines.entries()) {
-    const north = i >= core.length
+    const south = i >= southStart
+    const north = i >= core.length && !south
     const correction =
-      local && !north ? undefined : streetEnvelope(north ? i - core.length : i, north, polygon[0])
+      south || (local && !north)
+        ? undefined
+        : streetEnvelope(north ? i - core.length : i, north, polygon[0])
     const sourceRing = correction?.ring ?? polygon.map(([lat, lon]) => grid(lat, lon))
     const pier = piers.get(i)
     const ring = pier ? aquariumRing(i, sourceRing) : sourceRing
@@ -397,11 +406,27 @@ export function skyline(scene: T.Scene, local?: import('./local').Outlines) {
       batches.set(key, batch)
     }
     batch.remaining++
-    const row = north ? i - core.length : local ? -1 : i
-    lots.push({ row, height, north, x, z, w, d, polygon, ring, correction, batch, pier })
+    const row = south ? i - southStart : north ? i - core.length : local ? -1 : i
+    lots.push({ row, height, north, south, x, z, w, d, polygon, ring, correction, batch, pier })
   }
-  for (const { row, height, north, x, z, w, d, polygon, ring, correction, batch, pier } of lots) {
-    const site = neighborhoodLot(north, row, polygon)
+  for (const {
+    row,
+    height,
+    north,
+    south,
+    x,
+    z,
+    w,
+    d,
+    polygon,
+    ring,
+    correction,
+    batch,
+    pier,
+  } of lots) {
+    const site = south ? undefined : neighborhoodLot(north, row, polygon)
+    const market = !north && !south ? markets.get(row) : undefined
+    const historic = north ? ballardHistoricLot(row, polygon) : undefined
     const house = north && w * d < 350 && height < 11
     // Reserve detailed entries and parapets for the commercial streets of
     // Ballard and the 15th Avenue West corridor through Interbay.
@@ -421,20 +446,30 @@ export function skyline(scene: T.Scene, local?: import('./local').Outlines) {
       belltownHeight(x, z, towerHeight(x, z, height, w, d), w, d) ||
       (house ? 4.6 + rand() * 3.1 : ((w * d > 900 ? 3 : 1) + Math.floor(rand() * 3)) * 3.5)
     // Evaluate the normal fallback first to preserve downstream seeded facades.
-    const h = pier?.height ?? defaultHeight
+    const h = market?.height ?? pier?.height ?? historic?.height ?? defaultHeight
     const draw = rand()
+    // Consume the same seeded draws as the old extrusions so no other
+    // building changes height or loses its saved damage on this update.
+    if (stadiumFootprint(x, z)) {
+      if (--batch.remaining === 0) batch.mesh = batch.buffer.mesh(materials)
+      continue
+    }
     const custom =
-      (pier ? 2 : undefined) ??
+      (pier || market ? 2 : undefined) ??
+      historic?.style ??
       site?.style ??
       (plazaDistrict(x, z, h) ? 0 : undefined) ??
       belltownStyle(x, z, h) ??
       towerStyle(x, z, h)
-    const finish = custom === undefined ? mappedFinish(row, north) : undefined
-    const roofTint = custom === undefined ? roofColor(row, north) : undefined
+    const finish = custom === undefined && !south ? mappedFinish(row, north) : undefined
+    const roofTint = custom === undefined && !south ? roofColor(row, north) : undefined
+    const layer = south ? 2 : north ? 1 : 0
+    const context = custom === undefined ? buildingContext(row, layer) : undefined
     const style =
       custom ??
       finish?.style ??
       (avenue || (ballard && retail && h < 15 && draw < 0.58) ? 3 : undefined) ??
+      estimatedStyle(context, h, draw, south) ??
       (house ? 1 : undefined) ??
       (h > 58
         ? draw < 0.82
@@ -454,9 +489,9 @@ export function skyline(scene: T.Scene, local?: import('./local').Outlines) {
     const { base: grade, bottom } = foundation(ring, x, z, h)
     const passage = correction?.passage
     // A missing-height footbridge needs both road clearance and a whole storey.
-    const base = passage ? Math.max(grade, passage.underside + 3.15 - h) : grade
+    const base = passage ? Math.max(grade, passage.underside + (market ? 0.43 : 3.15) - h) : grade
     const fixtures: RoofFixture[] = []
-    const { paint, windows, splitWall, wallTint } = batch.buffer.add(
+    const { paint, windows, splitWall, wallTint } = batch.buffer.add({
       ring,
       h,
       style,
@@ -468,14 +503,18 @@ export function skyline(scene: T.Scene, local?: import('./local').Outlines) {
       north,
       retail,
       planes,
-      finish,
+      recorded: finish,
       roofTint,
-      north && row === 176,
-      passage,
-      correction?.probes,
+      splitFront: north && row === 176,
+      opening: passage,
+      probes: correction?.probes,
       site,
-      pier?.row,
-    )
+      pier: pier?.row,
+      historic,
+      market: market?.row,
+      context,
+      tenants: businessesAt(layer, row),
+    })
     buildings.push({
       x,
       z,

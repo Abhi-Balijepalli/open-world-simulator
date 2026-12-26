@@ -52,6 +52,16 @@ SCENES = [
     ("grain", "Pier 86 · grain terminal", "Pier 86"),
     ("smith", "Smith Cove · cruise terminal", "Smith Cove"),
     ("yard", "Interbay · Balmer Yard", "Balmer Yard"),
+    ("market-clock", "Pike Place Market · clock and neon", "Market clock"),
+    ("coffee", "Pike Place · 1912 storefront", "First Starbucks"),
+    ("post-alley", "Pike Place Chowder · canopy and window", "Post Alley"),
+    ("ocean-pavilion", "Seattle Aquarium · entrance plaza", "Aquarium entrance"),
+    ("pier-59", "Pier 59 · timber and paving", "Pier 59"),
+    ("hotel", "Ballard Avenue · Hotel Ballard", "Hotel Ballard"),
+    ("cinema", "NW Market Street · Majestic Bay", "Majestic Bay"),
+    ("infill", "Denny Way · apartment elevations", "Denny Way"),
+    ("football", "SoDo · Lumen Field", "Lumen Field"),
+    ("baseball", "SoDo · T-Mobile Park", "T-Mobile Park"),
 ]
 
 

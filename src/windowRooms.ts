@@ -206,9 +206,9 @@ const body = /* glsl */ `
   float lit = mix(occupied,.24+.08*home+.30*ground,unresolved);
   // Keep ceiling fixtures and curtains legible nearby. A distant floor
   // reads as the area average of walls, desks and a few light sources.
-  float level = mix(.60+bright*.94,1.07,unresolved);
-  float lamp = (level+.27*ground)*intensity*lit*mix(.90,.44,fade);
-  float clothLight = (.024+.051*intensity)*screened*(1.-lit);
+  float level = mix(.52+bright*1.14,1.09,unresolved);
+  float lamp = (level+.27*ground)*intensity*lit*mix(1.05,.57,fade);
+  float clothLight = (.029+.079*intensity)*screened*(1.-lit);
   cool = mix(cool,.71-.44*home,unresolved);
   return vec4(mix(ambient,.95,unresolved),lamp+clothLight,mix(cool,.72,screened*(1.-lit)),matte);
 `

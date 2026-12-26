@@ -98,6 +98,8 @@ function streetDetail(mat: T.MeshLambertMaterial, g: Region) {
       // albedo. Keep real ground variation under the dynamic sun and trees.
       vec3 soil=mix(vec3(.188,.184,.177),vec3(.076,.121,.045),coverage);
       vec3 base=mix(soil,landColor,.46);
+      vec2 dx=dFdx(worldP.xz), dz=dFdy(worldP.xz);
+      vec4 abrasion=wearAt(worldP.xz,dx,dz,(1.-smoothstep(29.,98.,distanceToEye))*step(.5,quality));
       float grain=1.;
       if(quality>.5){
         vec2 st=worldP.xz;
@@ -113,14 +115,17 @@ function streetDetail(mat: T.MeshLambertMaterial, g: Region) {
         float fibre=clamp(.07+blade.g*2.72+fold*1.34,.33,1.86);
         vec3 turf=mix(vec3(.086,.174,.057),vec3(.223,.234,.085),dry)*fibre;
         base=mix(base,turf,closeUp*coverage*.91);
+        // Favor bare yards over planted areas and light concrete aprons.
+        float gravel=(1.-smoothstep(.035,.29,coverage))*(1.-smoothstep(.17,.28,landColor.g));
+        vec3 chips=vec3(1.48,1.26,1.05)*abrasion.w+vec3(.83*abrasion.x);
+        base*=max(vec3(.2),1.+gravel*chips);
       }
       vec3 roadColor=mix(vec3(.9,.95,1.04),vec3(1.,.98,.92),smoothstep(.15,.32,reflectance));
       vec3 surface=mix(base,roadColor*reflectance*grain,road);
-      vec2 dx=dFdx(worldP.xz), dz=dFdy(worldP.xz);
       float radius=quality<.5?185.:quality<1.5?390.:760.;
       float detail=1.-smoothstep(radius*.58,radius,distanceToEye);
       if(detail>.0){
-        vec4 vector=detailStreet(worldP.xz,dx,dz,grain);
+        vec4 vector=detailStreet(worldP.xz,dx,dz,grain,abrasion);
         road=mix(road,vector.a,detail);
         surface=mix(surface,mix(base,vector.rgb,vector.a),detail);
       }

@@ -1,12 +1,12 @@
 import type { Region } from './elevation.ts'
-import { footprints, northFootprints } from './footprints.ts'
+import { footprints, northFootprints, southFootprints } from './footprints.ts'
 
 // Repeatedly closing subpaths on a single city-sized path is expensive in
 // Chromium. Append small batches, then fill once so overlapping footprints
 // share the same winding, coverage and one continuous contact shadow.
 export function footprintShadow(
   g: Pick<Region, 'x' | 'z' | 'right' | 'bottom'>,
-  layers = [footprints, northFootprints],
+  layers = [footprints, northFootprints, southFootprints],
 ) {
   const path = new Path2D()
   let batch = new Path2D()

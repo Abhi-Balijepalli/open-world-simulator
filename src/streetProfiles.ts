@@ -1,3 +1,4 @@
+import { onPromenade } from './aquariumPromenade.ts'
 import { sheet } from './streets.ts'
 import { roadbeds } from './distantStreets.ts'
 import type { Point } from './world.ts'
@@ -155,7 +156,7 @@ export function streetKind(data: ReturnType<typeof streetProfiles>, x: number, z
   // of straight sidewalks alone leaves grass rooted in concrete corners.
   const corner = Math.max(0, 3 - (adjacent - edge))
   edge -= (corner * corner) / 12
-  return edge <= 0 ? 'asphalt' : edge <= 3.1 ? 'concrete' : 'ground'
+  return edge <= 0 ? 'asphalt' : edge <= 3.1 || onPromenade(x, z) ? 'concrete' : 'ground'
 }
 
 // The renderer and contact queries share one CPU array. Looking up a road

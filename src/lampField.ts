@@ -3,7 +3,7 @@ import { DataTexture, FloatType, RGBAFormat, Vector2, type Vector3 } from 'three
 
 // Unflipped world X,Z, aligned to the roof height map. One linear channel,
 // including the northern districts. No canvas readback or per-frame paint.
-export const lampGrid = { side: 4096, span: 12288, west: -6016, north: -8384 }
+export const lampGrid = { side: 4096, span: 13200, west: -6016, north: -8600 }
 export const emitter = { x: -2.36, y: 8.12 }
 
 // The long throw of a street luminaire runs along the curb. The shorter

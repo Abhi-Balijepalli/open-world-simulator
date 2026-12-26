@@ -100,7 +100,7 @@ def flight(page, args):
     page.wait_for_function("sim.scene.fog.density>0.0012")
     shot("approach")
     keyboard.press("y")
-    for edge, limit, direction in (("north", -6710, "south"), ("south", 3010, "north")):
+    for edge, limit, direction in (("north", -6710, "south"), ("south", 3900, "north")):
         if edge == "south":
             ev(
                 """() => Object.assign(sim.p,sim.grid(47.601,-122.366),{

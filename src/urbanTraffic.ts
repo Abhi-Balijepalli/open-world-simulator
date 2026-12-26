@@ -1,5 +1,7 @@
+import { marketWalkers } from './marketWalkers.ts'
 import * as T from 'three'
 import { interbayParking } from './balmerYard.ts'
+import { aquariumWalkers } from './aquariumWalkers.ts'
 import { elliottWalkers } from './elliottBayPark.ts'
 import { Fleet, steel, StreetKit, type Frame } from './urbanKit'
 import { parkingRows, lotEast, stallWidth, type Road } from './urbanNetwork'
@@ -504,7 +506,13 @@ export function cityTraffic(
       )
     : undefined
   coverage = { ...(neighborhoods?.info ?? empty), active: 0, near70: 0 }
-  const walkers = [...campus, ...shops.walkers, ...elliottWalkers(visitors.length)]
+  const walkers = [
+    ...campus,
+    ...shops.walkers,
+    ...elliottWalkers(visitors.length),
+    ...aquariumWalkers(visitors.length),
+    ...marketWalkers(visitors.length),
+  ]
   let order = 0
   const moving = routes.flatMap((route) =>
     route.cars.map((car) => ({

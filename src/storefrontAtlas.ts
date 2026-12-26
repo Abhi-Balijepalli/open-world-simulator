@@ -8,25 +8,35 @@ export const trim: Swatch = [1984, 976, 64, 48]
 export const linen: Swatch = [0, 976, 512, 48]
 export const stripes: Swatch = [512, 976, 512, 48]
 export const glassTile = (i: number, door = false): Swatch => [i * 256, door ? 320 : 0, 256, 320]
-export const legend = (i: number): Swatch => [(i % 4) * 512, 640 + Math.floor(i / 4) * 84, 512, 84]
+export const legend = (i: number): Swatch => [(i % 8) * 256, 640 + Math.floor(i / 8) * 84, 256, 84]
 export const icon = (i: number): Swatch => [1024 + i * 60, 976, 60, 48]
 
-// Original, fictional names. Two lobby panels are reserved for tower entries.
+// The final three 56px rows carry uppercase letters and punctuation. Compose
+// thousands of different names in the same culled draw as the shop glass.
+const letters =
+  " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789&'-.,+()!#%/:~ºÀÂÃÄÅÈÉÊÍÐÑÓÔÖØÜČŌŠƏƠẮỞ’∙參材茸藥行"
+export function glyph(char: string) {
+  const i = Math.max(0, letters.indexOf(char))
+  const width = " I!.,'’∙:".includes(char) ? 19 : 'MW%參材茸藥行'.includes(char) ? 48 : 34
+  const tile: Swatch = [(i % 32) * 64 + 32 - width / 2, 808 + Math.floor(i / 32) * 56, width, 56]
+  return { tile, width }
+}
+// Unidentified units use generic shop categories. The two final panels are lobbies.
 const signs = [
-  ['SOUND COFFEE', 'S', '#193f39'],
-  ['TIDELINE BOOKS', 'T', '#243446'],
-  ['M  O  S  S', 'M', '#696950'],
-  ['NO. 8    BAKERY', '8', '#71362d'],
-  ['D O C K S I D E', 'D', '#18435b'],
-  ['WEST   MARKET', 'W', '#7a4425'],
-  ['ALDER  &  PINE', 'A', '#36312c'],
-  ['ORCA   OPTICAL', 'O', '#204d5e'],
-  ['DRIFT   RECORDS', 'D', '#452e39'],
-  ['C E D A R', 'C', '#3b472e'],
-  ['F E R R Y    B A R', 'F', '#292f38'],
-  ['NORTHLINE  CYCLES', 'N', '#792925'],
-  ['PIER   GALLERY', 'P', '#3a3b3b'],
-  ['B A Y V I E W', 'B', '#254e56'],
+  ['C O F F E E', 'C', '#193f39'],
+  ['B O O K S', 'B', '#243446'],
+  ['F L O W E R S', 'F', '#696950'],
+  ['B A K E R Y', 'B', '#71362d'],
+  ['T A V E R N', 'T', '#18435b'],
+  ['M A R K E T', 'M', '#7a4425'],
+  ['H O M E', 'H', '#36312c'],
+  ['O P T I C A L', 'O', '#204d5e'],
+  ['R E C O R D S', 'R', '#452e39'],
+  ['S T U D I O', 'S', '#3b472e'],
+  ['B A R', 'B', '#292f38'],
+  ['C Y C L E S', 'C', '#792925'],
+  ['G A L L E R Y', 'G', '#3a3b3b'],
+  ['L O B B Y', 'L', '#254e56'],
   ['R E S I D E N C E S', 'R', '#302e2d'],
   ['T H E    P L A Z A', 'P', '#133c40'],
 ]
@@ -127,7 +137,6 @@ function artwork(c: CanvasRenderingContext2D, rooms?: CanvasImageSource) {
           label('OPEN', 60, 142, 18, 60)
           label(i === 11 ? '16 – 23' : '08 – 19', 60, 158, 12, 60)
         }
-        label(String(115 + i * 73), 65, 36, 24, 95)
         // Keep the fallback pulls within the raised hardware at 1.22 m.
         for (const x of [108, 148]) {
           for (const y of [166, 206]) rect(x - 3, y, 6, 6, '#14171a')
@@ -138,6 +147,7 @@ function artwork(c: CanvasRenderingContext2D, rooms?: CanvasImageSource) {
     })
     const [name, letter, background] = signs[i]
     tile(legend(i), () => {
+      c.scale(0.5, 1)
       rect(0, 0, 512, 84, background)
       rect(0, 0, 512, 84, grade(0, 84, '#060e15c1', '#bcb89e24', '#07101726', '#03060bab'))
       for (const x of [14, 498]) {
@@ -156,6 +166,13 @@ function artwork(c: CanvasRenderingContext2D, rooms?: CanvasImageSource) {
       rect(0, 0, 60, 48, background)
       label(letter, 30, 36, 35, 43, true)
     })
+  }
+  rect(0, 808, 2048, 168, '#152128')
+  for (const ch of letters) {
+    const {
+      tile: [x, y, width],
+    } = glyph(ch)
+    label(ch, x + width / 2, y + 41, 35, width - 8)
   }
   for (const cloth of [linen, stripes]) {
     tile(cloth, () => {

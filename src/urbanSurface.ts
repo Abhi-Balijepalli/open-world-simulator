@@ -2,12 +2,14 @@ import { worldTextures } from './worldTextures.ts'
 import * as T from 'three'
 import { sharedStreetProfiles, streetKind } from './streetProfiles.ts'
 import { roadbeds } from './distantStreets.ts'
+import { promenadeName } from './aquariumPromenade.ts'
 import { pavementIndex } from './sidewalkContact.ts'
 import { cos30, eastScale, southScale, grids } from './elevation'
 import { type Corner, rampHeight, walkWidth } from './curbLayout.ts'
 import { random, terrainHeight, type Point } from './world'
 import { skyUniforms } from './climate'
 import { fixtureSpan, pavementInputs, pavingProgram } from './pavementShader'
+import { surfaceWear } from './pavementWear.ts'
 import { parkingRows, lotEast, stallWidth, type Road } from './urbanNetwork'
 import { asphaltTexture, concreteTexture } from './streetTextures.ts'
 import aggregate from '../assets/infrastructure/roads/asphalt_02_nor_gl_1k.jpg'
@@ -141,6 +143,7 @@ function surface(walk: boolean, field: T.DataTexture) {
   if (contacts) mat.userData.pavingOcclusion = contacts
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.pavingField = { value: field }
+    shader.uniforms.surfaceWear = { value: surfaceWear }
     shader.uniforms.pavingDetail = skyUniforms.highDetail
     if (contacts) {
       shader.uniforms.fixtureMap = { value: contacts.map }
@@ -657,7 +660,8 @@ export function pavementHeight(x: number, z: number) {
   if (last.x === x && last.z === z) return last.height
   const ground = terrainHeight(x, z)
   const street = contacts[0]?.(x, z, ground) ?? ground
-  const walk = contacts[1]?.(x, z, street) ?? street
+  const sidewalk = contacts[1]?.(x, z, street) ?? street
+  const walk = contacts[2]?.(x, z, sidewalk) ?? sidewalk
   last.x = x
   last.z = z
   last.height = walk
@@ -712,6 +716,10 @@ export function pavement(scene: T.Scene, roads: Road[], walks: Road[]) {
     next.push(pavementIndex(mesh.geometry))
     scene.add(mesh)
   }
+  // The promenade bridges a low section of the old seawall between the piers.
+  // Use the rendered triangles for walking, landing and footfall emitters.
+  const deck = scene.getObjectByName(promenadeName)
+  if (deck instanceof T.Mesh) next.push(pavementIndex(deck.geometry))
   contacts = next
   last.x = NaN
 }

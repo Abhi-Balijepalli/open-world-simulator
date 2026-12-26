@@ -1,5 +1,6 @@
 import * as T from 'three'
 import crowns from '../assets/vegetation/crowns.json' with { type: 'json' }
+import { aquariumTrees } from './aquariumPlaza.ts'
 import { elliottTrees, elliottPaved } from './elliottBayPark.ts'
 import northern from '../assets/vegetation/north-crowns.json' with { type: 'json' }
 import { landmarkFootprint } from './campus-sites'
@@ -56,10 +57,13 @@ function grove(buildings: Building[]) {
   // The modeled public lawn on the rebuilt Pier 58 is above the older
   // lidar returns. Root these new shade trees on the deck, clear of benches.
   const rnd = random(5805)
-  for (const bearing of [0.14, 0.92, 1.37, 2.18, 2.72, 3.92, 5.21, 5.72]) {
-    const x = -257 + Math.cos(bearing) * 12.6,
-      z = 1593 + Math.sin(bearing) * 12.6,
-      y = 5.845
+  const pier = [0.14, 0.92, 1.37, 2.18, 2.72, 3.92, 5.21, 5.72].map((bearing) => ({
+    x: -257 + Math.cos(bearing) * 12.6,
+    z: 1593 + Math.sin(bearing) * 12.6,
+    y: 5.845,
+    bearing,
+  }))
+  for (const { x, y, z, bearing } of [...pier, ...aquariumTrees()]) {
     const height = 4.7 + 3.2 * rnd(),
       width = height * (0.84 + 0.18 * rnd())
     const matrix = new T.Matrix4()

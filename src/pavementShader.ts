@@ -1,4 +1,5 @@
 import { stallWidth } from './urbanNetwork.ts'
+import { wearGLSL } from './pavementWear.ts'
 
 // Contact fades before the nearest possible edge of the moving window.
 export const fixtureSpan = 48
@@ -12,6 +13,7 @@ export const pavementInputs = /* glsl */ `
 `
 
 const functions = /* glsl */ `
+  ${wearGLSL}
   uniform sampler2D pavingField;
   uniform float pavingDetail;
   float grain(vec2 p) { return texture2D(pavingField,p/128.).r; }
@@ -36,6 +38,7 @@ const surface = /* glsl */ `
   float span=indexRoad.z-indexRoad.y;
   float path=step(1.5,indexRoad.w);
   float detail=1.-smoothstep(29.,98.,length(vViewPosition));
+  vec4 abrasion=wearAt(city,dFdx(city),dFdy(city),detail*step(.5,pavingDetail));
   float age=grain(city*.138);
   float wear=grain(city*1.44);
   float fine=grain(city*9.);
@@ -78,12 +81,14 @@ const walk = /* glsl */ `
     bevel=mix(sign(grout),sign(grout.yx),trim)*pointing*.22;
   } else {
     // Exposed aggregate, tool marks and spalled edges at the expansion cuts.
-    float score=max(border,joint*(1.-.54*kerb));
-    float cut=max(stripe(line,.024,pixel.y),stripe(edge-.24,.024,pixel.x));
-    base*=1.-.62*score+.095*(cut-score);
+    float centerCut=stripe(edge-1.78,.009,pixel.x);
+    float score=max(max(border,centerCut),joint*(1.-.54*kerb));
+    float cut=max(stripe(line,.034,pixel.y),max(stripe(edge-.24,.032,pixel.x),stripe(edge-1.78,.032,pixel.x)));
+    base*=1.-.62*score+(.19-.4*abrasion.y)*(cut-score);
+    base*=1.+.82*abrasion.x-.43*abrasion.z+.16*abrasion.w;
     base*=1.-(.15+.37*fine)*(1.-smoothstep(.005,.091,edge));
     base*=1.-(.31+.27*wear)*smoothstep(2.98,3.11,edge);
-    bevel=vec2(sign(edge-.24)*border,sign(line)*joint)*.32;
+    bevel=vec2(sign(edge-.24)*border+sign(edge-1.78)*centerCut,sign(line)*joint)*.32;
 
     float plate=step(9.,span)*stripe(dist-1.66,1.25,pixel.y)*stripe(edge-.58,.34,pixel.x);
     vec2 stud=fract(st*16.)-.5;
@@ -115,9 +120,10 @@ const street = /* glsl */ `
   float fissure=1.-smoothstep(.036,.092,raw);
   float aggregate=mix(raw,.101,.05+fissure*.84*smoothstep(.28,.67,.71*age+.29*wear));
   float tone=aggregate*(.78+.29*age+.23*wear+.17*(fine-.5));
-  tone*=1.-(.16+.11*wear)*wheelpath-.18*tarmac-.42*seam;
+  tone*=1.-(.16+.11*wear)*wheelpath-.28*tarmac-.42*seam;
+  tone*=max(.22,1.+.98*abrasion.x+.24*abrasion.w-.62*abrasion.z);
   vec3 base=vec3(tone*.94,tone*.948,tone);
-  polish=.14*wheelpath+.12*tarmac;
+  polish=.14*wheelpath+.12*tarmac+.24*abrasion.z;
 
   float white=0.,center=0.;
   if (road>.5) {
@@ -146,7 +152,7 @@ const street = /* glsl */ `
       white=max(white,1.-smoothstep(-.5,.5,arrow/max(pixel.x,pixel.y)));
     }
     float decay=clamp(grit*(.69+.29*wear+.23*fine)-.29*wheelpath,.08,.98);
-    coating=max(center,white)*decay;
+    coating=max(center,white)*decay*(1.-max(.92*abrasion.y,.85*abrasion.z));
     base=mix(base,mix(ivory,amber,center),coating);
 
     if(detail>0. && pavingDetail>.5){
@@ -183,7 +189,7 @@ const street = /* glsl */ `
     }
   } else if(indexRoad.w<1.5) {
     float stall=stripe(repeatAt(st.x,${stallWidth}),.033,pixel.x)*stripe(st.y,2.55,pixel.y);
-    coating=stall*step(-.04,st.x)*step(st.x,halfWidth+.04)*grit;
+    coating=stall*step(-.04,st.x)*step(st.x,halfWidth+.04)*grit*(1.-.85*abrasion.y);
     base=mix(base*.79,ivory,coating);
   }
   diffuseColor.rgb=base;

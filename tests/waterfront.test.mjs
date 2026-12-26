@@ -75,10 +75,11 @@ test('Miners Landing trim follows shell damage and repair within a fixed geometr
     assert.equal(shed.visible, hp > 0)
     assert.equal(shell.hp, hp)
   }
+  const plaza = root.getObjectByName('Aquarium promenade')
   let meshes = 0,
     triangles = 0
   root.traverse((m) => {
-    if (!m.isMesh) return
+    if (!m.isMesh || m.parent === plaza || m.parent.parent === plaza) return
     meshes++
     triangles += (m.geometry.index.count / 3) * (m.count ?? 1)
     assert.ok(m.geometry.attributes.position.array.every(Number.isFinite))

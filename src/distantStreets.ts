@@ -1,5 +1,5 @@
 import { cos30, eastScale, southScale, type Region } from './elevation.ts'
-import { streets } from './streets.ts'
+import { aquariumWalk, streets } from './streets.ts'
 import { districtRoads } from './urbanNetwork.ts'
 import { land, type Point } from './world.ts'
 
@@ -10,7 +10,7 @@ type Line = (typeof streets)[number]
 const modeled = new Set(districtRoads().map((r) => r.pieces[0].a))
 
 export function surfaceLink(road: Line) {
-  if (modeled.has(road.points[0])) return false
+  if (road === aquariumWalk || modeled.has(road.points[0])) return false
   if (
     /TUNNEL| RP$|OVERPASS|WKWY|WALKWAY|TRL$|AUGUST WILSON|SR99|DOCK (ACCESS|EXIT)| LOWER | UPPER /.test(
       road.name,

@@ -1,3 +1,4 @@
+import type { Tenant } from './businesses.ts'
 import type { WallSection } from './buildingFinishes.ts'
 import type { Tint } from './roofBrick.ts'
 
@@ -5,6 +6,7 @@ export type ShopWall = {
   style: number
   tint?: Tint
   sections?: WallSection[]
+  tenants?: Tenant[]
 }
 
 type Bay = {

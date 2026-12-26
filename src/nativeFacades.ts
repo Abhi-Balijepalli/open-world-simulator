@@ -170,7 +170,7 @@ function districtLighting(
           .level(float(0))
           .onRenderUpdate(() => skyUniforms.skyMap.value ?? overcast)
         const west = ray.dot(sun).max(0).pow(4)
-        const sunset = mix(vec3(0.175, 0.254, 0.395), vec3(0.89, 0.31, 0.124), west)
+        const sunset = mix(vec3(0.143, 0.282, 0.477), vec3(0.91, 0.39, 0.193), west)
         light.assign(
           mix(sunset, vec3(0.32, 0.36, 0.41), mist).mul(clouds.rgb.min(1.7).mul(1.2).add(0.305)),
         )

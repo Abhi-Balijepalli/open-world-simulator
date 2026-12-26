@@ -1,5 +1,5 @@
 import { streetNames } from './streets.ts'
-import { footprints, northFootprints } from './footprints.ts'
+import { footprints, northFootprints, southFootprints } from './footprints.ts'
 
 export type Outlines = [number, number[][]][]
 export type Layer = { name: string; buildings: Outlines }
@@ -8,6 +8,16 @@ const el = (id: string) => document.getElementById(id)!
 // Accept historical full spellings while always returning a present-day SDOT
 // name. The Seattle archive also spells out alleys, trails and driveways.
 const words: Record<string, string> = {
+  FIRST: '1ST',
+  SECOND: '2ND',
+  THIRD: '3RD',
+  FOURTH: '4TH',
+  FIFTH: '5TH',
+  SIXTH: '6TH',
+  SEVENTH: '7TH',
+  EIGHTH: '8TH',
+  NINTH: '9TH',
+  TENTH: '10TH',
   STREET: 'ST',
   AVENUE: 'AVE',
   ROAD: 'RD',
@@ -75,9 +85,11 @@ export function localMenu(current: Layer | undefined) {
       current.buildings.length.toLocaleString() +
       ' core outlines + ' +
       northFootprints.length.toLocaleString() +
-      ' northern outlines'
+      ' northern outlines + ' +
+      southFootprints.length.toLocaleString() +
+      ' SoDo outlines'
     : 'Bundled Seattle • ' +
-      (footprints.length + northFootprints.length).toLocaleString() +
+      (footprints.length + northFootprints.length + southFootprints.length).toLocaleString() +
       ' outlines'
   el('layerName').textContent = active
   el('activeLayer').textContent = active

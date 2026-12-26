@@ -20,6 +20,7 @@ import {
   wgslFn,
 } from 'three/tsl'
 import { streetUniforms } from './streetInk'
+import { coarseRepeat, fineRepeat, wearWGSL } from './pavementWear.ts'
 import { sheet } from './streets'
 import { skyUniforms } from './climate'
 
@@ -33,7 +34,8 @@ const ground = wgslFn(/* wgsl */ `
 fn streetGround(p:vec2f, photo:vec3f, field:vec4f, footprint:vec2f,
   grain:f32, blade:vec3f, fold:f32, broadTone:f32, stoneTone:f32, plants:f32, closeUp:f32,
   distanceToEye:f32, quality:f32, cells:texture_2d<u32>, refs:texture_2d<u32>,
-  profiles:texture_2d<f32>, scan:texture_2d<f32>, smp:sampler) -> vec4f {
+  profiles:texture_2d<f32>, scan:texture_2d<f32>, smp:sampler,
+  wearMap:texture_2d<f32>, wearSampler:sampler) -> vec4f {
   let sharp=1.-smoothstep(.24,.86,max(footprint.x,footprint.y));
   let coverage=clamp(field.b/max(.05,field.r),0.,1.);
   var road=mix(coverage,smoothstep(.3,.7,coverage),sharp);
@@ -42,26 +44,37 @@ fn streetGround(p:vec2f, photo:vec3f, field:vec4f, footprint:vec2f,
   let reflectance=mix(raw,tone,.72*sharp);
   let soil=mix(vec3f(.188,.184,.177),vec3f(.076,.121,.045),plants);
   var base=mix(soil,photo,.46);
+  let dx=dpdx(p);
+  let dz=dpdy(p);
+  var abrasion=vec4f(0.);
   if(quality>.5){
     base=mix(base,soil,closeUp*.72)*mix(grain,.49+blade.g*4.5,plants);
     let dry=clamp(.38+(broadTone-.23)*2.8+(stoneTone-.23)*1.1+blade.r*.23,0.,1.);
     let fibre=clamp(.07+blade.g*2.72+fold*1.34,.33,1.86);
     let turf=mix(vec3f(.086,.174,.057),vec3f(.223,.234,.085),dry)*fibre;
     base=mix(base,turf,closeUp*plants*.91);
+    let strength=1.-smoothstep(29.,98.,distanceToEye);
+    if(strength>0.){
+      let chip=textureSampleGrad(wearMap,wearSampler,p/${fineRepeat},dx/${fineRepeat},dz/${fineRepeat});
+      let stain=textureSampleGrad(wearMap,wearSampler,p/${coarseRepeat},dx/${coarseRepeat},dz/${coarseRepeat});
+      abrasion=wearAt(chip,stain,strength);
+      let gravel=(1.-smoothstep(.035,.29,plants))*(1.-smoothstep(.17,.28,photo.g));
+      let chips=vec3f(1.48,1.26,1.05)*abrasion.w+vec3f(.83*abrasion.x);
+      base*=max(vec3f(.2),1.+gravel*chips);
+    }
   }
   let color=mix(vec3f(.9,.95,1.04),vec3f(1.,.98,.92),smoothstep(.15,.32,reflectance));
   var surface=mix(base,color*reflectance*grain,road);
-  let dx=dpdx(p);
-  let dz=dpdy(p);
   let radius=select(select(760.,390.,quality<1.5),185.,quality<.5);
   let detail=1.-smoothstep(radius*.58,radius,distanceToEye);
   if(detail>0.){
-    let closeStreet=detailStreet(p,dx,dz,grain,quality,cells,refs,profiles,scan,smp);
+    let closeStreet=detailStreet(p,dx,dz,grain,quality,abrasion,cells,refs,profiles,scan,smp);
     road=mix(road,closeStreet.a,detail);
     surface=mix(surface,mix(base,closeStreet.rgb,closeStreet.a),detail);
   }
   return vec4f(surface*max(.65,field.r),road);
 }
+${wearWGSL}
 // Box-filter road paint over a world-space pixel footprint.
 fn stripe(d:f32, r:f32, px:f32) -> f32 {
   return clamp(.5+(r-abs(d))/px,0.,min(1.,2.*r/px));
@@ -94,7 +107,7 @@ fn aggregate(p:vec2f, dx:vec2f, dz:vec2f, scan:texture_2d<f32>, smp:sampler) -> 
 
 // The shared SDOT index packs a 24-bit offset and an 8-bit count per cell.
 // Keep the edge and along-road coordinates in metres through turns and joins.
-fn detailStreet(p:vec2f, dx:vec2f, dz:vec2f, grain:f32, quality:f32, cells:texture_2d<u32>, refs:texture_2d<u32>,
+fn detailStreet(p:vec2f, dx:vec2f, dz:vec2f, grain:f32, quality:f32, abrasion:vec4f, cells:texture_2d<u32>, refs:texture_2d<u32>,
   profiles:texture_2d<f32>, scan:texture_2d<f32>, smp:sampler) -> vec4f {
   let cell=vec2i(floor((p-vec2f(${sheet.x}.,${sheet.z}.))/${cellSize}.));
   if(any(cell<vec2i(0)) || any(cell>=vec2i(textureDimensions(cells,0)))){return vec4f(0.);}
@@ -143,25 +156,57 @@ fn detailStreet(p:vec2f, dx:vec2f, dz:vec2f, grain:f32, quality:f32, cells:textu
   var sand=.11;
   if(sidewalk<1. && detail>0. && quality>.5){sand=mix(sand,aggregate(p,dx,dz,scan,smp),detail);}
   let tracks=abs((fract((side+.27*(grain-1.))/3.35)-.5)*3.35);
-  let wear=clamp((.37+3.7*sand)*(.48+.49*grain),.28,.96);
+  var wear=clamp((.37+3.7*sand)*(.48+.49*grain),.28,.96);
   let stripeWear=1.-.24*stripe(tracks-.8,.27,px+.36)*smoothstep(-1.,4.,end);
   let bed=(.038+.74*sand)*(.46+.57*grain);
   var asphalt=vec3f(.97,.97,1.)*bed*stripeWear;
+  if(sidewalk<1. && detail>0. && quality>.5){
+    let blockSize=vec2f(5.12,27.4);
+    let trench=vec2f(turn-.61,t+2.63)/blockSize+.5;
+    let delta=abs((fract(trench)-.5)*blockSize)-vec2f(.56,2.65);
+    let cut=max(delta.x,delta.y)+abrasion.x*.047;
+    let trenchMask=step(.56,fract(dot(floor(trench),vec2f(.731,.419))+reach*.139))*smoothstep(5.,6.,end)*detail;
+    let seam=stripe(cut,.025,max(px,py));
+    asphalt*=1.-trenchMask*(.3*(1.-smoothstep(-.01,.01,cut))+.41*seam);
+    asphalt*=max(.22,1.+.98*abrasion.x+.24*abrasion.w-.62*abrasion.z);
+    wear*=1.-max(.92*abrasion.y,.85*abrasion.z);
+  }
   let arterial=step(4.8,reach);
   let openLane=step(4.8,end);
   let yellow=stripe(side-.12,.0575,px)*arterial;
   let dash=max(repeatMark(t,10.,4.,py),1.-smoothstep(10.8,11.1,end));
   let lane=max(stripe(side-3.42,.067,px)*step(6.35,reach),stripe(side-6.84,.067,px)*step(9.77,reach))*dash;
   let edgeLine=stripe(edge+.50,.06,px)*step(3.75,reach);
-  let zebra=stripe(end-1.65,1.425,py)*repeatMark(side,1.2,.51,px);
+  let zebra=stripe(end-1.65,1.425,py)*repeatMark(side,1.2,.51,px)*smoothstep(.14,.27,adjacent-edge);
   let stopBar=stripe(end-4.26,.20,py)*step(0.,select(turn,-turn,along.x<along.y));
   let white=max(max(zebra,stopBar)*arterial,max(lane,edgeLine)*openLane);
   asphalt=mix(asphalt,vec3f(.69,.68,.59),white*wear*stripeWear);
   asphalt=mix(asphalt,vec3f(.86,.44,.036),yellow*openLane*wear);
   let studs=stripe(side,.051,px)*repeatMark(t,9.,.126,py)*arterial*openLane;
   asphalt=mix(asphalt,vec3f(1.6,.95,.11),studs);
+  // Match the brick bond and curb limits on Pike Place in streetInk.
+  if(p.x < -55.5 && p.x > -190. && p.y > 1191. && p.y < 1482.) {
+    let q=p-vec2f(-85.344,1474.89);
+    let plaza=vec2f(dot(q,vec2f(.9466,-.3225)),dot(q,vec2f(-.3225,-.9466)));
+    let arcades=abs(plaza.x)<6.96 && plaza.y> -6.9;
+    let entry=q.x>0. && abs(q.y+.029*q.x)<4.56;
+    if(arcades || entry){
+      let tile=select(vec2f(q.y+.029*q.x,q.x-.029*q.y),plaza,arcades);
+      let dims=vec2f(.216,.108);
+      var cellUV=tile/dims;
+      cellUV.x+=fract(.5*floor(cellUV.y));
+      let groove=(fract(cellUV+.5)-.5)*dims;
+      let grout=max(stripe(groove.x,.004,px),stripe(groove.y,.004,py));
+      let seed=fract(floor(cellUV)*vec2f(.1031,.0973));
+      let clay=fract((seed.x+.31)*(seed.y+.71)*17.17);
+      let brick=mix(vec3f(.14,.068,.045),vec3f(.39,.165,.092),clay);
+      let focus=1.-smoothstep(.026,.147,max(px,py));
+      asphalt=mix(vec3f(.25,.109,.067),brick*(1.-.54*grout),focus)*(.64+.24*grain+1.3*sand);
+    }
+  }
   edge=curb;
-  var concrete=vec3f(.34,.328,.308)*grain;
+  let cement=grain*(1.+.82*abrasion.x-.43*abrasion.z+.16*abrasion.w);
+  var concrete=vec3f(.34,.328,.308)*cement;
   let crack=repeatMark(t,1.85,.022,py);
   let joint=stripe(edge-1.78,.009,px);
   let tactile=stripe(end-1.6,1.29,py)*stripe(edge-.58,.32,px)*arterial*(1.-smoothstep(1.85,2.,corner));
@@ -169,8 +214,12 @@ fn detailStreet(p:vec2f, dx:vec2f, dz:vec2f, grain:f32, quality:f32, cells:textu
   let gutter=stripe(edge+.175,.17,px);
   let occlusion=1.-.74*stripe(edge+.05,.061,px+.062);
   asphalt=mix(asphalt,concrete*.57,gutter);
-  let slab=.93+.14*fract(floor(t/1.85)*.618);
-  concrete*=slab*(1.-.47*max(crack,joint))*(1.-.34*smoothstep(2.97,3.1,edge));
+  let slab=.87+.26*fract(floor(t/1.85)*.618+step(1.78,edge)*.356);
+  let diagonal=3.-corner;
+  let diagonalPixel=1.414*max(px,py);
+  let score=max(max(crack,joint),stripe(diagonal,.014,diagonalPixel));
+  let bevel=max(max(repeatMark(t,1.85,.068,py),stripe(edge-1.78,.032,px)),stripe(diagonal,.045,diagonalPixel));
+  concrete*=slab*(1.-.57*score+(.19-.4*abrasion.y)*(bevel-score))*(1.-.34*smoothstep(2.97,3.1,edge));
   let bump=repeatMark(t,.062,.027,py)*repeatMark(edge,.062,.027,px);
   concrete=mix(concrete,vec3f(.77,.44,.083)*grain*(.83+.43*bump),tactile);
   if(detail>0. && quality>.5){
@@ -191,7 +240,7 @@ fn detailStreet(p:vec2f, dx:vec2f, dz:vec2f, grain:f32, quality:f32, cells:textu
     }
   }
   let albedo=mix(asphalt,concrete,sidewalk);
-  let color=mix(albedo,vec3f(.45,.438,.42)*grain,lip);
+  let color=mix(albedo,vec3f(.45,.438,.42)*cement*(1.-.39*crack),lip);
   return vec4f(color*occlusion,coverage);
 }
 `)
@@ -223,12 +272,15 @@ export function nativeTerrain(mat: T.MeshLambertMaterial): T.Material {
   const closeUp = positionView.length().smoothstep(38, 224).oneMinus()
   const grainUV = vec2(p.dot(vec2(0.8, 0.6)), p.dot(vec2(-0.6, 0.8))).div(0.83)
   const scan = texture(streetUniforms.asphalt.value)
+  const wearMap = texture(streetUniforms.surfaceWear.value)
   const result = ground({
     cells: textureLoad(cells),
     refs: textureLoad(streetUniforms.streetRefs.value),
     profiles: textureLoad(streetUniforms.streetProfiles.value),
     scan,
     smp: sampler(scan),
+    wearMap,
+    wearSampler: sampler(wearMap),
     p,
     photo,
     field,

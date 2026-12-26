@@ -5,7 +5,7 @@ import type { Passage } from './passages.ts'
 import type { RoofBatch } from './roofBrick.ts'
 import type { RoofFixture } from './roofscape.ts'
 import { glassTile } from './storefrontAtlas.ts'
-import { grid, mainland, terrainHeight, type Point } from './world.ts'
+import { grid, mainland, random, terrainHeight, type Point } from './world.ts'
 
 type XYZ = Point & { y: number }
 const slate = 0x33444c,
@@ -154,6 +154,8 @@ export function aquarium(
       for (let i = 0; i < count; i++) {
         const x = l + ((r - l) * i) / count,
           right = l + ((r - l) * (i + 1)) / count
+        const u = Math.round(x / 1.6) * 1.6,
+          v = Math.round(lo / 4) * 4
         if (lit) {
           // Keep the interior continuous across the mullions of one bay.
           const [s, t, dx, dy] = glassTile([0, 2, 6, 7][Math.floor(l / 7) % 4])
@@ -164,16 +166,12 @@ export function aquarium(
             1 - (t + 4) / 1024,
           ])
         } else
-          face(
-            x + 0.035,
-            right - 0.035,
-            lo + 0.025,
-            hi - 0.025,
-            z + 0.04,
-            0x91b2ba,
-            0,
-            [0.14, 0.99, 1.46, 3.24],
-          )
+          face(x + 0.035, right - 0.035, lo + 0.025, hi - 0.025, z + 0.04, 0x91b2ba, 0, [
+            u + 0.14,
+            v + 0.99,
+            u + 1.46,
+            v + 3.24,
+          ])
         face(x - 0.035, x + 0.035, lo, hi, z + 0.062, mist)
       }
       face(l, r, hi - 0.32 * (hi - lo), hi - 0.32 * (hi - lo) + 0.065, z + 0.075, mist)
@@ -217,6 +215,254 @@ export function aquarium(
     eachEdge(path, (f) => f.face(0, f.w, lo, hi, 0, color))
     roof(path, hi, color, 5)
     contact(path, lo, hi)
+  }
+  // Individual door leaves and steel push bars sit below a common
+  // transom. The lit panels remain part of the same damage range.
+  function doors(
+    f: ReturnType<typeof wall>,
+    l: number,
+    r: number,
+    depth: number,
+    trim: number,
+    count: number,
+  ) {
+    const { box, face } = f,
+      pitch = (r - l) / count
+    for (let i = 0; i < count; i++) {
+      const left = l + i * pitch,
+        right = left + pitch
+      const [s, t, dx, dy] = glassTile(i < 3 ? 7 : 2)
+      const start = s + 5 + ((dx - 10) * (i % 3)) / 3
+      face(left, right, -0.24, 2.88, depth, 0x405b68, 7, [
+        start / 2048,
+        1 - (t + dy - 7) / 1024,
+        (start + (dx - 10) / 3) / 2048,
+        1 - (t + 6) / 1024,
+      ])
+      for (const u of [left + 0.046, right - 0.046])
+        box(u - 0.045, u + 0.045, -0.21, 2.88, depth + 0.015, depth + 0.104, trim)
+      for (const [lo, hi] of [
+        [-0.19, 0.255],
+        [1.03, 1.148],
+        [2.76, 2.88],
+      ])
+        face(left, right, lo, hi, depth + 0.11, trim)
+      const u = i % 2 ? left + 0.175 : right - 0.175
+      box(u - 0.028, u + 0.028, 0.88, 1.432, depth + 0.115, depth + 0.192, 0xb6b7aa)
+    }
+    box(l - 0.035, r + 0.035, 2.881, 3.004, depth, depth + 0.155, trim)
+  }
+  function pierEntrance(f: ReturnType<typeof wall>) {
+    const { w, face, box, label } = f
+    const paint = 0x344952,
+      celery = 0xc6d890
+    // Dark clapboards and the two rows of projecting painted cornices.
+    face(0, w, -0.068, deck - 0.15, 0.024, paint)
+    face(0, w, deck + 0.036, deck + 1.89, 0.143, paint)
+    for (let i = 1; i < 64; i++) {
+      const y = i * 0.159
+      face(0, w, y, y + 0.019, y > deck ? 0.165 : 0.037, 0x1e2f3c)
+      face(0, w, y + 0.02, y + 0.038, y > deck ? 0.165 : 0.038, 0x546470)
+    }
+    for (const y of [4.81, deck - 0.075, deck + 1.89]) {
+      box(-0.05, w + 0.05, y - 0.21, y + 0.066, 0.034, 0.297, celery)
+      box(-0.09, w + 0.09, y + 0.067, y + 0.139, 0.028, 0.423, mist)
+    }
+    for (let i = 0; i < 78; i++) {
+      const x = ((i + 0.5) * w) / 78
+      face(x - 0.086, x + 0.086, deck + 1.566, deck + 1.69, 0.176, mist)
+    }
+    for (let i = 0; i < 7; i++) {
+      const x = w * (0.091 + i * 0.136)
+      f.window(x - 1.033, x + 1.033, 5.33, 7.76, 2, 0.06)
+      for (const dx of [-0.545, 0.545])
+        face(x + dx - 0.022, x + dx + 0.022, 5.33, 7.76, 0.174, mist)
+      face(x - 1.082, x + 1.082, 6.42, 6.48, 0.183, mist)
+    }
+    // Deep jambs flank the recessed southeast entry under the false front.
+    face(0.34, 10.37, -0.32, 4.59, 0.061, 0x18262c)
+    for (const x of [0.25, 10.25, 29.9]) box(x - 0.177, x + 0.177, -0.29, 4.59, 0.035, 0.685, mist)
+    box(0.183, 10.419, 4.377, 4.566, 0.059, 0.687, mist)
+    box(2.05, 9.67, 3.419, 4.22, 0.075, 0.118, 0x152126)
+    label('SEATTLE AQUARIUM', 3.869, 0.136, 6.87, 0.526, 0xf3eadb, 5.867)
+    doors(f, 2.38, 9.38, 0.153, mist, 6)
+    for (let k = 0; k < 6; k++) {
+      const a = 2.38 + (7 * k) / 6
+      face(a + 0.07, a + 1.081, 3.01, 3.347, 0.157, 0x678697, 0, [0.26, 1.62, 1.21, 2.57])
+    }
+    for (let k = 0; k < 3; k++) {
+      const x = 10.62 + k * 6.391
+      f.window(x, x + 6.204, 0.19, 4.32, 3, 0.139, k !== 1)
+      for (const d of [2.07, 4.138])
+        box(x + d - 0.064, x + d + 0.064, -0.066, 4.5, 0.11, 0.296, mist)
+    }
+    // Perforated drain grating set into the threshold.
+    for (let k = 0; k < 10; k++) {
+      const u = 0.68 + k * 0.937
+      const a = f.p(u, 0, 0.741),
+        b = f.p(u + 0.72, 0, 0.741),
+        c = f.p(u + 0.72, 0, 1.84),
+        d = f.p(u, 0, 1.84)
+      for (const q of [a, b, c, d]) q.y = Math.max(4.84, terrainHeight(q.x, q.z)) + 0.101
+      quad(d, c, b, a, 0x848887)
+    }
+  }
+  function pavilionEntrance(f: ReturnType<typeof wall>, index: number) {
+    const { w, box, label, face } = f
+    // The southern glass doors and the next set around the bend sit
+    // against structural support faces, leaving the through path clear.
+    face(0.01, w - 0.01, -0.181, low - 0.073, 0.072, 0x25323a)
+    for (let i = 0; i < 5; i++) {
+      const a = (i * w) / 5
+      const u = 1.6 * (i + index)
+      face(a + 0.029, a + w / 5 - 0.029, 2.99, low - 0.209, 0.099, 0x3b5662, 0, [
+        u + 0.17,
+        1.1,
+        u + 1.46,
+        2.98,
+      ])
+    }
+    box(0.01, w - 0.01, 3.232, 4.922, 0.121, 0.196, 0x1f3137)
+    for (let i = 0; i <= 5; i++) {
+      const x = (i * w) / 5
+      face(x - 0.028, x + 0.028, 2.986, low - 0.077, 0.213, 0x44565a)
+    }
+    doors(f, 0.24, w - 0.24, 0.121, 0xb7c6c7, 6)
+    if (index === 3) {
+      label('SEATTLE AQUARIUM', 4.603, 0.245, w * 0.423, 0.218, 0xedeada)
+      label('O C E A N   P A V I L I O N', 3.867, 0.253, w * 0.905, 0.625, 0xfaf5e6)
+    } else {
+      label('ENTRY', 4.073, 0.242, 3.31, 0.61, 0xf6efd8)
+      face(0.32, w - 0.32, 3.433, 3.512, 0.243, 0x66d6e8, 6)
+    }
+    for (let i = 0; i < 4; i++) {
+      const u = ((0.5 + i) * w) / 4
+      box(u - 0.16, u + 0.16, low - 0.129, low - 0.071, 0.113, 0.372, dark)
+      face(u - 0.121, u + 0.121, low - 0.132, low - 0.071, 0.387, amber, 6)
+    }
+  }
+  function oculus(center: Point) {
+    const rng = random(1458)
+    const pt = (x: number, z: number, drop: number): XYZ =>
+      at({ x: center.x + x, z: center.z + z }, low - drop)
+    const radial = (a: number, r: number, drop: number) =>
+      pt(r * Math.cos(a), r * Math.sin(a), drop)
+    // Baffled soffit and folded, segmented aluminum reveal around the
+    // public view into the Reef exhibit. Faces point down into the plaza.
+    for (let i = 0; i < 40; i++) {
+      const a = (i * Math.PI) / 20,
+        b = a + Math.PI / 20
+      const shade = Math.floor(145 + 27 * Math.sin(1.5 + a))
+      const aluminum = shade * 0x010101
+      quad(
+        radial(a, 3.44, 0.21),
+        radial(b, 3.44, 0.21),
+        radial(b, 2.46, 0.535),
+        radial(a, 2.46, 0.535),
+        aluminum,
+      )
+      quad(
+        radial(a, 2.46, 0.535),
+        radial(b, 2.46, 0.535),
+        radial(b, 2.29, 0.12),
+        radial(a, 2.29, 0.12),
+        0x547586,
+      )
+      quad(
+        radial(a, 3.45, 0.218),
+        radial(a + 0.009, 3.45, 0.218),
+        radial(a + 0.009, 2.46, 0.54),
+        radial(a, 2.46, 0.54),
+        0x393f44,
+      )
+    }
+    for (let j = -12; j <= 12; j++) {
+      const x = j * 0.324
+      const dz = Math.sqrt(Math.max(0, 3.474 ** 2 - x * x))
+      for (const sign of [-1, 1]) {
+        const u = x + 0.061
+        const front = sign * dz,
+          back = sign * 4.45
+        quad(
+          pt(x, front, 0.183),
+          pt(u, front, 0.183),
+          pt(u, back, 0.183),
+          pt(x, back, 0.183),
+          0xa3a8a2,
+        )
+        for (const edge of [x, u]) {
+          const direction = edge === x ? 1 : -1
+          quad(
+            pt(edge, front, 0.009),
+            pt(edge, front, 0.172),
+            pt(edge, back, 0.172),
+            pt(edge, back, 0.009),
+            direction > 0 ? 0x636763 : 0x888b88,
+          )
+        }
+      }
+    }
+    // Layered blue falloff, caustic ribbons and a shoal under the lens.
+    // Shared vertices blend the reef colors from the bright surface
+    // down to the dark rim. Offset the caustic highlight from the center.
+    const first = g.positions.length / 3,
+      slices = 44
+    vertex(pt(0, 0, 0.113), 0x68d8f1, 6, 0, 0)
+    for (let j = 1; j <= 8; j++) {
+      for (let i = 0; i < slices; i++) {
+        const a = (i * Math.PI * 2) / slices,
+          r = j / 8
+        const u = 0.13 + r * Math.cos(a),
+          v = 0.16 + r * Math.sin(a)
+        const falloff = Math.max(0, 1 - 0.84 * (u * u + v * v))
+        const sparkle = falloff * (0.48 + 0.35 * rng() + 0.17 * Math.sin(7 * a + 3 * r))
+        const color =
+          (Math.round(7 + 55 * sparkle ** 3) << 16) |
+          (Math.round(52 + 154 * sparkle) << 8) |
+          Math.round(81 + 172 * sparkle)
+        vertex(radial(a, r * 2.307, 0.113), color, 6, 0, 0)
+        const l = first + 1 + (j - 1) * slices + i
+        const right = i === slices - 1 ? l + 1 - slices : l + 1
+        if (j === 1) g.faces[6].push(first, l, right)
+        else g.faces[6].push(l, right, right - slices, l, right - slices, l - slices)
+      }
+    }
+    for (let j = 0; j < 65; j++) {
+      const x = (rng() - 0.5) * 3.76,
+        z = (rng() - 0.5) * 3.76
+      if (Math.hypot(x, z) > 1.94) continue
+      const width = rng() * 0.122 + 0.038
+      const h = 0.011 + rng() * 0.013
+      quad(
+        pt(x - width, z, 0.136),
+        pt(x, z - h, 0.136),
+        pt(x + width, z, 0.136),
+        pt(x, z + h, 0.136),
+        j % 4 ? 0x7bccdd : 0xf0ffff,
+        6,
+      )
+    }
+    for (let j = 0; j < 16; j++) {
+      const x = -1.42 + rng() * 2.82,
+        z = -1.34 + rng() * 2.12
+      const w = 0.09 + rng() * 0.089
+      quad(
+        pt(x - w, z, 0.16),
+        pt(x, z - 0.047, 0.16),
+        pt(x + w * 0.72, z, 0.16),
+        pt(x, z + 0.057, 0.16),
+        0x17374a,
+        6,
+      )
+      quad(
+        pt(x + w * 0.54, z - 0.006, 0.159),
+        pt(x + w, z - 0.054, 0.159),
+        pt(x + w, z + 0.054, 0.159),
+        pt(x + w * 0.54, z + 0.006, 0.159),
+        0x193d58,
+        6,
+      )
+    }
   }
   function pier59() {
     const [ne, se, sw, nw] = ring
@@ -317,25 +563,8 @@ export function aquarium(
         quad(circle(a, 1.17), circle(b, 1.17), circle(b, 1.045), circle(a, 1.045), mist, 6)
       }
       label('59', deck + 3.58, 0.255, 1.48, 1.28)
-      if (street) {
-        box(0, w, 4.26, 4.53, 0.04, 0.24, apple)
-        for (let i = 0; i < 6; i++) {
-          const x = (w * (i + 0.5)) / 6
-          f.window(x - 1.21, x + 1.21, 5.38, 7.19, 3, 0.053)
-        }
-        for (let i = 0; i < 4; i++) f.window(2.4 + i * 7.1, 8.57 + i * 7.1, 0.27, 4, 4, 0.13, true)
-        // Covered ticket entry, transom and paired door hardware.
-        box(8.65, 23.45, 3.65, 3.88, 0.03, 1.78, slate)
-        face(8.64, 23.46, 3.64, 3.71, 1.79, amber, 6)
-        for (const center of [12.58, 19.69]) {
-          face(center - 1.56, center + 1.56, 2.61, 3.34, 0.22, navy)
-          label(center < 16 ? 'ENTRANCE' : 'TICKETS', 2.99, 0.245, 2.12, 0.28)
-          for (const sign of [-1, 1]) {
-            const x = center + 0.15 * sign
-            box(x - 0.03, x + 0.03, 0.81, 1.67, 0.18, 0.31, mist)
-          }
-        }
-      } else {
+      if (street) pierEntrance(f)
+      else {
         box(w * 0.17, w * 0.83, 6.7, 7.01, 0.05, 1.39, slate)
         for (let j = 0; j <= 4; j++) {
           const x = w * (0.17 + 0.165 * j)
@@ -529,10 +758,60 @@ export function aquarium(
         for (let j = 0; j < n; j++) {
           const x = (j * w) / n,
             r = ((j + 1) * w) / n
-          face(x + 0.033, r - 0.033, sill, h - 0.3, 0.055, 0x7da3ab, 0, [0.17, 0.97, 1.4, 3.22])
+          // Keep the main glass fin reflective. The dark atrium behind
+          // this screen has no row of individual office cubicles.
+          const u = i === 7 ? 1.6 * (4 + (j % 3)) : 1.6 * j
+          for (let k = 0; k < 3; k++) {
+            const y = sill + ((h - 0.3 - sill) * k) / 3
+            const v = 4 * k
+            face(x + 0.033, r - 0.033, y, y + (h - 0.3 - sill) / 3 - 0.045, 0.055, 0x7da3ab, 0, [
+              u + 0.17,
+              v + 0.97,
+              u + 1.4,
+              v + 3.22,
+            ])
+          }
         }
-        for (let y = sill + 2.3; y < h - 0.3; y += 2.3) face(0, w, y, y + 0.055, 0.085, line)
-        if (i === 7) f.label('S E A T T L E   A Q U A R I U M', sill + 0.91, 0.151, w * 0.88, 0.48)
+        for (let k = 1; k < 3; k++) {
+          const y = sill + ((h - 0.3 - sill) * k) / 3
+          face(0, w, y - 0.061, y + 0.035, 0.085, line)
+        }
+        if (i === 5) {
+          // Glazed lift to the public roof terrace over the inset corner.
+          // The lower doors and the headhouse share the same shaft.
+          const left = w - 4.36,
+            right = w - 0.39,
+            center = (left + right) / 2
+          box(left, right, -0.19, h + 0.021, -0.042, 0.31, 0x49585b)
+          box(left, right, h, h + 2.925, -3.73, -0.16, 0x718088, true)
+          box(left - 0.07, right + 0.07, h + 2.868, h + 2.975, -3.81, 0.402, dark)
+          face(left, right, h, h + 2.906, 0.092, slate)
+          for (let j = 0; j < 4; j++) {
+            const y = 3.256 + j * 3.62,
+              u = 1.6 * (j + 3)
+            face(left + 0.194, right - 0.194, y, y + 3.481, 0.327, 0x6d8b90, 0, [
+              u + 0.18,
+              1.1,
+              u + 1.46,
+              3.17,
+            ])
+            box(left - 0.042, right + 0.042, y - 0.12, y, 0.141, 0.421, 0x536563)
+          }
+          for (const x of [left + 0.022, center, right - 0.022])
+            box(x - 0.078, x + 0.078, 0, h + 2.93, 0.23, 0.441, 0x8f9994)
+          for (const x of [left + 0.236, center + 0.095])
+            box(x, x + 1.661, -0.071, 2.59, 0.277, 0.402, 0x9caaa7)
+          face(left + 0.32, right - 0.32, 2.68, 3.018, 0.392, 0x142729)
+          f.label('ROOF', 2.861, 0.409, 1.181, 0.186, mist, center)
+        }
+        if (i === 7) {
+          face(0, w, sill + 0.12, sill + 1.441, 0.109, 0x1c303c)
+          for (let j = 0; j <= n; j++) {
+            const x = (w * j) / n
+            box(x - 0.038, x + 0.038, sill, h - 0.25, 0.067, 0.211, 0x262f32)
+          }
+          f.label('S E A T T L E   A Q U A R I U M', sill + 0.827, 0.243, w * 0.89, 0.514)
+        }
         return
       }
       // Horizontal Alaska yellow cedar screen with an almond-shaped
@@ -575,7 +854,11 @@ export function aquarium(
       }
     })
     if (opening)
-      eachEdge(opening.supports[0], (f) => {
+      eachEdge(opening.supports[0], (f, index) => {
+        if (index === 2 || index === 3) {
+          pavilionEntrance(f, index)
+          return
+        }
         if (f.w < 5) return
         const n = Math.floor(f.w / 2.18)
         for (let j = 0; j < n; j++)
@@ -587,7 +870,7 @@ export function aquarium(
             0.058,
             0x6997a2,
             0,
-            [0.18, 1, 1.39, 3.19],
+            [0.18 + 1.6 * j, 1, 1.39 + 1.6 * j, 3.19],
           )
         f.face(0.13, f.w - 0.13, low - 0.19, low - 0.145, 0.072, amber, 6)
       })
@@ -611,16 +894,7 @@ export function aquarium(
       }
     }
     // Public oculus under the corner of the wood-screened overhang.
-    const q = terrace.loc(31, -4.45)
-    for (let i = 0; i < 32; i++) {
-      const disc = (k: number, r: number): XYZ =>
-        at(
-          { x: q.x + r * Math.cos((k * Math.PI) / 16), z: q.z + r * Math.sin((k * Math.PI) / 16) },
-          low - 0.057,
-        )
-      quad(disc(i, 3.13), disc(i + 1, 3.13), disc(i + 1, 2.78), disc(i, 2.78), line)
-      quad(disc(i, 2.76), disc(i + 1, 2.76), disc(i + 1, 0.02), disc(i, 0.02), 0x51bfd1, 6)
-    }
+    oculus(terrace.loc(31.6, -4.32))
   }
   function habitat() {
     if (row === 2126) berth([-4])

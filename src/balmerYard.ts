@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { grid, random, terrainHeight } from './world.ts'
+import { freightPaving } from './pavementWear.ts'
 
 // Metres in the north-up USGS image of Interbay. Keep both ends clear
 // of the mapped Magnolia and Dravus road decks, which are at grade here.
@@ -190,7 +191,6 @@ function hardstand() {
     uv: number[] = [],
     idx: number[] = [],
     colors: number[] = []
-  const rand = random(551)
   for (const [west, north, east, south] of [
     [490, 1270, 740, 1850],
     [530, 1140, 720, 1270],
@@ -227,23 +227,7 @@ function hardstand() {
         idx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3)
       }
   }
-  const data = new Uint8Array(256 * 256 * 4)
-  for (let i = 0; i < data.length; i += 4) {
-    const x = (i / 4) % 256,
-      y = Math.floor(i / 1024)
-    const seam = x === 0 || y === 0 ? 22 : 0
-    const value = 112 + rand() * 36 - seam + 6 * Math.cos(x * 0.14 + y * 0.11)
-    data[i] = value * 0.96
-    data[i + 1] = value * 0.97
-    data[i + 2] = value
-    data[i + 3] = 255
-  }
-  const texture = new T.DataTexture(data, 256, 256)
-  texture.wrapS = texture.wrapT = T.RepeatWrapping
-  texture.colorSpace = T.SRGBColorSpace
-  texture.generateMipmaps = true
-  texture.minFilter = T.LinearMipmapLinearFilter
-  texture.needsUpdate = true
+  const texture = freightPaving()
   const g = new T.BufferGeometry()
   g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
   g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))

@@ -54,7 +54,7 @@ test('perimeter matches fog and direction cue, including the shoulder along Lake
   for (const [e, s, direction] of [
     [-4480, 0, 'east'],
     [2260, 1000, 'west'],
-    [0, 3010, 'north'],
+    [0, 3900, 'north'],
     [0, -6710, 'south'],
     [1010, -4521, 'west'],
     [1560, -690, 'west'],

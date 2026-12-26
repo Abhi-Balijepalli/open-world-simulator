@@ -1,6 +1,10 @@
+import { postAlleyFront } from './pikePostAlley.ts'
+import { apartmentFront, type ApartmentFront } from './apartmentFront.ts'
+import { shopFronts, type Business } from './businesses.ts'
 import type { Tint } from './roofBrick.ts'
 import type { SplitWall } from './buildingFinishes.ts'
 import { random, type Point } from './world.ts'
+import { floorCount, type Context } from './buildingContext.ts'
 import { storefronts, streetFront } from './storefronts.ts'
 import { pitchedRoof, roofscape, type RoofFixture } from './roofscape.ts'
 
@@ -42,16 +46,35 @@ export function details(
   roofTint?: Tint,
   wallTint?: Tint,
   splitWall?: SplitWall,
+  context?: Context,
+  tenants?: Business[],
 ) {
   const range = x * x + z * z
   const pitched =
     !retail &&
-    style === 1 &&
+    !tenants &&
+    (style === 1 || context?.shape === 'gabled' || context?.shape === 'hipped') &&
+    context?.use !== 'garage' &&
     h < 11 &&
-    pitchedRoof(g, ring, x, z, base + h, h, seed, roofStart, fixtures, roofTint)
-  const detailedRoof = !pitched && (retail || range <= 1700 ** 2 || h >= 48)
+    pitchedRoof(g, ring, x, z, base + h, h, seed, roofStart, fixtures, roofTint, context?.shape)
+  const apartment = context?.use === 'apartments' && h >= 10 && h < 48
+  const detailedRoof =
+    !pitched &&
+    (retail ||
+      range <= 1700 ** 2 ||
+      h >= 48 ||
+      apartment ||
+      context?.use === 'industrial' ||
+      context?.use === 'retail' ||
+      (z > 2700 && h >= 9))
+  // One frontage per lot. Skip historic or very small buildings, and
+  // only consider a frontage after checking the direction of its curb.
+  const infill = apartment && !pitched && (context.year ? context.year >= 1960 : h >= 14)
+  let elevation: ApartmentFront | undefined
+  let preference = 0
   const east = x * Math.sqrt(0.75) + z * 0.5
   const commercial =
+    !!tenants ||
     retail ||
     (x > -680 && x < 1330 && z > -560 && z < 2480) ||
     (z < -1700 && east > -3400 && east < -1740)
@@ -104,6 +127,9 @@ export function details(
       const b = ring[(i + 1) % ring.length]
       return area + a.x * b.z - a.z * b.x
     }, 0) < 0
+  const alley = tenants && !pitched ? postAlleyFront(g, ring, tenants) : undefined
+  const fronts =
+    tenants && !pitched ? shopFronts(alley?.other ?? tenants, ring, clock, streetFront) : undefined
   for (let i = 0; i < ring.length; i++) {
     const a = ring[i],
       b = ring[(i + 1) % ring.length]
@@ -120,9 +146,15 @@ export function details(
       mz = (a.z + b.z) * 0.5
     const dx = clock ? ux : -ux,
       dz = clock ? uz : -uz
-    let shops = false
-    if (g.faces[7] && (pitched ? !houseDoor && w >= 4 : commercial && w > 7)) {
-      const curb = streetFront(mx, mz, dx, dz, pitched)
+    let shops = alley?.edge === i
+    let curb: number | undefined
+    const names = fronts?.get(i)
+    if (
+      !shops &&
+      g.faces[7] &&
+      (pitched ? !houseDoor && w >= 4 : commercial && (w > 7 || !!names))
+    ) {
+      curb = streetFront(mx, mz, dx, dz, pitched || !!names)
       if (curb !== undefined) {
         // Batch.add draws clockwise walls. If the input ring ran the
         // opposite way, its last edge is still the closing edge.
@@ -141,6 +173,7 @@ export function details(
           {
             style,
             tint: wallTint,
+            tenants: names,
             sections: splitWall?.edge === edge ? splitWall.sections : undefined,
           },
         )
@@ -148,12 +181,23 @@ export function details(
       }
     }
     if (!detailedRoof) continue
+    if (infill && w >= 11) {
+      // Prefer an active street over a long blank side return.
+      const score = shops ? w * 2 : w
+      if (score > preference) {
+        const clearance = curb ?? streetFront(mx, mz, dx, dz, true)
+        if (clearance !== undefined && clearance >= 1.4) {
+          elevation = { x: mx, z: mz, ux: dx, uz: dz, width: w, shops }
+          preference = score
+        }
+      }
+    }
     solid(mx, top + 0.12, mz, w + 0.12, 0.44, 0.32, styleBand, 1.03)
     if (!close || w < 4 || (retail && !shops)) continue
     solid(mx, top - 0.41, mz, w + 0.08, 0.42, 0.5, 0.13)
     solid(mx, top - 0.23, mz, w + 0.18, 0.13, 0.58, edgeLight)
     const floor = style === 1 ? 3.2 : 4
-    const floors = h / Math.max(1, Math.round(h / floor))
+    const floors = h / floorCount(h, floor, context?.levels)
     if (h > 6 && w > 6) {
       const step = style === 3 ? floors * 2 : floors
       for (let y = step; y < h - 0.9; y += step) {
@@ -172,6 +216,7 @@ export function details(
     }
   }
   if (!detailedRoof || longest < 6) return
+  if (elevation && context) apartmentFront(g, elevation, base, h, context.levels, style, seed)
   ux = directionX
   uz = directionZ
   roofscape(g, ring, x, z, top, h, style, seed, ux, uz, roofStart, solid, fixtures, roofTint)

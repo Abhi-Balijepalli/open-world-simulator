@@ -25,6 +25,7 @@ import {
 import { skyUniforms } from './climate.ts'
 import { fixtureSpan, fixtureFade } from './pavementShader.ts'
 import { stallWidth } from './urbanNetwork.ts'
+import { coarseRepeat, fineRepeat, surfaceWear, wearWGSL } from './pavementWear.ts'
 
 // Road coordinates are in meters. The four road attributes are half width,
 // first and last crossing setbacks, and surface type. Keep stripe widths and
@@ -38,8 +39,9 @@ fn centered(x:f32, spacing:f32) -> f32 {
   return (fract(x/spacing+.5)-.5)*spacing;
 }`
 
+const wear = wgslFn(wearWGSL)
 const street = wgslFn(/* wgsl */ `
-fn streetFinish(st:vec2f, road:vec4f, raw:f32, field:vec4f, rough:f32, detail:f32) -> mat3x3f {
+fn streetFinish(st:vec2f, road:vec4f, raw:f32, field:vec4f, rough:f32, detail:f32, abrasion:vec4f) -> mat3x3f {
   let px=max(fwidth(st),vec2f(.0001));
   let edge=abs(st.x);
   let start=st.y-road.y;
@@ -62,7 +64,8 @@ fn streetFinish(st:vec2f, road:vec4f, raw:f32, field:vec4f, rough:f32, detail:f3
   let fissure=1.-smoothstep(.036,.092,raw);
   let asphalt=mix(raw,.101,.05+fissure*.84*smoothstep(.28,.67,.71*field.x+.29*field.y));
   let tone=asphalt*(.78+.29*field.x+.23*field.y+.17*(field.z-.5))*
-    (1.-(.16+.11*field.y)*wheel-.18*tarmac-.42*seam);
+    (1.-(.16+.11*field.y)*wheel-.28*tarmac-.42*seam)*
+    max(.22,1.+.98*abrasion.x+.24*abrasion.w-.62*abrasion.z);
   var base=vec3f(tone*.94,tone*.948,tone);
   var paint=0.;
   var iron=0.;
@@ -90,6 +93,7 @@ fn streetFinish(st:vec2f, road:vec4f, raw:f32, field:vec4f, rough:f32, detail:f3
       white=max(white,1.-smoothstep(-.5,.5,arrow/max(px.x,px.y)));
     }
     paint=max(center,white)*clamp(grit*(.69+.29*field.y+.23*field.z)-.29*wheel,.08,.98);
+    paint*=1.-max(.92*abrasion.y,.85*abrasion.z);
     base=mix(base,mix(ivory,amber,center),paint);
     if(detail>0.){
       let inlet=vec2f(curb-.259,dist-7.);
@@ -120,16 +124,16 @@ fn streetFinish(st:vec2f, road:vec4f, raw:f32, field:vec4f, rough:f32, detail:f3
     }
   }else if(road.w<1.5){
     let stall=band(centered(st.x,${stallWidth}),.033,px.x)*band(st.y,2.55,px.y);
-    paint=stall*step(-.04,st.x)*step(st.x,road.x+.04)*grit;
+    paint=stall*step(-.04,st.x)*step(st.x,road.x+.04)*grit*(1.-.85*abrasion.y);
     base=mix(base*.79,ivory,paint);
   }
-  let gloss=mix(clamp(rough-.14*wheel-.12*tarmac,.35,.91),.53,paint);
+  let gloss=mix(clamp(rough-.14*wheel-.12*tarmac-.24*abrasion.z,.35,.91),.53,paint);
   return mat3x3f(base,vec3f(mix(gloss,.47,iron),iron*.74,1.-.53*paint-.8*iron),vec3f(bevel*detail,0.));
 }
 ${stripe}`)
 
 const sidewalk = wgslFn(/* wgsl */ `
-fn walkFinish(st:vec2f, road:vec4f, raw:f32, field:vec4f, rough:f32, detail:f32) -> mat3x3f {
+fn walkFinish(st:vec2f, road:vec4f, raw:f32, field:vec4f, rough:f32, detail:f32, abrasion:vec4f) -> mat3x3f {
   let px=max(fwidth(st),vec2f(.0001));
   let edge=abs(st.x);
   let dist=min(st.y-road.y,road.z-st.y);
@@ -153,12 +157,14 @@ fn walkFinish(st:vec2f, road:vec4f, raw:f32, field:vec4f, rough:f32, detail:f32)
     base=brick*v*(.81+.38*field.x)*(1.-.48*pointing);
     bevel=sign(select(grout,grout.yx,trim))*pointing*.22;
   }else{
-    let score=max(border,joint*(1.-.54*kerb));
-    let cut=max(band(line,.024,px.y),band(edge-.24,.024,px.x));
-    base*=1.-.62*score+.095*(cut-score);
+    let centerCut=band(edge-1.78,.009,px.x);
+    let score=max(max(border,centerCut),joint*(1.-.54*kerb));
+    let cut=max(band(line,.034,px.y),max(band(edge-.24,.032,px.x),band(edge-1.78,.032,px.x)));
+    base*=1.-.62*score+(.19-.4*abrasion.y)*(cut-score);
+    base*=1.+.82*abrasion.x-.43*abrasion.z+.16*abrasion.w;
     base*=1.-(.15+.37*field.z)*(1.-smoothstep(.005,.091,edge));
     base*=1.-(.31+.27*field.y)*smoothstep(2.98,3.11,edge);
-    bevel=vec2f(sign(edge-.24)*border,sign(line)*joint)*.32;
+    bevel=vec2f(sign(edge-.24)*border+sign(edge-1.78)*centerCut,sign(line)*joint)*.32;
     plate=step(9.,road.z-road.y)*band(dist-1.66,1.25,px.y)*band(edge-.58,.34,px.x);
     let stud=fract(st*16.)-.5;
     let bump=band(length(stud),.215,max(px.x,px.y)*16.);
@@ -218,7 +224,12 @@ export function nativePavement(mat: T.MeshStandardMaterial) {
     : mat.roughness
   // Evaluate the material once. The three columns hold color, surface
   // response (roughness, metalness, relief) and tangent-space bevel.
-  const finish = (walk ? sidewalk : street)({ st, road, raw: scan, field, rough, detail })
+  const abrasion = wear({
+    chip: texture(surfaceWear, city.div(fineRepeat)),
+    stain: texture(surfaceWear, city.div(coarseRepeat)),
+    strength: detail,
+  })
+  const finish = (walk ? sidewalk : street)({ st, road, raw: scan, field, rough, detail, abrasion })
   const tint = finish.element(int(0))
   const response = finish.element(int(1))
   const bevel = finish.element(int(2)).xy

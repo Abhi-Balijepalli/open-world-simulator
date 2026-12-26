@@ -16,10 +16,11 @@ export function lettering(
   width: number,
   height: number,
   ink = 0xfff4df,
+  curveSegments = 4,
 ) {
   const length = Math.hypot(normal.x, normal.z)
   if (!length || !label.trim() || width <= 0 || height <= 0) return
-  const text = new ShapeGeometry(typeface.generateShapes(label, 1), 4)
+  const text = new ShapeGeometry(typeface.generateShapes(label, 1), curveSegments)
   text.computeBoundingBox()
   const { min, max } = text.boundingBox!
   const start = g.positions.length / 3

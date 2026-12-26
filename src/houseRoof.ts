@@ -98,10 +98,11 @@ export function pitchedRoof(
   start?: number,
   fixtures?: RoofFixture[],
   roofTint?: Tint,
+  shape?: string,
 ) {
-  if (h < 3.3 || h >= 11) return false
+  if (h < 3.3 || h >= 11 || shape === 'flat') return false
   const rng = random(seed ^ 0x51fc3871)
-  if (rng() < (h > 8.9 ? 0.46 : 0.105)) return false
+  if (rng() < (h > 8.9 ? 0.46 : 0.105) && !shape) return false
   const fit = room(outline, x, z)
   if (!fit) return false
   const { cx, cz } = fit
@@ -115,7 +116,7 @@ export function pitchedRoof(
   }
   const fallback = shingles[Math.floor(shingles.length * rng())]
   const roof = roofTint ?? fallback
-  const hip = rng() < (w < d ? 0.17 : 0.37)
+  const hip = shape ? shape === 'hipped' : rng() < (w < d ? 0.17 : 0.37)
   const rise = Math.min(2.16, h * 0.39, d * (0.169 + rng() * 0.11))
   const a = w / 2 + 0.43,
     b = d / 2 + 0.46,

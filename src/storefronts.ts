@@ -1,6 +1,17 @@
+import { ballardShopName } from './ballardHistoricSigns.ts'
+import { shopForBay } from './businesses.ts'
 import { nearby } from './streets.ts'
 import { ballardBays, type ShopWall } from './shopBays.ts'
-import { glassTile, icon, legend, linen, stripes, trim, type Swatch } from './storefrontAtlas.ts'
+import {
+  glassTile,
+  glyph,
+  icon,
+  legend,
+  linen,
+  stripes,
+  trim,
+  type Swatch,
+} from './storefrontAtlas.ts'
 import { random, terrainHeight } from './world.ts'
 
 type Batch = {
@@ -105,8 +116,11 @@ const corridors = new Set([
 export function streetFront(x: number, z: number, ux: number, uz: number, house = false) {
   const curb = nearby(x, z, 32).clearance
   if (curb < 0.24 || curb > (house ? 14 : 12)) return
-  const step = nearby(x - uz * 5, z + ux * 5, 29)
-  if (step.clearance > curb - 3.3 || !step.name) return
+  // The centre of an alley can be less than five metres from the door.
+  // Shorten the probe so it doesn't cross the centreline and reject the wall.
+  const probe = Math.min(5, curb + 2)
+  const step = nearby(x - uz * probe, z + ux * probe, 29)
+  if (step.clearance > curb - 0.66 * probe || !step.name) return
   return house || corridors.has(step.name) || (Math.abs(x) < 275 && Math.abs(z) < 310)
     ? curb
     : undefined
@@ -165,6 +179,8 @@ export function storefronts(
   }
   const plan = wall?.sections && ballardBays(wall.sections, width)
   if (plan) units = plan.length
+  else if (wall?.tenants)
+    units = Math.max(units, Math.min(wall.tenants.length, Math.floor(width / 6.8)))
   let ox = x,
     oz = z,
     ground = 0
@@ -304,6 +320,9 @@ export function storefronts(
           : rand() < 0.5
             ? steel
             : iron
+    const tenant = !lot && wall?.tenants ? shopForBay(wall.tenants, dx, span) : undefined
+    const label = (lot && !lot.entry ? ballardShopName(dx, width) : tenant?.name)?.toUpperCase()
+    if (tenant) sign = tenant.style
     const stockroom = displays[sign]
     // The optical shop, gallery and tower lobbies retain a reception desk.
     const display = sign === 7 || sign >= 12 ? 7 : stockroom[Math.floor(rand() * 2)]
@@ -467,7 +486,18 @@ export function storefronts(
     frame(-bay + pier, bay - pier, ceiling, top, 0.01, ledge - 0.015, fascia)
     lip(-bay, bay, top, 0.093, ledge - 0.018, ledge + 0.142, masonry || vik ? limestone : metal)
     const half = Math.min(bay - pier - 0.036, (top - ceiling - 0.09) * 3)
-    sheet(legend(sign), -half, half, ceiling + 0.04, top - 0.05, ledge)
+    if (label) {
+      const chars = Array.from(label, glyph)
+      const total = chars.reduce((n, c) => n + c.width, 0)
+      const scale = Math.min((top - ceiling - 0.09) / 56, ((bay - pier - 0.15) * 2) / total)
+      const mid = (ceiling + top) / 2
+      let u = (-total * scale) / 2
+      for (const c of chars) {
+        const next = u + c.width * scale
+        sheet(c.tile, u, next, mid - 28 * scale, mid + 28 * scale, ledge)
+        u = next
+      }
+    } else sheet(legend(sign), -half, half, ceiling + 0.04, top - 0.05, ledge)
     if (awning && ceiling - rise > 2.46) {
       const front = Math.min(clearance - 0.17, vik ? 1.95 : 1.35 + rand() * 0.67)
       const h = ceiling - (sloping ? 0.31 : 0.015)
@@ -493,8 +523,9 @@ export function storefronts(
       const u = 0.7 - bay
       frame(u - 0.044, u + 0.044, top - 0.12, top - 0.055, ledge - 0.03, 1.5, metal)
       frame(u - 0.041, u + 0.041, top - 0.89, top - 0.12, 0.62, 1.46, iron)
-      sheet(icon(sign), u + 0.05, u + 0.05, top - 0.85, top - 0.15, 1.43, white, 1, 0.65)
-      sheet(icon(sign), u - 0.05, u - 0.05, top - 0.85, top - 0.15, 0.65, white, 1, 1.43)
+      const blade = label ? glyph(label[0]).tile : icon(sign)
+      sheet(blade, u + 0.05, u + 0.05, top - 0.85, top - 0.15, 1.43, white, 1, 0.65)
+      sheet(blade, u - 0.05, u - 0.05, top - 0.85, top - 0.15, 0.65, white, 1, 1.43)
     }
     sign = (sign + 1 + Math.floor(rand() * 13)) % 14
   }

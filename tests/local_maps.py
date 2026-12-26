@@ -39,24 +39,22 @@ def check(page, folder):
           webgl:!sim.renderer.getContext().isContextLost()
         })""")
         print(active, summary, flush=True)
-        assert summary['tallest'] > 250 and summary['aliases'] == 757 and summary['webgl']
+        assert summary['tallest'] > 250 and summary['aliases'] == 784 and summary['webgl']
         return active, summary
 
     start = layer()
-    assert 'Bundled Seattle' in start[0] and '41,358' in start[0]
+    assert 'Bundled Seattle' in start[0] and '41,558' in start[0]
     assert start[1]['count'] > 40_000
     assert start[1]['central'] > 0 and start[1]['north'] > 0
     info = page.locator('#mapStatus')
     page.locator('#mbtiles').set_input_files(folder / ARCHIVE)
-    expect(page.locator('#mbtiles')).to_be_enabled(timeout=95_000)
-    assert re.search(r'12 Seattle tiles at zoom 14 .*230 of 287', info.inner_text()), info.inner_text()
+    expect(info).to_have_text(re.compile(r'12 Seattle tiles at zoom 14 .*230 of 287'), timeout=95_000)
     print(info.inner_text(), flush=True)
     page.locator('#zip').set_input_files(folder / OUTLINES)
-    expect(page.locator('#zip')).to_be_enabled(timeout=30_000)
-    assert re.search(
-        r'4,773 outlines .* 0 supplied heights .* 2,221 matched heights .* 416 retained tower parts',
-        info.inner_text(),
-    ), info.inner_text()
+    expect(info).to_have_text(
+        re.compile(r'4,773 outlines .* 0 supplied heights .* 2,221 matched heights .* 416 retained tower parts'),
+        timeout=30_000,
+    )
     print(info.inner_text(), flush=True)
     with page.expect_navigation():
         page.locator('#applyLayer').click()
