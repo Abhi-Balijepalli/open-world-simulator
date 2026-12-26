@@ -42,9 +42,19 @@ After review, use `npm run hosting:publish`. Pass `-- --account EMAIL` when mult
 
 [The release inventory](../tools/hosting/pack.mjs) records source paths, SHA-256 digests and content-addressed URLs. The five inputs under `.tools/local-suits/` are DeltaPilot.glb, flight.webm, intro.mp3, inbound.mp3 and welcome-home.mp3. The sixth file is the checked-in trailer at `public/emerald-city.mp4`. The site serves these files publicly. The master video, original full recordings, source scene and raw maps stay outside the deployment.
 
-The [flight trailer](../public/emerald-city.mp4) follows the rigged suit in 14 shots and ends on a clear view of the Space Needle. The 15 shots were rendered in Chromium on WebGL 2 at Ultra. Each 2160 × 1215 frame is scaled to 1920 × 1080 at 60 fps. Keeping the frames separate preserves the outlines of the Space Needle during the fast pass. The flight opens above Seattle Center, crosses the downtown skyline and climbs to roughly 1,840 meters over the city. The soundtrack mixes flight effects with excerpts from the supplied AC/DC recording “Shoot to Thrill” (Iron Man 2 Version). The separate game opening keeps its existing audio.
+The [flight trailer](../public/emerald-city.mp4) uses 13 shots rendered in Chromium on WebGL 2 at Ultra. Each 2160 × 1215 frame is scaled to 1920 × 1080 at 60 fps. The trailer uses the game’s pilot, reactor and building physics, with camera paths, extra sparks and bloom for the film. Flight, beam and collapse effects accompany an edit of the supplied AC/DC recording “Shoot to Thrill” (Iron Man 2 Version). The separate game opening keeps its existing audio.
 
-The local master is `test-results/local/launch/Emerald-City-Skyline-60.mp4`. Both versions contain 2,160 frames and the same stereo AAC track. The browser copy is 38,927,563 bytes. The MP4 metadata carries the model, map and recording credits. Vite serves it at the public root. The hosting step moves that copy to its content-addressed URL. The game fetches it only when the viewer requests the trailer. To check the Vite copy, run `python3 tests/hosting.py http://127.0.0.1:5173/ --trailer-only` with the development server running. The check verifies the requested path, decoded audio, resolution, duration, seeking and dialog controls.
+| Time | Shot sequence |
+| --- | --- |
+| 0:00–0:10 | Leave the Ballard Building, cross Ballard Bridge in clear afternoon light and fly south over Interbay and Queen Anne at golden hour. |
+| 0:10–0:15 | Pass the Space Needle and turn toward the camera at sunset. |
+| 0:15–0:23 | Charge the reactor, fire at the tower, follow the falling floors and accelerate away. The beam hits on frame 1,076, counting from zero. |
+| 0:23–0:32 | Complete a continuous orbit of more than 360° under the aurora, then climb above downtown. |
+| 0:32–0:36 | Close on the Space Needle overlooking Elliott Bay. |
+
+The mission briefing’s “65 agents” and “41,272 buildings” are part of the film’s fiction. The [project log](agent-coordination/README.md#token-usage-and-api-cost) and [building inventory](asset-library/architecture.md#building-finishes) document the measured counts.
+
+The local master is `test-results/local/launch/Emerald-City-Ballard-60.mp4`. Both versions contain 2,160 frames and the same stereo AAC track. The browser copy is 47,120,920 bytes. The MP4 metadata carries the model, map and recording credits. Vite serves it at the public root. The hosting step moves that copy to its content-addressed URL. The game fetches it only when the viewer requests the trailer. To check the Vite copy, run `python3 tests/hosting.py http://127.0.0.1:5173/ --trailer-only` with the development server running. The check verifies the requested path, decoded audio, resolution, duration, seeking and dialog controls.
 
 The Hosting emulator returns HTTP 200 and a complete file even for range requests. On loopback, the staged build therefore reads the trailer into a temporary object URL on demand so the browser can seek. Closing the dialog aborts any pending transfer and revokes that URL. Vite and the public site use native video streaming.
 

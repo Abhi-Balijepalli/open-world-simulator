@@ -5,8 +5,8 @@ import { fileURLToPath } from 'node:url'
 import { sha256 } from './pack.mjs'
 
 process.chdir(fileURLToPath(new URL('../../', import.meta.url)))
-const source = 'test-results/local/launch/Emerald-City-Skyline-60.mp4'
-const montageDigest = '1a943af627c508eba35e355c3eb41b1a9cd1ec944e82de7c58dc409a0c8d8c23'
+const source = 'test-results/local/launch/Emerald-City-Ballard-60.mp4'
+const montageDigest = 'afcc32d927fbf6ae52d54fd66e20b2a5cb89b6b78c623f168b5d404d15ec986b'
 
 assert.equal(sha256(readFileSync(source)), montageDigest, 'Review the source video first')
 const dest = 'public/emerald-city.mp4'
@@ -34,12 +34,16 @@ execFileSync(ffmpeg, [
   '6',
   '-preset',
   'slow',
+  // Allow short bursts of detail for the flying debris and fast orbit.
+  // Keep seek points within two seconds of each other at 60 fps.
+  '-g',
+  '120',
   '-crf',
-  '19',
+  '18',
   '-maxrate',
-  '8400k',
+  '10200k',
   '-bufsize',
-  '12800k',
+  '17000k',
   '-pix_fmt',
   'yuv420p',
   '-c:a',

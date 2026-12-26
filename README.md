@@ -1,13 +1,13 @@
 # Emerald City — Seattle Flight Simulator
 
-**[Play free in your browser](https://emerald-city-flight-a79d46.web.app/)** · **[Watch the flight trailer (0:36, 1080p60)](https://emerald-city-flight-a79d46.web.app/media/64b14db7fbc7b772/emerald-city.mp4)** · [Controls](#controls) · [Run locally](#run-locally) · [License](#license)
+**[Play free in your browser](https://emerald-city-flight-a79d46.web.app/)** · **[Watch the flight trailer (0:36, 1080p60)](https://emerald-city-flight-a79d46.web.app/media/a2ba260aabb795ae/emerald-city.mp4)** · [Controls](#controls) · [Run locally](#run-locally) · [License](#license)
 
 **41,453 buildings. 6,417 street segments. 2,733 business listings. One Iron Man–inspired suit.** Fly above downtown Seattle, bank around the Space Needle at sunset, then land on a rooftop in Ballard.
 
-<a href="https://emerald-city-flight-a79d46.web.app/media/64b14db7fbc7b772/emerald-city.mp4">
+<a href="https://emerald-city-flight-a79d46.web.app/media/a2ba260aabb795ae/emerald-city.mp4">
   <picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="public/emerald-city-seattle.jpg">
-    <img src="docs/asset-library/seattle-flight.webp" width="100%" alt="Watch the flight trailer. A red and gold suit circles the Space Needle and climbs high above the Seattle skyline.">
+    <img src="docs/asset-library/seattle-flight.webp" width="100%" alt="Watch the flight from Ballard to Seattle Center. The pilot fires a charged beam at a tower and circles the Space Needle under the aurora.">
   </picture>
 </a>
 
@@ -30,7 +30,9 @@ Pick a starting point below or use **M → Start from** in the game.
 
 **[Compare street views](docs/asset-library/street-level.md)** or tour [Pike Place and the stadiums](docs/asset-library/city-tour.md). To visit the same places in the [live game](https://emerald-city-flight-a79d46.web.app/), press **M** and choose **Start from**.
 
-Choose **Watch trailer** to follow the suit across downtown, around the Space Needle and up to 1,840 meters above sea level. The 36-second film is cut to AC/DC’s “Shoot to Thrill” and downloads only on request. For a closer look in the game, start at **Fifth Avenue shops** and press **Y** to hide the pilot and instruments. Press **Y** again to resume normal play.
+Choose **Watch trailer** to fly from Ballard over Salmon Bay and Interbay, watch a charged beam bring down a tower at sunset, then circle the Space Needle under the aurora. The 36-second film is cut to AC/DC’s “Shoot to Thrill” and downloads only on request. Its mission briefing uses fictional figures. See [How we built Seattle](#how-we-built-seattle) for the project counts.
+
+For a closer look in the game, start at **Fifth Avenue shops** and press **Y** to hide the pilot and instruments. Press **Y** again to resume normal play.
 
 The live flight opens at **[Elliott Bay golden hour](docs/asset-library/city-tour.md#weather-and-performance)** by default. Look west from Belltown for the sun on the water, then turn toward downtown to see the warm light on the towers and Mount Rainier in the distance.
 
